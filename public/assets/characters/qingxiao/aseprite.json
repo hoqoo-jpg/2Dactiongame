@@ -1163,19 +1163,19 @@
       {
         "name": "skill1",
         "from": 33,
-        "to": 37,
+        "to": 36,
         "direction": "forward"
       },
       {
         "name": "skill2",
         "from": 38,
-        "to": 43,
+        "to": 41,
         "direction": "forward"
       },
       {
         "name": "ult",
         "from": 44,
-        "to": 49,
+        "to": 47,
         "direction": "forward"
       }
     ]
