@@ -83,7 +83,7 @@ export class BattleScene extends Phaser.Scene {
     this.physics.add.collider(this.player, this.ground);
     this.physics.add.collider(this.enemy.sprite, this.ground);
 
-    this.cameras.main.setBounds(0, 0, 2400, 720);
+    this.cameras.main.setBounds(0, -260, 2400, 1280);
     this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
     this.cameras.main.setDeadzone(180, 80);
 
@@ -496,10 +496,10 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private createParallaxBackground(): void {
-    // Far twilight sky
+    // Far twilight sky (oversized for EXPAND mode across all aspect ratios)
     const sky = this.add.graphics().setScrollFactor(0);
     sky.fillGradientStyle(0x0b0d1b, 0x0b0d1b, 0x1b223c, 0x2a1e38, 1);
-    sky.fillRect(0, 0, 1280, 720);
+    sky.fillRect(-400, -400, 3200, 2000);
 
     // Distant glowing moon / sun
     this.add.circle(960, 170, 68, 0xf8e9c8, 0.18).setScrollFactor(0.05);
@@ -523,7 +523,7 @@ export class BattleScene extends Phaser.Scene {
 
   private createGround(): void {
     this.ground = this.physics.add.staticGroup();
-    const groundRect = this.add.rectangle(1200, 660, 2400, 120, 0x181c2b);
+    const groundRect = this.add.rectangle(1200, 900, 2400, 600, 0x181c2b);
     groundRect.setStrokeStyle(3, 0x3f4b6e);
     this.physics.add.existing(groundRect, true);
     this.ground.add(groundRect);

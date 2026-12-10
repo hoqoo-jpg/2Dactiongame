@@ -4,6 +4,8 @@ import { HudSnapshot } from './BattleScene';
 
 interface ActionButtonRef {
   action: ActionName;
+  offsetX: number;
+  offsetY: number;
   circle: Phaser.GameObjects.Arc;
   label: Phaser.GameObjects.Text;
   subLabel: Phaser.GameObjects.Text;
@@ -15,14 +17,18 @@ export class HUDScene extends Phaser.Scene {
   private energyFill!: Phaser.GameObjects.Rectangle;
   private energyText!: Phaser.GameObjects.Text;
   private comboText!: Phaser.GameObjects.Text;
+  private controlsHint!: Phaser.GameObjects.Text;
   private bannerText!: Phaser.GameObjects.Text;
 
   private joyBase!: Phaser.GameObjects.Arc;
   private joyThumb!: Phaser.GameObjects.Arc;
+  private leftZone!: Phaser.GameObjects.Zone;
   private joyPointerId: number | null = null;
-  private joyOriginX = 140;
-  private joyOriginY = 560;
-  private readonly joyRadius = 56;
+  private joyDefaultX = 145;
+  private joyDefaultY = 575;
+  private joyOriginX = 145;
+  private joyOriginY = 575;
+  private readonly joyRadius = 64;
 
   private buttons: ActionButtonRef[] = [];
 
@@ -38,7 +44,7 @@ export class HUDScene extends Phaser.Scene {
     this.hpFill = this.add.rectangle(32, 38, 296, 14, 0x06d6a0).setOrigin(0, 0.5);
     this.hpText = this.add.text(36, 20, 'HP 100 / 100', {
       fontFamily: 'system-ui, sans-serif',
-      fontSize: '13px',
+      fontSize: '14px',
       fontStyle: 'bold',
       color: '#f4f1ea',
     });
@@ -47,7 +53,7 @@ export class HUDScene extends Phaser.Scene {
     this.energyFill = this.add.rectangle(32, 66, 0, 10, 0xffd166).setOrigin(0, 0.5);
     this.energyText = this.add.text(36, 78, 'ULT 30 / 100', {
       fontFamily: 'monospace',
-      fontSize: '12px',
+      fontSize: '13px',
       color: '#ffd166',
     });
 
@@ -55,7 +61,7 @@ export class HUDScene extends Phaser.Scene {
     this.bannerText = this.add
       .text(640, 110, '', {
         fontFamily: 'system-ui, -apple-system, "Noto Sans TC", sans-serif',
-        fontSize: '28px',
+        fontSize: '30px',
         fontStyle: 'bold',
         color: '#ffd166',
         stroke: '#000000',
@@ -68,7 +74,7 @@ export class HUDScene extends Phaser.Scene {
     this.comboText = this.add
       .text(1240, 32, '', {
         fontFamily: 'system-ui, sans-serif',
-        fontSize: '28px',
+        fontSize: '30px',
         fontStyle: 'bold',
         color: '#4cc9f0',
         stroke: '#000000',
@@ -76,7 +82,7 @@ export class HUDScene extends Phaser.Scene {
       })
       .setOrigin(1, 0);
 
-    this.add
+    this.controlsHint = this.add
       .text(
         1240,
         74,
@@ -94,26 +100,56 @@ export class HUDScene extends Phaser.Scene {
     this.createFloatingJoystick();
     this.createActionButtons();
 
+    this.layoutHUD(this.scale.width, this.scale.height);
+    this.scale.on('resize', (gameSize: Phaser.Structs.Size) => {
+      this.layoutHUD(gameSize.width, gameSize.height);
+    });
+
     this.game.events.on('hud:update', (snap: HudSnapshot) => this.applySnapshot(snap));
     this.game.events.on('hud:banner', (msg: string) => this.showBanner(msg));
   }
 
+  private layoutHUD(width: number, height: number): void {
+    this.bannerText.setPosition(width / 2, 108);
+    this.comboText.setPosition(width - 28, 30);
+    this.controlsHint.setPosition(width - 28, 72);
+
+    this.joyDefaultX = 145;
+    this.joyDefaultY = height - 135;
+    if (this.joyPointerId === null) {
+      this.joyOriginX = this.joyDefaultX;
+      this.joyOriginY = this.joyDefaultY;
+      this.joyBase.setPosition(this.joyDefaultX, this.joyDefaultY);
+      this.joyThumb.setPosition(this.joyDefaultX, this.joyDefaultY);
+    }
+    this.leftZone.setPosition(0, 100).setSize(width * 0.5, height - 100);
+
+    for (const b of this.buttons) {
+      const bx = width - b.offsetX;
+      const by = height - b.offsetY;
+      b.circle.setPosition(bx, by);
+      b.label.setPosition(bx, by - 4);
+      b.subLabel.setPosition(bx, by + 17);
+    }
+  }
+
   private createFloatingJoystick(): void {
     this.joyBase = this.add
-      .circle(this.joyOriginX, this.joyOriginY, this.joyRadius, 0xffffff, 0.08)
-      .setStrokeStyle(2, 0xffffff, 0.28);
+      .circle(this.joyDefaultX, this.joyDefaultY, this.joyRadius, 0xffffff, 0.08)
+      .setStrokeStyle(2, 0xffffff, 0.3);
     this.joyThumb = this.add
-      .circle(this.joyOriginX, this.joyOriginY, 24, 0xffffff, 0.25)
-      .setStrokeStyle(2, 0x4cc9f0, 0.7);
+      .circle(this.joyDefaultX, this.joyDefaultY, 28, 0xffffff, 0.25)
+      .setStrokeStyle(2, 0x4cc9f0, 0.75);
 
-    // Left-half touch zone
-    const leftZone = this.add.zone(0, 120, 620, 600).setOrigin(0, 0).setInteractive();
+    this.leftZone = this.add.zone(0, 100, 620, 620).setOrigin(0, 0).setInteractive();
 
-    leftZone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+    this.leftZone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (this.joyPointerId !== null) return;
       this.joyPointerId = pointer.id;
-      this.joyOriginX = Phaser.Math.Clamp(pointer.x, 80, 500);
-      this.joyOriginY = Phaser.Math.Clamp(pointer.y, 200, 640);
+      const maxX = this.scale.width * 0.45;
+      const maxY = this.scale.height - 80;
+      this.joyOriginX = Phaser.Math.Clamp(pointer.x, 80, maxX);
+      this.joyOriginY = Phaser.Math.Clamp(pointer.y, 180, maxY);
       this.joyBase.setPosition(this.joyOriginX, this.joyOriginY).setAlpha(1);
       this.joyThumb.setPosition(this.joyOriginX, this.joyOriginY).setAlpha(1);
     });
@@ -137,8 +173,8 @@ export class HUDScene extends Phaser.Scene {
     const resetJoy = (pointer: Phaser.Input.Pointer) => {
       if (pointer.id !== this.joyPointerId) return;
       this.joyPointerId = null;
-      this.joyBase.setPosition(140, 560).setAlpha(0.7);
-      this.joyThumb.setPosition(140, 560).setAlpha(0.7);
+      this.joyBase.setPosition(this.joyDefaultX, this.joyDefaultY).setAlpha(0.75);
+      this.joyThumb.setPosition(this.joyDefaultX, this.joyDefaultY).setAlpha(0.75);
       this.game.events.emit('hud:move', 0);
     };
 
@@ -147,52 +183,53 @@ export class HUDScene extends Phaser.Scene {
   }
 
   private createActionButtons(): void {
+    // Offsets from bottom-right corner (width - offsetX, height - offsetY)
     const specs: Array<{
       action: ActionName;
-      x: number;
-      y: number;
+      offsetX: number;
+      offsetY: number;
       r: number;
       title: string;
       color: number;
     }> = [
-      { action: 'attack', x: 1120, y: 585, r: 52, title: 'ATK', color: 0xe63946 },
-      { action: 'dash', x: 990, y: 615, r: 36, title: 'DASH', color: 0x4cc9f0 },
-      { action: 'jump', x: 1210, y: 470, r: 36, title: 'JUMP', color: 0x06d6a0 },
-      { action: 'skill1', x: 1005, y: 510, r: 34, title: 'S1', color: 0x3a86ff },
-      { action: 'skill2', x: 1085, y: 445, r: 34, title: 'S2', color: 0xb5179e },
-      { action: 'ult', x: 1195, y: 365, r: 38, title: 'ULT', color: 0xffd166 },
+      { action: 'attack', offsetX: 165, offsetY: 135, r: 60, title: 'ATK', color: 0xe63946 },
+      { action: 'dash', offsetX: 310, offsetY: 105, r: 44, title: 'DASH', color: 0x4cc9f0 },
+      { action: 'jump', offsetX: 80, offsetY: 260, r: 44, title: 'JUMP', color: 0x06d6a0 },
+      { action: 'skill1', offsetX: 295, offsetY: 220, r: 40, title: 'S1', color: 0x3a86ff },
+      { action: 'skill2', offsetX: 205, offsetY: 290, r: 40, title: 'S2', color: 0xb5179e },
+      { action: 'ult', offsetX: 90, offsetY: 375, r: 44, title: 'ULT', color: 0xffd166 },
     ];
 
     for (const spec of specs) {
       const circle = this.add
-        .circle(spec.x, spec.y, spec.r, spec.color, 0.28)
-        .setStrokeStyle(3, spec.color, 0.85)
+        .circle(0, 0, spec.r, spec.color, 0.3)
+        .setStrokeStyle(3, spec.color, 0.9)
         .setInteractive({ useHandCursor: true });
 
       const label = this.add
-        .text(spec.x, spec.y - 4, spec.title, {
+        .text(0, 0, spec.title, {
           fontFamily: 'system-ui, sans-serif',
-          fontSize: spec.action === 'attack' ? '20px' : '15px',
+          fontSize: spec.action === 'attack' ? '22px' : '16px',
           fontStyle: 'bold',
           color: '#ffffff',
         })
         .setOrigin(0.5);
 
       const subLabel = this.add
-        .text(spec.x, spec.y + 15, '', {
+        .text(0, 0, '', {
           fontFamily: 'monospace',
-          fontSize: '11px',
+          fontSize: '12px',
           color: '#e2e8f0',
         })
         .setOrigin(0.5);
 
       circle.on('pointerdown', () => {
-        circle.setFillStyle(spec.color, 0.6);
+        circle.setFillStyle(spec.color, 0.65);
         this.game.events.emit('hud:action', spec.action);
       });
 
       const onRelease = () => {
-        circle.setFillStyle(spec.color, 0.28);
+        circle.setFillStyle(spec.color, 0.3);
         if (spec.action === 'attack') {
           this.game.events.emit('hud:attackRelease');
         }
@@ -203,6 +240,8 @@ export class HUDScene extends Phaser.Scene {
 
       this.buttons.push({
         action: spec.action,
+        offsetX: spec.offsetX,
+        offsetY: spec.offsetY,
         circle,
         label,
         subLabel,
