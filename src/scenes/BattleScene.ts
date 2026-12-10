@@ -110,6 +110,11 @@ export class BattleScene extends Phaser.Scene {
       'assets/characters/qingxiao/sprite-sheet-alpha.png',
       'assets/characters/qingxiao/aseprite.json'
     );
+    this.load.spritesheet('vfx_qingxiao_slash', 'assets/vfx/qingxiao_slash.png', {
+      frameWidth: 256,
+      frameHeight: 256,
+    });
+    this.load.image('cutin_qingxiao_ult', 'assets/cutins/qingxiao_ult.png');
   }
 
   create(): void {
@@ -124,6 +129,14 @@ export class BattleScene extends Phaser.Scene {
     this.createGround();
 
     this.anims.createFromAseprite('hero');
+    if (!this.anims.exists('vfx_qingxiao_slash_anim')) {
+      this.anims.create({
+        key: 'vfx_qingxiao_slash_anim',
+        frames: this.anims.generateFrameNumbers('vfx_qingxiao_slash', { start: 0, end: 3 }),
+        frameRate: 22,
+        repeat: 0,
+      });
+    }
 
     // Fixed-size invisible physics collider (56x116)
     this.playerCollider = this.add
@@ -840,22 +853,35 @@ export class BattleScene extends Phaser.Scene {
     this.hitstopUntil = Math.max(this.hitstopUntil, this.time.now + ms);
   }
 
-  /** Qingxiao signature jade-cyan, ivory, and gold calligraphy ink-wash slash arc */
+  /** Qingxiao signature jade-cyan, ivory, and gold calligraphy ink-wash slash VFX (ADD blend) */
   private spawnJadeInkSlash(x: number, y: number, color: number, scale: number): void {
+    if (this.textures.exists('vfx_qingxiao_slash')) {
+      const vfx = this.add
+        .sprite(x, y, 'vfx_qingxiao_slash', 0)
+        .setDepth(16)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setFlipX(this.facing < 0)
+        .setScale(0.95 * scale)
+        .setAngle(Phaser.Math.Between(-8, 8));
+
+      if (color === 0xfef08a) {
+        vfx.setTint(0xfff3b0);
+      }
+
+      vfx.play('vfx_qingxiao_slash_anim');
+      vfx.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
+        vfx.destroy();
+      });
+      return;
+    }
+
     const g = this.add.graphics().setDepth(15).setBlendMode(Phaser.BlendModes.ADD);
     const startAngle = this.facing > 0 ? -0.95 : Math.PI - 0.95;
     const endAngle = this.facing > 0 ? 0.95 : Math.PI + 0.95;
 
-    // Outer jade/cyan wind sweep
     g.lineStyle(12 * scale, color, 0.85);
     g.beginPath();
     g.arc(x, y, 56 * scale, startAngle, endAngle, false);
-    g.strokePath();
-
-    // Inner ivory-gold crisp edge
-    g.lineStyle(4 * scale, 0xfef9c3, 0.95);
-    g.beginPath();
-    g.arc(x, y, 50 * scale, startAngle + 0.12, endAngle - 0.12, false);
     g.strokePath();
 
     this.tweens.add({

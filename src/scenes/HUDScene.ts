@@ -331,20 +331,28 @@ export class HUDScene extends Phaser.Scene {
     const w = this.scale.width;
     const h = this.scale.height;
     const cy = h * 0.44;
-    const bandH = 152;
+    const bandH = Math.min(220, Math.round(h * 0.44));
 
     const container = this.add.container(-w, 0).setDepth(50);
 
-    const bg = this.add.rectangle(w / 2, cy, w + 40, bandH, 0x071422, 0.92);
-    const topLine = this.add.rectangle(w / 2, cy - bandH / 2, w + 40, 4, 0x5eead4, 1);
-    const botLine = this.add.rectangle(w / 2, cy + bandH / 2, w + 40, 4, 0xffd166, 1);
-    const glow = this.add
-      .rectangle(w * 0.34, cy, 320, bandH - 8, 0x22d3ee, 0.16)
-      .setBlendMode(Phaser.BlendModes.ADD);
+    const bg = this.add.rectangle(w / 2, cy, w + 40, bandH, 0x071422, 0.94);
+    const items: Phaser.GameObjects.GameObject[] = [bg];
 
-    const items: Phaser.GameObjects.GameObject[] = [bg, glow, topLine, botLine];
+    let maskGfx: Phaser.GameObjects.Graphics | null = null;
+    if (this.textures.exists('cutin_qingxiao_ult')) {
+      const art = this.add.image(w / 2, cy, 'cutin_qingxiao_ult');
+      const scale = Math.max(w / 1280, bandH / 360);
+      art.setScale(scale);
+      maskGfx = this.make.graphics({});
+      maskGfx.fillStyle(0xffffff);
+      maskGfx.fillRect(0, cy - bandH / 2, w, bandH);
+      art.setMask(maskGfx.createGeometryMask());
+      items.push(art);
 
-    if (this.textures.exists('hero')) {
+      // Subtle right-side gradient scrim for crisp title readability
+      const scrim = this.add.rectangle(w * 0.72, cy, w * 0.56, bandH, 0x04121d, 0.42);
+      items.push(scrim);
+    } else if (this.textures.exists('hero')) {
       const portrait = this.add
         .sprite(w * 0.28, cy + 16, 'hero', '0')
         .setScale(0.72)
@@ -352,23 +360,29 @@ export class HUDScene extends Phaser.Scene {
       items.push(portrait);
     }
 
+    const topLine = this.add.rectangle(w / 2, cy - bandH / 2, w + 40, 4, 0x5eead4, 1);
+    const botLine = this.add.rectangle(w / 2, cy + bandH / 2, w + 40, 4, 0xffd166, 1);
+    items.push(topLine, botLine);
+
     const titleText = this.add
-      .text(w * 0.56, cy - 16, title, {
+      .text(w * 0.7, cy - 14, title, {
         fontFamily: 'system-ui, "Noto Sans TC", serif',
-        fontSize: '42px',
+        fontSize: '40px',
         fontStyle: 'bold',
         color: '#fef08a',
         stroke: '#042f2e',
-        strokeThickness: 7,
+        strokeThickness: 8,
       })
       .setOrigin(0.5);
 
     const subText = this.add
-      .text(w * 0.56, cy + 32, subtitle, {
+      .text(w * 0.7, cy + 32, subtitle, {
         fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
-        fontSize: '18px',
-        color: '#99f6e4',
-        letterSpacing: 4,
+        fontSize: '16px',
+        color: '#ccfbf1',
+        stroke: '#042f2e',
+        strokeThickness: 4,
+        letterSpacing: 3,
       })
       .setOrigin(0.5);
 
@@ -381,14 +395,17 @@ export class HUDScene extends Phaser.Scene {
       duration: 180,
       ease: 'Cubic.easeOut',
       onComplete: () => {
-        this.time.delayedCall(580, () => {
+        this.time.delayedCall(620, () => {
           this.tweens.add({
             targets: container,
             x: w,
             alpha: 0,
             duration: 220,
             ease: 'Cubic.easeIn',
-            onComplete: () => container.destroy(),
+            onComplete: () => {
+              container.destroy();
+              maskGfx?.destroy();
+            },
           });
         });
       },
