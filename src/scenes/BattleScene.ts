@@ -1121,12 +1121,12 @@ export class BattleScene extends Phaser.Scene {
     this.ensureSpiritOrb();
     if (!this.spiritOrb) return;
 
-    // WebGL silver-white hair & body transformation + crisp outer silver-jade halo
+    // WebGL silver-white hair & body transformation + refined outer silver-jade halo (~75% intensity)
     if (this.playerSprite.postFX && !this.immortalFxActive) {
       const cm = this.playerSprite.postFX.addColorMatrix();
-      cm.saturate(-0.78, false);
-      cm.brightness(1.36, true);
-      this.playerSprite.postFX.addGlow(0xe0f2fe, 2.4, 0, false, 0.14, 8);
+      cm.saturate(-0.58, false);
+      cm.brightness(1.22, true);
+      this.playerSprite.postFX.addGlow(0xe0f2fe, 1.6, 0, false, 0.12, 8);
       this.immortalFxActive = true;
     }
 
@@ -1138,16 +1138,16 @@ export class BattleScene extends Phaser.Scene {
       .setPosition(this.playerSprite.x, this.playerSprite.y)
       .setFlipX(this.playerSprite.flipX)
       .setFrame(this.playerSprite.frame.name)
-      .setAlpha(0.24 + Math.sin(this.spiritBobPhase * 1.4) * 0.08);
+      .setAlpha(0.14 + Math.sin(this.spiritBobPhase * 1.4) * 0.05);
 
     // Rising silver-white spirit motes around Qingxiao
     this.immortalMoteTimer -= delta;
     if (this.immortalMoteTimer <= 0) {
-      this.immortalMoteTimer = 110;
+      this.immortalMoteTimer = 130;
       const mx = this.playerX + Phaser.Math.Between(-36, 36);
       const my = this.playerBody.bottom - Phaser.Math.Between(12, 110);
       const mote = this.add
-        .circle(mx, my, Phaser.Math.Between(2, 4), Math.random() > 0.35 ? 0xf8fafc : 0xbae6fd, 0.85)
+        .circle(mx, my, Phaser.Math.Between(2, 4), Math.random() > 0.35 ? 0xf8fafc : 0xbae6fd, 0.65)
         .setBlendMode(Phaser.BlendModes.ADD)
         .setDepth(12);
       this.tweens.add({
