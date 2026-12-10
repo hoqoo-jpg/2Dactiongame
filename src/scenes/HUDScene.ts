@@ -444,9 +444,6 @@ export class HUDScene extends Phaser.Scene {
       maskGfx.fillRect(0, cy - bandH / 2, w, bandH);
       art.setMask(maskGfx.createGeometryMask());
       items.push(art);
-
-      const scrim = this.add.rectangle(w * 0.72, cy, w * 0.56, bandH, 0x04121d, 0.42);
-      items.push(scrim);
     }
 
     const topLine = this.add.rectangle(w / 2, cy - bandH / 2, w + 40, 4, 0x5eead4, 1);
@@ -462,7 +459,8 @@ export class HUDScene extends Phaser.Scene {
         stroke: '#042f2e',
         strokeThickness: 8,
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setShadow(0, 4, '#000000', 10, true, true);
 
     const subText = this.add
       .text(w * 0.7, cy + 32, subtitle, {
@@ -470,10 +468,11 @@ export class HUDScene extends Phaser.Scene {
         fontSize: '18px',
         color: '#ccfbf1',
         stroke: '#042f2e',
-        strokeThickness: 4,
+        strokeThickness: 5,
         letterSpacing: 3,
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setShadow(0, 3, '#000000', 8, true, true);
 
     items.push(titleText, subText);
     container.add(items);

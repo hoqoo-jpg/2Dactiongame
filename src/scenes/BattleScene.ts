@@ -502,19 +502,20 @@ export class BattleScene extends Phaser.Scene {
           0x7dd3fc,
           0.28
         );
-      } else if (step === 2) {
-        this.spawnJadeInkSlash(this.playerX + this.facing * 64, this.playerCenterY, 0x5eead4, 1.15, 0);
       } else {
-        this.spawnJadeInkSlash(this.playerX + this.facing * 64, this.playerCenterY, 0x5eead4, 1.2, -25);
-        this.spawnJadeInkSlash(this.playerX + this.facing * 64, this.playerCenterY, 0xfef08a, 1.2, 25);
-      }
-
-      const hit = this.checkMeleeHit(160, dmg, tough, this.facing * 80, -140, 35);
-      if (hit) {
-        if (inImmortal) {
-          this.heartSwordIntent = Math.min(100, this.heartSwordIntent + 25);
+        if (step === 2) {
+          this.spawnJadeInkSlash(this.playerX + this.facing * 64, this.playerCenterY, 0x5eead4, 1.15, 0);
         } else {
-          this.swordSoul = Math.min(100, this.swordSoul + 20);
+          this.spawnJadeInkSlash(this.playerX + this.facing * 64, this.playerCenterY, 0x5eead4, 1.2, -25);
+          this.spawnJadeInkSlash(this.playerX + this.facing * 64, this.playerCenterY, 0xfef08a, 1.2, 25);
+        }
+        const hit = this.checkMeleeHit(160, dmg, tough, this.facing * 80, -140, 35);
+        if (hit) {
+          if (inImmortal) {
+            this.heartSwordIntent = Math.min(100, this.heartSwordIntent + 25);
+          } else {
+            this.swordSoul = Math.min(100, this.swordSoul + 20);
+          }
         }
       }
       if (inImmortal) {
@@ -1073,18 +1074,46 @@ export class BattleScene extends Phaser.Scene {
   private fireSpiritCompanionSword(): void {
     if (!this.spiritOrb) return;
     this.spawnRingVfx(this.spiritOrb.x, this.spiritOrb.y, 0x5eead4);
-    this.spawnFlyingSword(
-      this.spiritOrb.x,
-      this.spiritOrb.y,
-      this.facing * 660,
-      0,
-      true,
-      26,
-      8,
-      20,
-      0xffffff,
-      0.28
-    );
+    // Launch 2 synchronized homing spirit swords matching spec (2-3 swords per immortal attack)
+    const yOffsets = [-16, 16];
+    yOffsets.forEach((yo, idx) => {
+      this.time.delayedCall(idx * 65, () => {
+        if (!this.scene.isActive() || !this.spiritOrb) return;
+        this.spawnFlyingSword(
+          this.spiritOrb.x,
+          this.spiritOrb.y + yo,
+          this.facing * 660,
+          yo * 3,
+          true,
+          26,
+          8,
+          20,
+          0xffffff,
+          0.26
+        );
+      });
+    });
+  }
+
+  /** 變奏入場鉤子：改韻易調（預留供 Milestone 2 雙人切人呼叫） */
+  public triggerIntroSkill(): void {
+    this.autoFaceNearestEnemy();
+    this.playHeroAnim('skill1', 0);
+    this.soundMgr.playSwordSummon();
+    this.game.events.emit('hud:banner', '變奏・改韻易調');
+    this.spawnJadeInkSlash(this.playerX + this.facing * 70, this.playerCenterY, 0x5eead4, 1.35, -15);
+    this.checkMeleeHit(190, 65, 22, this.facing * 160, -240, 60);
+    this.energy = Math.min(this.maxEnergy, this.energy + 15);
+  }
+
+  /** 延奏退場鉤子：弦歌不絕（預留供 Milestone 2 雙人切人呼叫） */
+  public triggerOutroSkill(): void {
+    this.autoFaceNearestEnemy();
+    this.soundMgr.playSwordSummon();
+    this.game.events.emit('hud:banner', '延奏・弦歌不絕');
+    this.spawnGuqinStringsVfx(this.playerX + this.facing * 50, this.playerCenterY);
+    this.spawnGoldenRuneCircle(this.playerX + this.facing * 80, this.GROUND_Y - 6, 0.85);
+    this.checkMeleeHit(220, 85, 24, this.facing * 120, -100, 65);
   }
 
   /** Hand-painted Yunlang flying spirit sword projectile */
