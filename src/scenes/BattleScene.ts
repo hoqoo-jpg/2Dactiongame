@@ -770,14 +770,14 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  /** ULT: 天光雲影滄瀾興 — 踏劍騰空懸浮 → 身後略高於頭頂列陣 12 劍直線斜射 → 同位置召喚巨劍俯衝貫穿 */
+  /** ULT: 天光雲影滄瀾興 — 0.0-0.72s Cut-in → 0.72-1.05s 御劍浮空 → 1.05s 身後頭頂列陣 12 劍 → 1.65s 直線斜射 → 2.0s 同位置巨劍貫穿 */
   private performUltimate(): void {
     this.autoFaceNearestEnemy();
     const now = this.time.now;
     this.energy = 0;
     this.isAttacking = true;
     this.isInvulnerable = true;
-    this.ultHoverUntil = now + 2250; // Levitate on underfoot Yunlang sword through Beat 2 & Beat 3
+    this.ultHoverUntil = now + 2550; // Stay hovering on underfoot sword through full ULT
 
     this.playHeroAnim('ult', 0);
     this.soundMgr.playUltimate();
@@ -802,7 +802,7 @@ export class BattleScene extends Phaser.Scene {
     this.tweens.add({
       targets: cloudVeil,
       alpha: 0,
-      delay: 2200,
+      delay: 2450,
       duration: 500,
       onComplete: () => cloudVeil.destroy(),
     });
@@ -810,22 +810,21 @@ export class BattleScene extends Phaser.Scene {
     const getEnemyTargetX = () =>
       this.enemy.state !== 'dead' ? this.enemy.sprite.x : this.playerX + this.facing * 280;
 
-    // Shared origin: behind Qingxiao and slightly above her head while levitating
+    // Shared origin measured AFTER Qingxiao finishes rising to hover height (0.72s -> 1.05s)
     let originX = this.playerX - this.facing * 95;
     let originY = this.GROUND_Y - 295;
 
-    // Beat 2: 12 Hand-painted Yunlang swords array behind & slightly above Qingxiao's head (0.75s - 1.42s)
+    // Beat 2: Spawn 12 arrayed Yunlang swords AFTER she reaches mid-air hover height (1.05s)
     const arrayedSwords: Array<{ obj: Phaser.GameObjects.Image; x: number; y: number; gold: boolean }> = [];
-    this.time.delayedCall(750, () => {
+    this.time.delayedCall(1050, () => {
       if (!this.scene.isActive()) return;
       originX = this.playerX - this.facing * 95;
-      originY = this.playerCenterY - 120;
+      originY = this.playerCenterY - 115;
       const tx = getEnemyTargetX();
       const ty = this.GROUND_Y - 36;
 
       this.soundMgr.playSwordSummon();
       for (let i = 0; i < 12; i++) {
-        // Fan formation tightly clustered behind & slightly above Qingxiao's head
         const col = (i % 6) - 2.5;
         const row = Math.floor(i / 6);
         const sx = originX + col * 26 - this.facing * row * 28;
@@ -846,7 +845,7 @@ export class BattleScene extends Phaser.Scene {
           targets: preview,
           alpha: 1,
           scale: gold ? 0.36 : 0.3,
-          delay: i * 30,
+          delay: i * 28,
           duration: 180,
           ease: 'Back.easeOut',
         });
@@ -854,13 +853,13 @@ export class BattleScene extends Phaser.Scene {
       }
     });
 
-    // Beat 3: 12 arrayed swords fire straight diagonally at enemy on the ground (1.42s - 1.80s)
-    this.time.delayedCall(1420, () => {
+    // Beat 3: Fire 12 arrayed swords straight diagonally at enemy on the ground (1.65s)
+    this.time.delayedCall(1650, () => {
       if (!this.scene.isActive()) return;
       const tx = getEnemyTargetX();
       const ty = this.GROUND_Y - 36;
       arrayedSwords.forEach((entry, idx) => {
-        this.time.delayedCall(idx * 28, () => {
+        this.time.delayedCall(idx * 26, () => {
           entry.obj.destroy();
           if (!this.scene.isActive()) return;
           if (idx % 2 === 0) this.soundMgr.playSlash(3);
@@ -870,8 +869,8 @@ export class BattleScene extends Phaser.Scene {
           this.spawnFlyingSword(
             entry.x,
             entry.y,
-            (dx / len) * 1020,
-            (dy / len) * 1020,
+            (dx / len) * 1040,
+            (dy / len) * 1040,
             false,
             34,
             9,
@@ -883,14 +882,14 @@ export class BattleScene extends Phaser.Scene {
       });
     });
 
-    // Colossal greatsword materializes at the EXACT SAME behind-head origin & plunges straight down diagonally!
-    this.time.delayedCall(1780, () => {
+    // Colossal greatsword materializes at the EXACT SAME hovering behind-head origin & plunges straight down diagonally!
+    this.time.delayedCall(2000, () => {
       if (!this.scene.isActive()) return;
       this.spawnColossalUltimateSword(originX - this.facing * 20, originY - 15, getEnemyTargetX());
     });
 
     // Final Canglan shockwave impact when colossal sword strikes enemy on the ground
-    this.time.delayedCall(1960, () => {
+    this.time.delayedCall(2180, () => {
       if (!this.scene.isActive()) return;
       const tx = getEnemyTargetX();
       this.soundMgr.playBreak();
@@ -901,7 +900,7 @@ export class BattleScene extends Phaser.Scene {
       this.checkMeleeHit(460, 165, 56, this.facing * 260, -320, 140);
     });
 
-    this.time.delayedCall(2250, () => {
+    this.time.delayedCall(2550, () => {
       this.isAttacking = false;
       this.isInvulnerable = false;
     });
