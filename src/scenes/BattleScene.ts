@@ -17,6 +17,7 @@ export interface HudSnapshot {
   qinHeart: number;
   swordSoul: number;
   heartSwordIntent: number;
+  tianQingBuff: boolean;
   combo: number;
 }
 
@@ -93,13 +94,16 @@ export class BattleScene extends Phaser.Scene {
   private dashReadyAt = 0;
   private readonly dashCooldownMs = 550;
 
-  // 曇體仙身 (8s duration)
+  // 曇體仙身 (8s duration) + 天清 Buff（大招後下一次重擊／弦劍／天鈞蕩煞 +100% 傷害）
   private spiritActiveUntil = 0;
   private spiritOrb: Phaser.GameObjects.Container | null = null;
+  private spiritRingBack: Phaser.GameObjects.Image | null = null;
+  private spiritBlades: Phaser.GameObjects.Image[] = [];
   private spiritBobPhase = 0;
   private immortalAuraSprite!: Phaser.GameObjects.Sprite;
   private immortalFxActive = false;
   private immortalMoteTimer = 0;
+  private tianQingBuff = false;
 
   private projectiles: SpiritProjectile[] = [];
   private hitstopUntil = 0;
@@ -587,11 +591,19 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
+  private consumeTianQingMultiplier(): number {
+    if (!this.tianQingBuff) return 1;
+    this.tianQingBuff = false;
+    this.game.events.emit('hud:banner', '天清增幅・重擊傷害 ×200%！');
+    return 2;
+  }
+
   private performHeavyAttack(onFloor: boolean): void {
     this.autoFaceNearestEnemy();
     this.isAttacking = true;
     this.playHeroAnim(this.anims.exists('atk2') ? 'atk2' : 'attack', 0);
     this.soundMgr.playSlash(4);
+    const tqMult = this.consumeTianQingMultiplier();
 
     if (onFloor) {
       // 踏劍升空
@@ -600,13 +612,13 @@ export class BattleScene extends Phaser.Scene {
       this.lowGravityUntil = this.time.now + 500;
       this.spawnJadeInkSlash(this.playerX + this.facing * 60, this.playerCenterY - 24, 0x22d3ee, 1.35, -30);
       this.spawnRingVfx(this.playerX, this.playerBody.bottom - 10, 0x5eead4);
-      this.checkMeleeHit(155, 68, 28, this.facing * 85, -450, 75);
+      this.checkMeleeHit(155, Math.round(68 * tqMult), 28, this.facing * 85, -450, 75);
     } else {
       // 凌空墜劍
       this.lowGravityUntil = 0;
       this.playerBody.setVelocityY(820);
       this.spawnJadeInkSlash(this.playerX, this.playerCenterY + 24, 0xfef08a, 1.45, 90);
-      this.checkMeleeHit(165, 82, 34, this.facing * 160, 140, 75);
+      this.checkMeleeHit(165, Math.round(82 * tqMult), 34, this.facing * 160, 140, 75);
     }
 
     this.time.delayedCall(340, () => {
@@ -664,6 +676,14 @@ export class BattleScene extends Phaser.Scene {
     this.playHeroAnim('skill1', 0);
     this.soundMgr.playSwordSummon();
 
+    const arrayX = this.playerX + this.facing * 54;
+    const arrayY = this.playerCenterY - 22;
+    // Small hand-painted Taoist rune array in front of Qingxiao + around target enemy
+    this.spawnGoldenRuneCircle(arrayX, arrayY, 0.44, false, 360);
+    if (this.enemy.state !== 'dead') {
+      this.spawnGoldenRuneCircle(this.enemy.sprite.x, this.GROUND_Y - 6, 0.52, true, 360);
+    }
+
     if (isLingXiao) {
       this.game.events.emit('hud:banner', '浮聲一剎・凌霄');
       this.playerBody.setVelocity(this.facing * 420, -490);
@@ -687,18 +707,18 @@ export class BattleScene extends Phaser.Scene {
     }
 
     const offsets = [
-      { ox: -40, oy: -65, delay: 40 },
-      { ox: -10, oy: -95, delay: 120 },
-      { ox: 25, oy: -65, delay: 200 },
+      { ox: 0, oy: -28, delay: 40 },
+      { ox: 18, oy: 0, delay: 115 },
+      { ox: -12, oy: 24, delay: 190 },
     ];
     for (const o of offsets) {
       this.time.delayedCall(o.delay, () => {
         if (!this.scene.isActive()) return;
         this.soundMgr.playSlash(2);
         this.spawnFlyingSword(
-          this.playerX + o.ox * this.facing,
-          this.playerCenterY + o.oy,
-          this.facing * 580,
+          arrayX + o.ox * this.facing,
+          arrayY + o.oy,
+          this.facing * 600,
           0,
           true,
           42,
@@ -733,13 +753,17 @@ export class BattleScene extends Phaser.Scene {
 
     this.playHeroAnim('skill2', 0);
     this.soundMgr.playSwordSummon();
-    this.game.events.emit('hud:banner', '重擊・弦劍 → 曇體仙身！');
+    const tqMult = this.consumeTianQingMultiplier();
+    this.game.events.emit(
+      'hud:banner',
+      tqMult > 1 ? '天清・重擊弦劍 ×200% → 曇體仙身！' : '重擊・弦劍 → 曇體仙身！'
+    );
 
     this.spawnGuqinStringsVfx(this.playerX, this.playerCenterY - 10);
     this.spawnRingVfx(this.playerX, this.playerCenterY, 0x34d399);
     this.spawnRingVfx(this.playerX, this.playerCenterY, 0xfef08a);
     this.cameras.main.shake(120, 0.006);
-    if (this.checkMeleeHit(230, 75, 28, this.facing * 150, -240, 65)) {
+    if (this.checkMeleeHit(230, Math.round(75 * tqMult), 28, this.facing * 150, -240, 65)) {
       this.enemy.addMindLock(3);
     }
 
@@ -754,7 +778,7 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  /** 終結技：天鈞蕩煞・曇體仙身（垂直青玉琉璃巨劍精靈圖＋道家八卦符文陣＋心識鎖定倍率增傷） */
+  /** 終結技：天鈞蕩煞・曇體仙身（天幕法陣＋垂直青玉琉璃巨劍＋地面八卦符文陣＋心識鎖定＆天清倍率增傷） */
   private performTianJunFinisher(): void {
     this.autoFaceNearestEnemy();
     this.spiritActiveUntil = 0;
@@ -765,7 +789,11 @@ export class BattleScene extends Phaser.Scene {
 
     this.playHeroAnim('skill2', 0);
     this.soundMgr.playUltimate();
-    this.game.events.emit('hud:banner', '天鈞蕩煞・曇體仙身！');
+    const tqMult = this.consumeTianQingMultiplier();
+    this.game.events.emit(
+      'hud:banner',
+      tqMult > 1 ? '天清・天鈞蕩煞 ×200%！' : '天鈞蕩煞・曇體仙身！'
+    );
 
     const targetX =
       this.enemy.state !== 'dead' ? this.enemy.sprite.x : this.playerX + this.facing * 180;
@@ -774,6 +802,8 @@ export class BattleScene extends Phaser.Scene {
 
     this.time.delayedCall(230, () => {
       if (!this.scene.isActive()) return;
+      // Overhead sky sword-array rune circle above target before vertical colossal sword plunges
+      this.spawnGoldenRuneCircle(targetX, this.GROUND_Y - 315, 0.95, true, 560);
       this.spawnVerticalTianJunSword(targetX);
     });
 
@@ -782,9 +812,9 @@ export class BattleScene extends Phaser.Scene {
       this.soundMgr.playBreak();
       this.cameras.main.flash(220, 190, 255, 240);
       this.cameras.main.shake(260, 0.016);
-      this.spawnGoldenRuneCircle(targetX, this.GROUND_Y - 6, 1.0);
+      this.spawnGoldenRuneCircle(targetX, this.GROUND_Y - 6, 1.1, true, 560);
       this.spawnRingVfx(targetX, this.GROUND_Y - 30, 0x5eead4);
-      const amplified = Math.round(165 * this.enemy.getMindLockMultiplier());
+      const amplified = Math.round(165 * this.enemy.getMindLockMultiplier() * tqMult);
       this.checkMeleeHit(320, amplified, 58, this.facing * 180, -340, 120);
       this.energy = Math.min(this.maxEnergy, this.energy + 25);
     });
@@ -795,13 +825,15 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  /** ULT: 天光雲影滄瀾興 — 0.0-0.72s Cut-in → 0.72-1.05s 御劍浮空 → 1.05s 身後頭頂列陣 12 劍 → 1.65s 直線斜射 → 2.0s 同位置巨劍貫穿 */
+  /** ULT: 天光雲影滄瀾興 — 取消普攻後搖＋賦予「天清」+100% 重擊增幅＋天上/地面雙層劍陣＋12 飛劍＆巨劍貫穿 */
   private performUltimate(): void {
     this.autoFaceNearestEnemy();
     const now = this.time.now;
     this.energy = 0;
+    this.isDashing = false;
     this.isAttacking = true;
     this.isInvulnerable = true;
+    this.tianQingBuff = true;
     this.ultHoverUntil = now + 2550; // Stay hovering on underfoot sword through full ULT
 
     this.playHeroAnim('ult', 0);
@@ -839,7 +871,7 @@ export class BattleScene extends Phaser.Scene {
     let originX = this.playerX - this.facing * 95;
     let originY = this.GROUND_Y - 295;
 
-    // Beat 2: Spawn 12 arrayed Yunlang swords AFTER she reaches mid-air hover height (1.05s)
+    // Beat 2: Spawn sky rune array + 12 arrayed Yunlang swords AFTER she reaches mid-air hover height (1.05s)
     const arrayedSwords: Array<{ obj: Phaser.GameObjects.Image; x: number; y: number; gold: boolean }> = [];
     this.time.delayedCall(1050, () => {
       if (!this.scene.isActive()) return;
@@ -849,6 +881,11 @@ export class BattleScene extends Phaser.Scene {
       const ty = this.GROUND_Y - 36;
 
       this.soundMgr.playSwordSummon();
+      // Sky rune array behind/above Qingxiao where the 12 swords & colossal greatsword emerge
+      this.spawnGoldenRuneCircle(originX, originY, 1.05, false, 1100);
+      // Overhead target sky array above the enemy
+      this.spawnGoldenRuneCircle(tx, this.GROUND_Y - 315, 1.2, true, 1200);
+
       for (let i = 0; i < 12; i++) {
         const col = (i % 6) - 2.5;
         const row = Math.floor(i / 6);
@@ -1051,20 +1088,30 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  /** Hand-painted golden Taoist Bagua rune ring squashed in perspective on the floor */
-  private spawnGoldenRuneCircle(x: number, y: number, scale = 1.0): void {
+  /** Hand-painted golden Taoist Bagua rune ring (perspective-squashed for ground/sky or upright frontal array) */
+  private spawnGoldenRuneCircle(
+    x: number,
+    y: number,
+    scale = 1.0,
+    squashed = true,
+    holdMs = 480
+  ): void {
+    const startSY = squashed ? 0.05 * scale : 0.2 * scale;
+    const midSY = squashed ? 0.22 * scale : 0.85 * scale;
+    const endSY = squashed ? 0.26 * scale : 1.02 * scale;
+
     const ring = this.add
       .image(x, y, 'vfx_qingxiao_rune_ring')
       .setBlendMode(Phaser.BlendModes.ADD)
-      .setDepth(14)
-      .setScale(0.2 * scale, 0.05 * scale)
-      .setAlpha(0.95);
+      .setDepth(squashed ? 14 : 15)
+      .setScale(0.2 * scale, startSY)
+      .setAlpha(0.92);
 
     this.tweens.add({
       targets: ring,
       scaleX: 0.85 * scale,
-      scaleY: 0.22 * scale,
-      angle: 35,
+      scaleY: midSY,
+      angle: 40,
       duration: 240,
       ease: 'Cubic.easeOut',
       onComplete: () => {
@@ -1072,33 +1119,43 @@ export class BattleScene extends Phaser.Scene {
           targets: ring,
           alpha: 0,
           scaleX: 1.05 * scale,
-          scaleY: 0.26 * scale,
-          duration: 480,
+          scaleY: endSY,
+          angle: 85,
+          delay: Math.max(0, holdMs - 240),
+          duration: 420,
           onComplete: () => ring.destroy(),
         });
       },
     });
   }
 
+  /** 「護體劍光」環身陣紋：以清宵自身為中心的半透明旋轉法陣＋3 把繞身飛劍軌道 */
   private ensureSpiritOrb(): void {
     if (this.spiritOrb) return;
-    const container = this.add.container(this.playerX - this.facing * 55, this.playerCenterY - 55);
+    // Soft rotating Bagua protective rune ring centered around Qingxiao's body (behind sprite)
+    this.spiritRingBack = this.add
+      .image(this.playerX, this.playerCenterY, 'vfx_qingxiao_rune_ring')
+      .setScale(0.32)
+      .setAlpha(0.45)
+      .setTint(0x99f6e4)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(9);
+
+    const container = this.add.container(this.playerX, this.playerCenterY);
     container.setDepth(12);
 
-    const miniRing = this.add
-      .image(0, 0, 'vfx_qingxiao_rune_ring')
-      .setScale(0.11)
-      .setBlendMode(Phaser.BlendModes.ADD);
-    const bladeTop = this.add
-      .image(16, -14, 'vfx_qingxiao_sword')
-      .setScale(0.14)
-      .setBlendMode(Phaser.BlendModes.ADD);
-    const bladeBot = this.add
-      .image(16, 14, 'vfx_qingxiao_sword')
-      .setScale(0.14)
-      .setBlendMode(Phaser.BlendModes.ADD);
+    this.spiritBlades = [];
+    for (let i = 0; i < 3; i++) {
+      const blade = this.add
+        .image(0, 0, 'vfx_qingxiao_sword')
+        .setScale(0.15)
+        .setAlpha(0.88)
+        .setTint(i === 0 ? 0xfef08a : 0xbae6fd)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      container.add(blade);
+      this.spiritBlades.push(blade);
+    }
 
-    container.add([miniRing, bladeTop, bladeBot]);
     this.spiritOrb = container;
   }
 
@@ -1107,6 +1164,11 @@ export class BattleScene extends Phaser.Scene {
       if (this.spiritOrb) {
         this.spiritOrb.destroy();
         this.spiritOrb = null;
+        this.spiritBlades = [];
+      }
+      if (this.spiritRingBack) {
+        this.spiritRingBack.destroy();
+        this.spiritRingBack = null;
       }
       if (this.immortalAuraSprite.visible) {
         this.immortalAuraSprite.setVisible(false);
@@ -1130,7 +1192,7 @@ export class BattleScene extends Phaser.Scene {
       this.immortalFxActive = true;
     }
 
-    this.spiritBobPhase += delta * 0.006;
+    this.spiritBobPhase += delta * 0.0045;
 
     // Sync additive silver-white luminous overlay sprite (visible on both WebGL & Canvas)
     this.immortalAuraSprite
@@ -1138,7 +1200,7 @@ export class BattleScene extends Phaser.Scene {
       .setPosition(this.playerSprite.x, this.playerSprite.y)
       .setFlipX(this.playerSprite.flipX)
       .setFrame(this.playerSprite.frame.name)
-      .setAlpha(0.14 + Math.sin(this.spiritBobPhase * 1.4) * 0.05);
+      .setAlpha(0.14 + Math.sin(this.spiritBobPhase * 1.6) * 0.05);
 
     // Rising silver-white spirit motes around Qingxiao
     this.immortalMoteTimer -= delta;
@@ -1162,27 +1224,39 @@ export class BattleScene extends Phaser.Scene {
       });
     }
 
-    const targetX = this.playerX - this.facing * 56;
-    const targetY = this.playerCenterY - 62 + Math.sin(this.spiritBobPhase) * 10;
+    // Center protective Bagua ring directly around Qingxiao's body
+    if (this.spiritRingBack) {
+      this.spiritRingBack
+        .setPosition(this.playerX, this.playerCenterY - 4)
+        .setAngle(this.spiritRingBack.angle + delta * 0.055)
+        .setAlpha(0.38 + Math.sin(this.spiritBobPhase * 1.4) * 0.08);
+    }
 
-    this.spiritOrb.x = Phaser.Math.Linear(this.spiritOrb.x, targetX, 0.14);
-    this.spiritOrb.y = Phaser.Math.Linear(this.spiritOrb.y, targetY, 0.14);
-    this.spiritOrb.setScale(this.facing, 1);
+    // Orbit 3 protective Yunlang spirit swords around her torso
+    this.spiritOrb.setPosition(this.playerX, this.playerCenterY - 6);
+    this.spiritBlades.forEach((blade, idx) => {
+      const a = this.spiritBobPhase * 1.35 + (idx * Math.PI * 2) / 3;
+      const rx = Math.cos(a) * 58;
+      const ry = Math.sin(a) * 28;
+      blade.setPosition(rx, ry);
+      blade.setRotation(a + Math.PI / 2);
+      blade.setAlpha(0.55 + (Math.sin(a) + 1) * 0.2);
+    });
   }
 
   private fireSpiritCompanionSword(): void {
     if (!this.spiritOrb) return;
-    this.spawnRingVfx(this.spiritOrb.x, this.spiritOrb.y, 0x5eead4);
-    // Launch 2 synchronized homing spirit swords matching spec (2-3 swords per immortal attack)
-    const yOffsets = [-16, 16];
+    this.spawnRingVfx(this.playerX, this.playerCenterY, 0x5eead4);
+    // Launch 2 synchronized homing spirit swords from the body-centered protective sword aura
+    const yOffsets = [-22, 18];
     yOffsets.forEach((yo, idx) => {
       this.time.delayedCall(idx * 65, () => {
         if (!this.scene.isActive() || !this.spiritOrb) return;
         this.spawnFlyingSword(
-          this.spiritOrb.x,
-          this.spiritOrb.y + yo,
-          this.facing * 660,
-          yo * 3,
+          this.playerX + this.facing * 26,
+          this.playerCenterY + yo,
+          this.facing * 680,
+          yo * 2.5,
           true,
           26,
           8,
@@ -1514,6 +1588,7 @@ export class BattleScene extends Phaser.Scene {
       qinHeart: this.qinHeart,
       swordSoul: this.swordSoul,
       heartSwordIntent: this.heartSwordIntent,
+      tianQingBuff: this.tianQingBuff,
       combo: this.combo,
     };
     this.game.events.emit('hud:update', snapshot);

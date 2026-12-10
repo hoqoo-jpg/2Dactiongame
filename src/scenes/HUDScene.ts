@@ -33,6 +33,7 @@ export class HUDScene extends Phaser.Scene {
   private intentBg!: Phaser.GameObjects.Rectangle;
   private intentFill!: Phaser.GameObjects.Rectangle;
   private intentText!: Phaser.GameObjects.Text;
+  private tianQingBadge!: Phaser.GameObjects.Text;
 
   private comboText!: Phaser.GameObjects.Text;
   private controlsHint!: Phaser.GameObjects.Text;
@@ -104,6 +105,17 @@ export class HUDScene extends Phaser.Scene {
         fontSize: '12px',
         fontStyle: 'bold',
         color: '#fef08a',
+      })
+      .setVisible(false);
+
+    this.tianQingBadge = this.add
+      .text(0, 0, '✦ 天清：下次重擊 / 弦劍 / 天鈞蕩煞 +100%', {
+        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#7dd3fc',
+        backgroundColor: '#0c233a',
+        padding: { x: 6, y: 2 },
       })
       .setVisible(false);
 
@@ -198,6 +210,7 @@ export class HUDScene extends Phaser.Scene {
     this.intentBg.setPosition(safe.left + 130, resY);
     this.intentFill.setPosition(safe.left + 2, resY);
     this.intentText.setPosition(safe.left + 4, resY + 9);
+    this.tianQingBadge.setPosition(safe.left + 2, resY + 26);
 
     this.bannerText.setPosition(width / 2, safe.top + 88);
     this.comboText.setPosition(width - safe.right, safe.top + 10);
@@ -381,6 +394,7 @@ export class HUDScene extends Phaser.Scene {
       );
     }
 
+    this.tianQingBadge.setVisible(snap.tianQingBuff);
     this.comboText.setText(snap.combo > 0 ? `${snap.combo} HIT` : '');
 
     for (const b of this.buttons) {
