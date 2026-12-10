@@ -76,49 +76,67 @@
       "frames": 4,
       "fps": 6,
       "loop": true,
-      "action": "subtle breathing and blinking"
+      "action": "upright calm standing combat idle pose, gentle breathing, flowing hair and ribbons swaying slightly, holding slender cyan spirit sword"
     },
     "run": {
       "frames": 6,
       "fps": 12,
       "loop": true,
-      "action": "run"
+      "action": "side-view full running cycle with alternating left and right legs clearly swapping front and back each stride, left leg forward in first half and right leg forward in second half, sword held steady in front hand"
     },
     "jump": {
       "frames": 4,
       "fps": 10,
       "loop": false,
-      "action": "jump arc through body position only"
+      "action": "upright graceful Xianxia aerial leap and floating sword-surfing stance, body upright with flowing ribbons trailing behind"
     },
     "dash": {
       "frames": 3,
       "fps": 14,
       "loop": false,
-      "action": "dash"
+      "action": "upright high-speed forward sword-gliding dash leaning slightly forward, hair and cyan ribbons streaming backward, sword angled back"
     },
-    "attack": {
+    "atk1": {
       "frames": 4,
       "fps": 12,
       "loop": false,
-      "action": "upright swift horizontal sword slash combo"
+      "action": "upright hidden-sword stance, body turned slightly sideways, right hand raised to chest plucking invisible guqin strings outward with graceful fingers, spirit sword hovering behind shoulder"
+    },
+    "atk2": {
+      "frames": 4,
+      "fps": 12,
+      "loop": false,
+      "action": "upright forward lunging diagonal upward sword slash with right hand gripping spirit sword, left hand forming two-finger Taoist sword seal behind for balance"
+    },
+    "atk3": {
+      "frames": 4,
+      "fps": 12,
+      "loop": false,
+      "action": "upright swift spinning cross-slash combo in mid-stride, horizontal cut followed by diagonal downward cleave with spirit sword"
+    },
+    "atk4": {
+      "frames": 4,
+      "fps": 12,
+      "loop": false,
+      "action": "upright graceful backstep stance, both hands raised at chest plucking invisible guqin strings forcefully while pointing left-hand two-finger sword seal forward"
     },
     "skill1": {
       "frames": 5,
       "fps": 12,
       "loop": false,
-      "action": "forward dash lunge thrusting sword"
+      "action": "upright decisive downward cleave and forward palm-thrust with left two-finger sword seal releasing sword qi, heroic Xianxia pose"
     },
     "skill2": {
       "frames": 6,
       "fps": 12,
       "loop": false,
-      "action": "upright heroic sword-summon stance raising one hand"
+      "action": "upright levitating immortal stance, both hands forming Taoist sword-finger seal at chest then raising one hand overhead to summon spirit sword aura"
     },
     "ult": {
       "frames": 6,
       "fps": 10,
       "loop": false,
-      "action": "upright levitating full-body pose playing guqin with sword floating beside"
+      "action": "upright levitating full-body pose gracefully playing a horizontal guqin in mid-air with calm majestic expression and flowing ribbons"
     }
   },
   "style": "match the attached base/anchor reference image EXACTLY: same pixel density (logical pixel block size), same body proportions, same outline weight, same palette, same shading style, same level of detail. Do not restyle, do not change proportions, do not add or remove detail density.",
