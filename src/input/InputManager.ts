@@ -1,0 +1,140 @@
+import Phaser from 'phaser';
+
+export type ActionName = 'attack' | 'jump' | 'dash' | 'skill1' | 'skill2' | 'ult';
+
+interface BufferedAction {
+  action: ActionName;
+  expiresAt: number;
+}
+
+export class InputManager {
+  private keys: {
+    left: Phaser.Input.Keyboard.Key[];
+    right: Phaser.Input.Keyboard.Key[];
+    jump: Phaser.Input.Keyboard.Key[];
+    attack: Phaser.Input.Keyboard.Key[];
+    dash: Phaser.Input.Keyboard.Key[];
+    skill1: Phaser.Input.Keyboard.Key[];
+    skill2: Phaser.Input.Keyboard.Key[];
+    ult: Phaser.Input.Keyboard.Key[];
+  };
+
+  private virtualMoveX = 0;
+  private attackHeldVirtual = false;
+  private attackHoldStart = 0;
+  private attackHoldTriggered = false;
+  private buffer: BufferedAction[] = [];
+  private readonly BUFFER_WINDOW_MS = 150;
+
+  constructor(scene: Phaser.Scene) {
+    const kb = scene.input.keyboard;
+    if (!kb) {
+      throw new Error('Keyboard plugin is not available');
+    }
+
+    this.keys = {
+      left: [
+        kb.addKey(Phaser.Input.Keyboard.KeyCodes.A),
+        kb.addKey(Phaser.Input.Keyboard.KeyCodes.LEFT),
+      ],
+      right: [
+        kb.addKey(Phaser.Input.Keyboard.KeyCodes.D),
+        kb.addKey(Phaser.Input.Keyboard.KeyCodes.RIGHT),
+      ],
+      jump: [
+        kb.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE),
+        kb.addKey(Phaser.Input.Keyboard.KeyCodes.W),
+        kb.addKey(Phaser.Input.Keyboard.KeyCodes.UP),
+      ],
+      attack: [kb.addKey(Phaser.Input.Keyboard.KeyCodes.J)],
+      dash: [
+        kb.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT),
+        kb.addKey(Phaser.Input.Keyboard.KeyCodes.K),
+      ],
+      skill1: [kb.addKey(Phaser.Input.Keyboard.KeyCodes.U)],
+      skill2: [kb.addKey(Phaser.Input.Keyboard.KeyCodes.I)],
+      ult: [kb.addKey(Phaser.Input.Keyboard.KeyCodes.O)],
+    };
+  }
+
+  public update(now: number): void {
+    const checkJustDown = (list: Phaser.Input.Keyboard.Key[], action: ActionName) => {
+      for (const k of list) {
+        if (Phaser.Input.Keyboard.JustDown(k)) {
+          this.pushAction(action, now);
+          if (action === 'attack') {
+            this.attackHoldStart = now;
+            this.attackHoldTriggered = false;
+          }
+        }
+      }
+    };
+
+    checkJustDown(this.keys.jump, 'jump');
+    checkJustDown(this.keys.attack, 'attack');
+    checkJustDown(this.keys.dash, 'dash');
+    checkJustDown(this.keys.skill1, 'skill1');
+    checkJustDown(this.keys.skill2, 'skill2');
+    checkJustDown(this.keys.ult, 'ult');
+
+    // Prune expired buffered inputs
+    this.buffer = this.buffer.filter((b) => b.expiresAt >= now);
+  }
+
+  public setVirtualMoveX(value: number): void {
+    this.virtualMoveX = Phaser.Math.Clamp(value, -1, 1);
+  }
+
+  public triggerVirtualAction(action: ActionName, now: number): void {
+    this.pushAction(action, now);
+    if (action === 'attack') {
+      this.attackHeldVirtual = true;
+      this.attackHoldStart = now;
+      this.attackHoldTriggered = false;
+    }
+  }
+
+  public releaseVirtualAttack(): void {
+    this.attackHeldVirtual = false;
+  }
+
+  public getMoveX(): number {
+    let kbX = 0;
+    if (this.keys.left.some((k) => k.isDown)) kbX -= 1;
+    if (this.keys.right.some((k) => k.isDown)) kbX += 1;
+    if (kbX !== 0) return kbX;
+    return Math.abs(this.virtualMoveX) > 0.15 ? this.virtualMoveX : 0;
+  }
+
+  public isHeavyAttackTriggered(now: number): boolean {
+    const isHeld =
+      this.attackHeldVirtual || this.keys.attack.some((k) => k.isDown);
+    if (!isHeld) {
+      this.attackHoldTriggered = false;
+      return false;
+    }
+    if (!this.attackHoldTriggered && now - this.attackHoldStart >= 350) {
+      this.attackHoldTriggered = true;
+      return true;
+    }
+    return false;
+  }
+
+  public consumeAction(action: ActionName, now: number): boolean {
+    const idx = this.buffer.findIndex(
+      (b) => b.action === action && b.expiresAt >= now
+    );
+    if (idx >= 0) {
+      this.buffer.splice(idx, 1);
+      return true;
+    }
+    return false;
+  }
+
+  private pushAction(action: ActionName, now: number): void {
+    this.buffer.push({
+      action,
+      expiresAt: now + this.BUFFER_WINDOW_MS,
+    });
+  }
+}
