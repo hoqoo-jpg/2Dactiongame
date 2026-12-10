@@ -16,9 +16,24 @@ export class HUDScene extends Phaser.Scene {
   private hpBg!: Phaser.GameObjects.Rectangle;
   private hpFill!: Phaser.GameObjects.Rectangle;
   private hpText!: Phaser.GameObjects.Text;
+
   private energyBg!: Phaser.GameObjects.Rectangle;
   private energyFill!: Phaser.GameObjects.Rectangle;
   private energyText!: Phaser.GameObjects.Text;
+
+  // Dual gauges: 琴心 (qinHeart) + 劍魄 (swordSoul) / Immortal mode: 心劍意 (heartSwordIntent)
+  private qinBg!: Phaser.GameObjects.Rectangle;
+  private qinFill!: Phaser.GameObjects.Rectangle;
+  private qinText!: Phaser.GameObjects.Text;
+
+  private soulBg!: Phaser.GameObjects.Rectangle;
+  private soulFill!: Phaser.GameObjects.Rectangle;
+  private soulText!: Phaser.GameObjects.Text;
+
+  private intentBg!: Phaser.GameObjects.Rectangle;
+  private intentFill!: Phaser.GameObjects.Rectangle;
+  private intentText!: Phaser.GameObjects.Text;
+
   private comboText!: Phaser.GameObjects.Text;
   private controlsHint!: Phaser.GameObjects.Text;
   private bannerText!: Phaser.GameObjects.Text;
@@ -43,22 +58,54 @@ export class HUDScene extends Phaser.Scene {
     this.input.addPointer(2);
 
     // Top-left HP & ULT Energy
-    this.hpBg = this.add.rectangle(180, 38, 300, 18, 0x0b0d14, 0.85).setStrokeStyle(2, 0x4a5568);
-    this.hpFill = this.add.rectangle(32, 38, 296, 14, 0x06d6a0).setOrigin(0, 0.5);
-    this.hpText = this.add.text(36, 20, '清宵  HP 1000 / 1000', {
+    this.hpBg = this.add.rectangle(180, 38, 300, 16, 0x0b0d14, 0.85).setStrokeStyle(2, 0x4a5568);
+    this.hpFill = this.add.rectangle(32, 38, 296, 12, 0x06d6a0).setOrigin(0, 0.5);
+    this.hpText = this.add.text(36, 16, '清宵  HP 1000 / 1000', {
       fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
       fontSize: '14px',
       fontStyle: 'bold',
       color: '#f4f1ea',
     });
 
-    this.energyBg = this.add.rectangle(160, 66, 260, 14, 0x0b0d14, 0.85).setStrokeStyle(2, 0x4a5568);
-    this.energyFill = this.add.rectangle(32, 66, 0, 10, 0xffd166).setOrigin(0, 0.5);
-    this.energyText = this.add.text(36, 78, 'ULT 30 / 100', {
+    this.energyBg = this.add.rectangle(160, 62, 260, 12, 0x0b0d14, 0.85).setStrokeStyle(2, 0x4a5568);
+    this.energyFill = this.add.rectangle(32, 62, 0, 8, 0xffd166).setOrigin(0, 0.5);
+    this.energyText = this.add.text(36, 71, '共鳴能量 40 / 100', {
       fontFamily: 'monospace',
-      fontSize: '13px',
+      fontSize: '12px',
       color: '#ffd166',
     });
+
+    // Dual Guqin & Sword gauges: 琴心 (gold) + 劍魄 (cyan)
+    this.qinBg = this.add.rectangle(0, 0, 124, 10, 0x0b0d14, 0.85).setStrokeStyle(1.5, 0xfef08a, 0.7);
+    this.qinFill = this.add.rectangle(0, 0, 0, 6, 0xfef08a).setOrigin(0, 0.5);
+    this.qinText = this.add.text(0, 0, '琴心 0', {
+      fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+      fontSize: '11px',
+      color: '#fef08a',
+    });
+
+    this.soulBg = this.add.rectangle(0, 0, 124, 10, 0x0b0d14, 0.85).setStrokeStyle(1.5, 0x5eead4, 0.7);
+    this.soulFill = this.add.rectangle(0, 0, 0, 6, 0x5eead4).setOrigin(0, 0.5);
+    this.soulText = this.add.text(0, 0, '劍魄 0', {
+      fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+      fontSize: '11px',
+      color: '#5eead4',
+    });
+
+    // Immortal mode gauge: 心劍意 (visible only during 曇體仙身)
+    this.intentBg = this.add
+      .rectangle(0, 0, 260, 12, 0x0b0d14, 0.9)
+      .setStrokeStyle(2, 0xfef08a, 0.95)
+      .setVisible(false);
+    this.intentFill = this.add.rectangle(0, 0, 0, 8, 0x38bdf8).setOrigin(0, 0.5).setVisible(false);
+    this.intentText = this.add
+      .text(0, 0, '心劍意 0 / 100', {
+        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#fef08a',
+      })
+      .setVisible(false);
 
     // Top-center Banner
     this.bannerText = this.add
@@ -89,10 +136,10 @@ export class HUDScene extends Phaser.Scene {
       .text(
         1240,
         74,
-        'PC: A/D移動 | Space二段跳 | J化弦為劍(長按御劍升空) | K御劍疾行 | U浮聲一剎 | I曇體仙身 | O天光雲影滄瀾興',
+        'PC: A/D移動 | Space御劍 | J化弦為劍(長按重擊) | K疾行(時停反擊) | U浮聲 | I仙身/蕩煞 | O滄瀾',
         {
           fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
-          fontSize: '13px',
+          fontSize: '12px',
           color: '#cbd5e1',
           backgroundColor: 'rgba(11,13,20,0.65)',
           padding: { x: 8, y: 4 },
@@ -121,7 +168,7 @@ export class HUDScene extends Phaser.Scene {
     return {
       left: Math.max(24, parsePx('--safe-left')),
       right: Math.max(24, parsePx('--safe-right')),
-      top: Math.max(20, parsePx('--safe-top')),
+      top: Math.max(18, parsePx('--safe-top')),
       bottom: Math.max(16, parsePx('--safe-bottom')),
     };
   }
@@ -131,12 +178,26 @@ export class HUDScene extends Phaser.Scene {
     const isTouchOnly = window.matchMedia('(pointer: coarse)').matches;
 
     this.hpText.setPosition(safe.left + 4, safe.top - 2);
-    this.hpBg.setPosition(safe.left + 150, safe.top + 26);
-    this.hpFill.setPosition(safe.left + 2, safe.top + 26);
+    this.hpBg.setPosition(safe.left + 150, safe.top + 24);
+    this.hpFill.setPosition(safe.left + 2, safe.top + 24);
 
-    this.energyBg.setPosition(safe.left + 130, safe.top + 52);
-    this.energyFill.setPosition(safe.left + 2, safe.top + 52);
-    this.energyText.setPosition(safe.left + 4, safe.top + 64);
+    this.energyBg.setPosition(safe.left + 130, safe.top + 46);
+    this.energyFill.setPosition(safe.left + 2, safe.top + 46);
+    this.energyText.setPosition(safe.left + 4, safe.top + 55);
+
+    // Dual resource bars below energy
+    const resY = safe.top + 80;
+    this.qinBg.setPosition(safe.left + 62, resY);
+    this.qinFill.setPosition(safe.left + 2, resY);
+    this.qinText.setPosition(safe.left + 2, resY + 8);
+
+    this.soulBg.setPosition(safe.left + 198, resY);
+    this.soulFill.setPosition(safe.left + 138, resY);
+    this.soulText.setPosition(safe.left + 138, resY + 8);
+
+    this.intentBg.setPosition(safe.left + 130, resY);
+    this.intentFill.setPosition(safe.left + 2, resY);
+    this.intentText.setPosition(safe.left + 4, resY + 9);
 
     this.bannerText.setPosition(width / 2, safe.top + 88);
     this.comboText.setPosition(width - safe.right, safe.top + 10);
@@ -279,16 +340,42 @@ export class HUDScene extends Phaser.Scene {
 
   private applySnapshot(snap: HudSnapshot): void {
     const hpRatio = Phaser.Math.Clamp(snap.hp / snap.maxHp, 0, 1);
-    this.hpFill.setSize(296 * hpRatio, 14);
+    this.hpFill.setSize(296 * hpRatio, 12);
     this.hpText.setText(`清宵  HP ${snap.hp} / ${snap.maxHp}`);
 
     const enRatio = Phaser.Math.Clamp(snap.energy / snap.maxEnergy, 0, 1);
-    this.energyFill.setSize(256 * enRatio, 10);
+    this.energyFill.setSize(256 * enRatio, 8);
     this.energyText.setText(
       snap.energy >= snap.maxEnergy
         ? '天光雲影滄瀾興 READY! (O)'
         : `共鳴能量 ${snap.energy} / ${snap.maxEnergy}`
     );
+
+    const inImmortal = snap.spiritRemainMs > 0;
+    this.qinBg.setVisible(!inImmortal);
+    this.qinFill.setVisible(!inImmortal);
+    this.qinText.setVisible(!inImmortal);
+    this.soulBg.setVisible(!inImmortal);
+    this.soulFill.setVisible(!inImmortal);
+    this.soulText.setVisible(!inImmortal);
+
+    this.intentBg.setVisible(inImmortal);
+    this.intentFill.setVisible(inImmortal);
+    this.intentText.setVisible(inImmortal);
+
+    if (inImmortal) {
+      this.intentFill.setSize(256 * Phaser.Math.Clamp(snap.heartSwordIntent / 100, 0, 1), 8);
+      this.intentText.setText(
+        snap.heartSwordIntent >= 100
+          ? '心劍意滿！按 蕩煞 / 長按斬 施放天鈞蕩煞'
+          : `曇體仙身 ${(snap.spiritRemainMs / 1000).toFixed(1)}s  |  心劍意 ${snap.heartSwordIntent}/100`
+      );
+    } else {
+      this.qinFill.setSize(120 * Phaser.Math.Clamp(snap.qinHeart / 100, 0, 1), 6);
+      this.qinText.setText(`琴心 ${snap.qinHeart}`);
+      this.soulFill.setSize(120 * Phaser.Math.Clamp(snap.swordSoul / 100, 0, 1), 6);
+      this.soulText.setText(`劍魄 ${snap.swordSoul}`);
+    }
 
     this.comboText.setText(snap.combo > 0 ? `${snap.combo} HIT` : '');
 
@@ -298,15 +385,22 @@ export class HUDScene extends Phaser.Scene {
           snap.s1RemainMs > 0 ? `${(snap.s1RemainMs / 1000).toFixed(1)}s` : ''
         );
       } else if (b.action === 'skill2') {
-        if (snap.spiritRemainMs > 0) {
+        if (inImmortal) {
           b.label.setText('蕩煞');
-          b.subLabel.setText(`仙身 ${(snap.spiritRemainMs / 1000).toFixed(0)}s`);
+          b.subLabel.setText(
+            snap.heartSwordIntent >= 100 ? 'READY' : `${(snap.spiritRemainMs / 1000).toFixed(0)}s`
+          );
           b.circle.setStrokeStyle(4, 0xfef08a, 1);
+          b.circle.setAlpha(1);
         } else {
           b.label.setText('仙身');
-          b.circle.setStrokeStyle(3, b.baseColor, 0.9);
+          const dualReady = snap.qinHeart >= 100 && snap.swordSoul >= 100;
+          const cdReady = snap.s2RemainMs <= 0;
+          const canActivate = dualReady || cdReady;
+          b.circle.setStrokeStyle(dualReady ? 4 : 3, dualReady ? 0xfef08a : b.baseColor, 0.95);
+          b.circle.setAlpha(canActivate ? 1 : 0.55);
           b.subLabel.setText(
-            snap.s2RemainMs > 0 ? `${(snap.s2RemainMs / 1000).toFixed(1)}s` : ''
+            dualReady ? '滿槽!' : snap.s2RemainMs > 0 ? `${(snap.s2RemainMs / 1000).toFixed(1)}s` : ''
           );
         }
       } else if (b.action === 'ult') {
@@ -351,15 +445,8 @@ export class HUDScene extends Phaser.Scene {
       art.setMask(maskGfx.createGeometryMask());
       items.push(art);
 
-      // Subtle right-side gradient scrim for crisp title readability
       const scrim = this.add.rectangle(w * 0.72, cy, w * 0.56, bandH, 0x04121d, 0.42);
       items.push(scrim);
-    } else if (this.textures.exists('hero')) {
-      const portrait = this.add
-        .sprite(w * 0.28, cy + 16, 'hero', '0')
-        .setScale(0.72)
-        .setTint(0xe0f7ff);
-      items.push(portrait);
     }
 
     const topLine = this.add.rectangle(w / 2, cy - bandH / 2, w + 40, 4, 0x5eead4, 1);
@@ -380,7 +467,7 @@ export class HUDScene extends Phaser.Scene {
     const subText = this.add
       .text(w * 0.7, cy + 32, subtitle, {
         fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
-        fontSize: '16px',
+        fontSize: '18px',
         color: '#ccfbf1',
         stroke: '#042f2e',
         strokeThickness: 4,
