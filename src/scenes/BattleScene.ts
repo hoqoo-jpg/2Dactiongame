@@ -438,7 +438,7 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  /** S1: 劍意縱橫 — 放出 3 道追蹤青藍飛劍並拉近身位 */
+  /** S1: 浮聲一剎 — 行罰／凌霄：突進拉近身位並放出 3 道追蹤飛劍 */
   private performSkill1(now: number): void {
     this.autoFaceNearestEnemy();
     this.s1ReadyAt = now + this.s1CooldownMs;
@@ -448,7 +448,7 @@ export class BattleScene extends Phaser.Scene {
 
     this.playHeroAnim('skill1', 0);
     this.soundMgr.playSwordSummon();
-    this.game.events.emit('hud:banner', '劍意縱橫');
+    this.game.events.emit('hud:banner', '浮聲一剎・凌霄');
 
     // Close the gap
     this.playerBody.setVelocityX(this.facing * 640);
@@ -489,7 +489,7 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  /** S2: 靈獸協戰 — 召喚氣動靈獸懸浮身側 8 秒，跟隨普攻同步發射飛劍與氣旋 */
+  /** S2: 無相心劍・曇體仙身 — 進入 8 秒曇體仙身形態（護體劍光減傷 60%＋普攻同步發射心劍飛刃） */
   private performSkill2(now: number): void {
     this.autoFaceNearestEnemy();
     this.s2ReadyAt = now + this.s2CooldownMs;
@@ -499,7 +499,7 @@ export class BattleScene extends Phaser.Scene {
 
     this.playHeroAnim('skill2', 0);
     this.soundMgr.playSwordSummon();
-    this.game.events.emit('hud:banner', '靈獸協戰！');
+    this.game.events.emit('hud:banner', '無相心劍・曇體仙身');
 
     // Summoning wind burst
     this.spawnRingVfx(this.playerX, this.playerCenterY, 0x34d399);
@@ -508,7 +508,7 @@ export class BattleScene extends Phaser.Scene {
     this.checkMeleeHit(210, 75, 28, this.facing * 150, -240, 65);
 
     this.ensureSpiritOrb();
-    // Immediate opening volley from the Spirit Beast
+    // Immediate opening volley from the Spirit Sword aura
     this.time.delayedCall(120, () => {
       if (this.scene.isActive()) this.fireSpiritCompanionSword();
     });
@@ -518,7 +518,7 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  /** ULT: 萬劍歸宗·霄漢清音 — 0.8s 時停 Cut-in＋雲海背景＋漫天青金飛劍斜插洗地 */
+  /** ULT: 天光雲影滄瀾興 — 0.72s 時停 Cut-in＋雲海背景＋14 道青金心劍斜插洗地 */
   private performUltimate(): void {
     this.autoFaceNearestEnemy();
     this.energy = 0;
@@ -528,7 +528,7 @@ export class BattleScene extends Phaser.Scene {
 
     this.playHeroAnim('ult', 0);
     this.soundMgr.playUltimate();
-    this.game.events.emit('hud:cutin', '萬劍歸宗・霄漢清音', 'CELESTIAL SWORD RAIN');
+    this.game.events.emit('hud:cutin', '天光雲影滄瀾興', 'CELESTIAL CLOUDS & SWORD RAIN');
 
     // Dramatic 0.72s time-freeze during Cut-in
     this.triggerHitstop(720);
@@ -815,10 +815,12 @@ export class BattleScene extends Phaser.Scene {
       this.enemy.sprite.y
     );
     if (dist < 145) {
-      this.hp = Math.max(100, this.hp - 85);
-      this.soundMgr.playHit(true);
-      this.playerSprite.setTintFill(0xff4d6d);
-      this.cameras.main.shake(120, 0.01);
+      const hasSwordShield = this.time.now < this.spiritActiveUntil;
+      const incoming = hasSwordShield ? Math.round(85 * 0.4) : 85;
+      this.hp = Math.max(100, this.hp - incoming);
+      this.soundMgr.playHit(!hasSwordShield);
+      this.playerSprite.setTintFill(hasSwordShield ? 0x5eead4 : 0xff4d6d);
+      this.cameras.main.shake(hasSwordShield ? 60 : 120, hasSwordShield ? 0.005 : 0.01);
       this.time.delayedCall(90, () => {
         if (this.playerSprite.active) this.playerSprite.clearTint();
       });

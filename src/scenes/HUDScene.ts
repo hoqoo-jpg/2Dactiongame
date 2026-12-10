@@ -89,7 +89,7 @@ export class HUDScene extends Phaser.Scene {
       .text(
         1240,
         74,
-        'PC: A/D移動 | Space二段跳 | J普攻(長按踏劍升空) | K閃避 | U劍意 | I靈獸 | O萬劍歸宗',
+        'PC: A/D移動 | Space二段跳 | J化弦為劍(長按御劍升空) | K御劍疾行 | U浮聲一剎 | I曇體仙身 | O天光雲影滄瀾興',
         {
           fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
           fontSize: '13px',
@@ -219,12 +219,12 @@ export class HUDScene extends Phaser.Scene {
       title: string;
       color: number;
     }> = [
-      { action: 'attack', offsetX: 165, offsetY: 135, r: 60, title: '斬', color: 0x38bdf8 },
-      { action: 'dash', offsetX: 310, offsetY: 105, r: 44, title: '閃', color: 0x4cc9f0 },
-      { action: 'jump', offsetX: 80, offsetY: 260, r: 44, title: '躍', color: 0x06d6a0 },
-      { action: 'skill1', offsetX: 295, offsetY: 220, r: 40, title: '劍意', color: 0x22d3ee },
-      { action: 'skill2', offsetX: 205, offsetY: 290, r: 40, title: '靈獸', color: 0x34d399 },
-      { action: 'ult', offsetX: 90, offsetY: 375, r: 44, title: '歸宗', color: 0xffd166 },
+      { action: 'attack', offsetX: 165, offsetY: 135, r: 60, title: '弦劍', color: 0x38bdf8 },
+      { action: 'dash', offsetX: 310, offsetY: 105, r: 44, title: '疾行', color: 0x4cc9f0 },
+      { action: 'jump', offsetX: 80, offsetY: 260, r: 44, title: '御劍', color: 0x06d6a0 },
+      { action: 'skill1', offsetX: 295, offsetY: 220, r: 40, title: '浮聲', color: 0x22d3ee },
+      { action: 'skill2', offsetX: 205, offsetY: 290, r: 40, title: '仙身', color: 0x34d399 },
+      { action: 'ult', offsetX: 90, offsetY: 375, r: 44, title: '滄瀾', color: 0xffd166 },
     ];
 
     for (const spec of specs) {
@@ -236,7 +236,7 @@ export class HUDScene extends Phaser.Scene {
       const label = this.add
         .text(0, 0, spec.title, {
           fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
-          fontSize: spec.action === 'attack' ? '26px' : '16px',
+          fontSize: spec.action === 'attack' ? '24px' : '16px',
           fontStyle: 'bold',
           color: '#ffffff',
         })
@@ -286,8 +286,8 @@ export class HUDScene extends Phaser.Scene {
     this.energyFill.setSize(256 * enRatio, 10);
     this.energyText.setText(
       snap.energy >= snap.maxEnergy
-        ? '萬劍歸宗 READY! (O)'
-        : `ULT ${snap.energy} / ${snap.maxEnergy}`
+        ? '天光雲影滄瀾興 READY! (O)'
+        : `共鳴能量 ${snap.energy} / ${snap.maxEnergy}`
     );
 
     this.comboText.setText(snap.combo > 0 ? `${snap.combo} HIT` : '');
@@ -299,7 +299,7 @@ export class HUDScene extends Phaser.Scene {
         );
       } else if (b.action === 'skill2') {
         if (snap.spiritRemainMs > 0) {
-          b.subLabel.setText(`協戰 ${(snap.spiritRemainMs / 1000).toFixed(0)}s`);
+          b.subLabel.setText(`仙身 ${(snap.spiritRemainMs / 1000).toFixed(0)}s`);
           b.circle.setStrokeStyle(4, 0xfef08a, 1);
         } else {
           b.circle.setStrokeStyle(3, b.baseColor, 0.9);
