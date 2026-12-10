@@ -45,7 +45,16 @@ export class BattleScene extends Phaser.Scene {
   private hitstopUntil = 0;
   private bulletTimeUntil = 0;
   private ghostTimer = 0;
-  private animScaleMap: Record<string, number> = { idle: 1, run: 1, attack: 1 };
+  private animScaleMap: Record<string, number> = {
+    idle: 1,
+    run: 1,
+    jump: 1,
+    dash: 1,
+    attack: 1,
+    skill1: 1,
+    skill2: 1,
+    ult: 1,
+  };
 
   constructor() {
     super('BattleScene');
@@ -76,7 +85,7 @@ export class BattleScene extends Phaser.Scene {
 
     const pBody = this.player.body as Phaser.Physics.Arcade.Body;
     pBody.setSize(90, 180);
-    pBody.setOffset(83, 56);
+    pBody.setOffset(147, 56);
 
     this.playHeroAnim('idle', -1);
 
@@ -194,6 +203,7 @@ export class BattleScene extends Phaser.Scene {
       this.isAttacking = false;
       this.player.setVelocityY(-580);
       this.jumpCount += 1;
+      this.playHeroAnim('jump', 0);
       this.spawnRingVfx(this.player.x, this.player.y + 40, 0x8ecae6);
       return;
     }
@@ -293,6 +303,7 @@ export class BattleScene extends Phaser.Scene {
       this.player.setFlipX(this.facing < 0);
     }
 
+    this.playHeroAnim('dash', 0);
     this.player.setVelocity(this.facing * 780, 0);
 
     // Check Perfect Dodge if enemy is about to strike nearby
@@ -323,11 +334,11 @@ export class BattleScene extends Phaser.Scene {
     this.ghostTimer = 0;
 
     this.player.setVelocityX(this.facing * 640);
-    this.playHeroAnim('attack', 0);
+    this.playHeroAnim('skill1', 0);
     this.spawnSlashArc(this.player.x + this.facing * 75, this.player.y, 0x3a86ff, 1.45);
     this.checkMeleeHit(185, 95, 36, this.facing * 260, -140, 75);
 
-    this.time.delayedCall(220, () => {
+    this.time.delayedCall(260, () => {
       this.isDashing = false;
       this.isAttacking = false;
       this.player.setVelocityX(0);
@@ -338,13 +349,13 @@ export class BattleScene extends Phaser.Scene {
     this.autoFaceNearestEnemy();
     this.s2ReadyAt = now + this.s2CooldownMs;
     this.isAttacking = true;
-    this.playHeroAnim('attack', 0);
+    this.playHeroAnim('skill2', 0);
 
     this.spawnRingVfx(this.player.x, this.player.y, 0xb5179e);
     this.cameras.main.shake(150, 0.008);
     this.checkMeleeHit(220, 120, 48, this.facing * 180, -340, 90);
 
-    this.time.delayedCall(340, () => {
+    this.time.delayedCall(380, () => {
       this.isAttacking = false;
     });
   }
@@ -359,7 +370,7 @@ export class BattleScene extends Phaser.Scene {
     this.cameras.main.flash(260, 255, 225, 130);
     this.cameras.main.shake(320, 0.018);
 
-    this.playHeroAnim('attack', 0);
+    this.playHeroAnim('ult', 0);
     this.spawnSlashArc(this.player.x + this.facing * 90, this.player.y, 0xffd166, 2.2);
     this.spawnRingVfx(this.player.x, this.player.y, 0xffd166);
     this.checkMeleeHit(320, 240, 90, this.facing * 320, -280, 140);
@@ -589,7 +600,7 @@ export class BattleScene extends Phaser.Scene {
     const idleH = avgHeight('idle');
     if (idleH <= 0) return;
 
-    for (const key of ['idle', 'run', 'attack']) {
+    for (const key of ['idle', 'run', 'jump', 'dash', 'attack', 'skill1', 'skill2', 'ult']) {
       const h = avgHeight(key);
       if (h > 0) {
         this.animScaleMap[key] = Phaser.Math.Clamp(idleH / h, 0.85, 1.45);
@@ -597,14 +608,17 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  private playHeroAnim(key: 'idle' | 'run' | 'attack', repeat: number): void {
+  private playHeroAnim(
+    key: 'idle' | 'run' | 'jump' | 'dash' | 'attack' | 'skill1' | 'skill2' | 'ult',
+    repeat: number
+  ): void {
     const mult = this.animScaleMap[key] ?? 1;
     const baseScale = 0.6;
     this.player.setScale(baseScale * mult);
 
     const pBody = this.player.body as Phaser.Physics.Arcade.Body;
     pBody.setSize(90 / mult, 180 / mult);
-    pBody.setOffset(128 - 45 / mult, 236 - 180 / mult);
+    pBody.setOffset(192 - 45 / mult, 236 - 180 / mult);
 
     this.player.play({ key, repeat });
   }

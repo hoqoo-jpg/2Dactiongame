@@ -1,5 +1,5 @@
 {
-  "characterId": "hero_test",
+  "characterId": "hero",
   "engine": "component-row",
   "game_input": "sprite-sheet-alpha.png",
   "degraded_static_fallback": false,
@@ -9,13 +9,11 @@
   "sprite_sheet_alpha_report": "sprite-sheet-alpha.report.json",
   "base_image": "base-source.png",
   "cell": {
-    "shape": "square",
-    "width": 256,
+    "shape": "rect",
+    "width": 384,
     "height": 256,
-    "safe_margin_x": 24,
-    "safe_margin_y": 24,
-    "size": 256,
-    "safe_margin": 24
+    "safe_margin_x": 36,
+    "safe_margin_y": 24
   },
   "chroma_key": {
     "name": "green",
@@ -75,7 +73,7 @@
     "selection_reason": "highest 1st-percentile subject distance among the 3 candidate(s) clearing the 96 erase radius"
   },
   "animation": {
-    "cellWidth": 256,
+    "cellWidth": 384,
     "cellHeight": 256,
     "columns": 6,
     "rows": {
@@ -107,8 +105,33 @@
         "loop": true,
         "frame_variant": "pixel"
       },
-      "attack": {
+      "jump": {
         "row": 2,
+        "frames": 4,
+        "fps": 10,
+        "durations_ms": [
+          100,
+          100,
+          100,
+          100
+        ],
+        "loop": false,
+        "frame_variant": "pixel"
+      },
+      "dash": {
+        "row": 3,
+        "frames": 3,
+        "fps": 14,
+        "durations_ms": [
+          71,
+          71,
+          71
+        ],
+        "loop": false,
+        "frame_variant": "pixel"
+      },
+      "attack": {
+        "row": 4,
         "frames": 4,
         "fps": 12,
         "durations_ms": [
@@ -119,38 +142,82 @@
         ],
         "loop": false,
         "frame_variant": "pixel"
+      },
+      "skill1": {
+        "row": 5,
+        "frames": 5,
+        "fps": 12,
+        "durations_ms": [
+          83,
+          83,
+          83,
+          83,
+          83
+        ],
+        "loop": false,
+        "frame_variant": "pixel"
+      },
+      "skill2": {
+        "row": 6,
+        "frames": 6,
+        "fps": 12,
+        "durations_ms": [
+          83,
+          83,
+          83,
+          83,
+          83,
+          83
+        ],
+        "loop": false,
+        "frame_variant": "pixel"
+      },
+      "ult": {
+        "row": 7,
+        "frames": 6,
+        "fps": 10,
+        "durations_ms": [
+          100,
+          100,
+          100,
+          100,
+          100,
+          100
+        ],
+        "loop": false,
+        "frame_variant": "pixel"
       }
     }
   },
   "frame_layout": {
-    "sheetWidth": 1536,
-    "sheetHeight": 768,
-    "cellWidth": 256,
+    "sheetWidth": 2304,
+    "sheetHeight": 2048,
+    "cellWidth": 384,
     "cellHeight": 256,
     "rows": {
       "idle": [
         {
           "x": 0,
           "y": 0,
-          "w": 256,
+          "w": 384,
           "h": 256
         },
         {
-          "x": 256,
+          "x": 384,
           "y": 0,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 512,
-          "y": 0,
-          "w": 256,
+          "w": 384,
           "h": 256
         },
         {
           "x": 768,
           "y": 0,
-          "w": 256,
+          "w": 384,
+          "h": 256
+        },
+        {
+          "x": 1152,
+          "y": 0,
+          "w": 384,
           "h": 256
         }
       ],
@@ -158,63 +225,217 @@
         {
           "x": 0,
           "y": 256,
-          "w": 256,
+          "w": 384,
           "h": 256
         },
         {
-          "x": 256,
+          "x": 384,
           "y": 256,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 512,
-          "y": 256,
-          "w": 256,
+          "w": 384,
           "h": 256
         },
         {
           "x": 768,
           "y": 256,
-          "w": 256,
+          "w": 384,
           "h": 256
         },
         {
-          "x": 1024,
+          "x": 1152,
           "y": 256,
-          "w": 256,
+          "w": 384,
           "h": 256
         },
         {
-          "x": 1280,
+          "x": 1536,
           "y": 256,
-          "w": 256,
+          "w": 384,
+          "h": 256
+        },
+        {
+          "x": 1920,
+          "y": 256,
+          "w": 384,
+          "h": 256
+        }
+      ],
+      "jump": [
+        {
+          "x": 0,
+          "y": 512,
+          "w": 384,
+          "h": 256
+        },
+        {
+          "x": 384,
+          "y": 512,
+          "w": 384,
+          "h": 256
+        },
+        {
+          "x": 768,
+          "y": 512,
+          "w": 384,
+          "h": 256
+        },
+        {
+          "x": 1152,
+          "y": 512,
+          "w": 384,
+          "h": 256
+        }
+      ],
+      "dash": [
+        {
+          "x": 0,
+          "y": 768,
+          "w": 384,
+          "h": 256
+        },
+        {
+          "x": 384,
+          "y": 768,
+          "w": 384,
+          "h": 256
+        },
+        {
+          "x": 768,
+          "y": 768,
+          "w": 384,
           "h": 256
         }
       ],
       "attack": [
         {
           "x": 0,
-          "y": 512,
-          "w": 256,
+          "y": 1024,
+          "w": 384,
           "h": 256
         },
         {
-          "x": 256,
-          "y": 512,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 512,
-          "y": 512,
-          "w": 256,
+          "x": 384,
+          "y": 1024,
+          "w": 384,
           "h": 256
         },
         {
           "x": 768,
-          "y": 512,
-          "w": 256,
+          "y": 1024,
+          "w": 384,
+          "h": 256
+        },
+        {
+          "x": 1152,
+          "y": 1024,
+          "w": 384,
+          "h": 256
+        }
+      ],
+      "skill1": [
+        {
+          "x": 0,
+          "y": 1280,
+          "w": 384,
+          "h": 256
+        },
+        {
+          "x": 384,
+          "y": 1280,
+          "w": 384,
+          "h": 256
+        },
+        {
+          "x": 768,
+          "y": 1280,
+          "w": 384,
+          "h": 256
+        },
+        {
+          "x": 1152,
+          "y": 1280,
+          "w": 384,
+          "h": 256
+        },
+        {
+          "x": 1536,
+          "y": 1280,
+          "w": 384,
+          "h": 256
+        }
+      ],
+      "skill2": [
+        {
+          "x": 0,
+          "y": 1536,
+          "w": 384,
+          "h": 256
+        },
+        {
+          "x": 384,
+          "y": 1536,
+          "w": 384,
+          "h": 256
+        },
+        {
+          "x": 768,
+          "y": 1536,
+          "w": 384,
+          "h": 256
+        },
+        {
+          "x": 1152,
+          "y": 1536,
+          "w": 384,
+          "h": 256
+        },
+        {
+          "x": 1536,
+          "y": 1536,
+          "w": 384,
+          "h": 256
+        },
+        {
+          "x": 1920,
+          "y": 1536,
+          "w": 384,
+          "h": 256
+        }
+      ],
+      "ult": [
+        {
+          "x": 0,
+          "y": 1792,
+          "w": 384,
+          "h": 256
+        },
+        {
+          "x": 384,
+          "y": 1792,
+          "w": 384,
+          "h": 256
+        },
+        {
+          "x": 768,
+          "y": 1792,
+          "w": 384,
+          "h": 256
+        },
+        {
+          "x": 1152,
+          "y": 1792,
+          "w": 384,
+          "h": 256
+        },
+        {
+          "x": 1536,
+          "y": 1792,
+          "w": 384,
+          "h": 256
+        },
+        {
+          "x": 1920,
+          "y": 1792,
+          "w": 384,
           "h": 256
         }
       ]

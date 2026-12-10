@@ -3,18 +3,16 @@
   "kind": "sprite-gen-request",
   "engine": "component-row",
   "character": {
-    "id": "hero_test",
+    "id": "hero",
     "description": "",
     "base_image": "base-source.png"
   },
   "cell": {
-    "shape": "square",
-    "width": 256,
+    "shape": "rect",
+    "width": 384,
     "height": 256,
-    "safe_margin_x": 24,
-    "safe_margin_y": 24,
-    "size": 256,
-    "safe_margin": 24
+    "safe_margin_x": 36,
+    "safe_margin_y": 24
   },
   "chroma_key": {
     "name": "green",
@@ -86,11 +84,41 @@
       "loop": true,
       "action": "run"
     },
+    "jump": {
+      "frames": 4,
+      "fps": 10,
+      "loop": false,
+      "action": "jump arc through body position only"
+    },
+    "dash": {
+      "frames": 3,
+      "fps": 14,
+      "loop": false,
+      "action": "dash"
+    },
     "attack": {
       "frames": 4,
       "fps": 12,
       "loop": false,
       "action": "simple windup, strike, recovery attack pose sequence with no detached effects"
+    },
+    "skill1": {
+      "frames": 5,
+      "fps": 12,
+      "loop": false,
+      "action": "skill1"
+    },
+    "skill2": {
+      "frames": 6,
+      "fps": 12,
+      "loop": false,
+      "action": "skill2"
+    },
+    "ult": {
+      "frames": 6,
+      "fps": 10,
+      "loop": false,
+      "action": "ult"
     }
   },
   "style": "match the attached base/anchor reference image EXACTLY: same pixel density (logical pixel block size), same body proportions, same outline weight, same palette, same shading style, same level of detail. Do not restyle, do not change proportions, do not add or remove detail density.",
