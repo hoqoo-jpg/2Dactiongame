@@ -1,0 +1,42 @@
+name: Normalize VFX & Cut-in Assets
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'input/vfx/**'
+      - 'input/cutins/**'
+
+permissions:
+  contents: write
+
+jobs:
+  normalize:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Pillow
+        run: pip install pillow
+
+      - name: Normalize VFX & Cut-in images
+        run: python3 scripts/normalize_assets.py
+
+      - name: Commit normalized assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/assets/vfx/ public/assets/cutins/
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(assets): auto-normalize VFX and Cut-in assets [skip ci]"
+            git push
+          else
+            echo "No normalized asset changes."
+          fi

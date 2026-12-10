@@ -70,6 +70,25 @@ on:
         description: '12. [選填] 各動作姿勢描述（格式: skill1=前衝刺劍; skill2=直立御劍召喚; ult=浮空舉劍蓄力，可用分號分隔或填 JSON）'
         required: false
         default: ''
+      auto_center:
+        description: '13. [atlas] 自動水平置中校正每幀人物並產出 QA 聯絡表'
+        type: boolean
+        default: true
+      target_asset_type:
+        description: '14. [atlas] 自動寫回儲存庫位置（none=僅上傳Artifact / character=角色 / enemy=敵人）'
+        type: choice
+        options:
+          - none
+          - character
+          - enemy
+        default: 'none'
+      splice_into_existing:
+        description: '15. [atlas+寫回] 僅將本次重跑的動作縫合替換進現有圖集（保留其他動作）'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
 
 jobs:
   run-sprite-gen:
@@ -355,6 +374,42 @@ jobs:
               sprite-gen export-aseprite --run-dir "$RUN_DIR" || true
               sprite-gen compose-gif --run-dir "$RUN_DIR" --out-dir "$RUN_DIR/previews" || true
             fi
+          fi
+
+      - name: Post-process QA, Auto-Center & Optional Install/Splice
+        if: inputs.mode == 'atlas'
+        env:
+          CHAR_ID: ${{ inputs.character_id }}
+          AUTO_CENTER: ${{ inputs.auto_center }}
+          TARGET_TYPE: ${{ inputs.target_asset_type }}
+          SPLICE: ${{ inputs.splice_into_existing }}
+        run: |
+          source /tmp/sprite-gen/.venv/bin/activate
+          FLAGS=(--run-dir "output/${CHAR_ID}")
+          if [ "$AUTO_CENTER" = "true" ]; then
+            FLAGS+=(--auto-center)
+          fi
+          if [ "$TARGET_TYPE" = "character" ]; then
+            FLAGS+=(--install-dir "public/assets/characters/${CHAR_ID}")
+          elif [ "$TARGET_TYPE" = "enemy" ]; then
+            FLAGS+=(--install-dir "public/assets/enemies/${CHAR_ID}")
+          fi
+          if [ "$SPLICE" = "true" ]; then
+            FLAGS+=(--splice)
+          fi
+          python3 scripts/postprocess_sprite.py "${FLAGS[@]}"
+
+      - name: Commit Installed Assets to Repository
+        if: inputs.mode == 'atlas' && inputs.target_asset_type != 'none'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/assets/
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(assets): update ${{ inputs.target_asset_type }} '${{ inputs.character_id }}' via sprite-gen"
+            git push
+          else
+            echo "No asset changes to commit."
           fi
 
       - name: Upload Sprite Output Artifact
