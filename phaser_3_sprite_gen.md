@@ -739,13 +739,29 @@ Standing in a clear side-facing combat stance with limbs and weapon separated fr
 * **資料驅動對齊官方維基**：新增角色或實作升級／裝備／圖鑑系統時，直接讀取官方維基（如 `wuthering.gg`、崩鐵 Wiki）的文字資料，自動寫入 `src/data/characters.json`、`upgrades.json` 與 `codex.json`（確保技能名稱、專武名稱、突破素材與機制高度還原）。
 * **禁止外連維基原圖，改採 Vanillaware 批次重繪**：為避免網址失效與 3D/2D 畫風割裂，武器、聲骸／遺器與突破材料圖示一律由 Nano Banana 批次生成 `3×2` 或 `4×2` **Vanillaware 油畫風綠幕（`#00FF00`）圖示網格圖**，再透過 `sprite-gen.yml` 的 `slice_sheet` 一鍵切格存進 `public/assets/ui/`。
 
-### 4. 重複作業自動化工作流建議（GitHub Actions）
-為了減少每次新增角色或微調圖集時的重複手工操作，建議依優先度逐步建立以下 **3 個輕量工作流**（避免過度設計）：
+### 4. 量產 9+ 角色的標準化生產機制與工作流規劃
 
-| 優先度 | 工作流名稱 | 解決的重複痛點 | 建議做法 |
+為了讓後續 8 位以上角色都能「**一份配方檔、一鍵產圖、一鍵驗收、無縫上線**」，建立以下標準化架構（僅需維持 3 個精簡工作流，不增加維護負擔）：
+
+1. **角色配方檔驅動（`input/characters/{char_id}/recipe.json`）**：
+   * 每位角色在 Git 內維護 1 份 `recipe.json`（內含 `base_image`、純視覺錨點 `character_description`、`cell_preset: 384x256` 與所有狀態的 `frames / fps / loop / action` 姿勢描述）。
+   * 升級 `sprite-gen.yml` 支援直接讀取 `recipe_path`，日後無論整套產圖或單排縫合（`states_override` + `splice_into_existing`），都不必再手動貼長串提示詞，且所有提示詞皆有 Git 版本紀錄。
+2. **橫向動作角色「黃金 11 排」標準（控制在手機 WebGL `4096×4096` 單張安全上限內）**：
+   * 基礎 4 排：`idle` (4f)、`run` (6f 雙腿交替)、`jump` (4f)、`dash` (3f)
+   * 獨立 4 段普攻：`atk1` (4f)、`atk2` (4f)、`atk3` (4f)、`atk4` (4f) — 讓雙姿態／連段節奏在角色本體動作上真正拉開反差
+   * 技能與必殺 3 排：`skill1` (5f)、`skill2` (6f)、`ult` (6f)
+   * 合計 11 排（`2304×2816`），單張圖集即可完整承載，手機端零紋理切換開銷。
+3. **黑底 VFX 分類自動後製（`asset-normalize.yml`）**：
+   * `input/vfx/strips/` → 自動純黑淨化＋標準化 `4×1`（`1024×256`）刀光條。
+   * `input/vfx/singles/` → 自動純黑淨化＋保留原比例（供飛劍、巨劍、符文陣等單張 VFX 使用，不被硬切 4 格）。
+   * `input/cutins/` → 自動裁切 `1280×360` 必殺技橫幅。
+4. **資料驅動角色註冊表（`src/data/characters.json`）**：
+   * 將角色面板、雙資源槽規則、按鍵名稱、動畫鍵值與 VFX 路徑全面抽離為 JSON 資料表，新增角色時只需放入資產與設定檔，不需複製貼上 `BattleScene`。
+
+| 優先度 | 工作流檔案 | 狀態 | 核心職責 |
 | --- | --- | --- | --- |
-| **高（最推薦）** | **1. `sprite-gen.yml` 升級：自動品質檢查＋一鍵提交 PR／寫回資產** | 每次跑完 `sprite-gen` 都要手動下載 Artifact、檢查高度與 `center_x`、手動複製進 `public/assets/` 並 Commit。 | 在現有 `sprite-gen.yml` 尾端加一個可選開關（`auto_commit`）與後處理腳本：自動量測每幀身高／水平置中校正、產生逐幀預覽聯絡表（contact sheet），確認合格後直接自動 Commit 或開 PR 寫入 `public/assets/characters/{id}/`（支援**單排動作縫合模式 `splice_states`**）。 |
-| **中** | **2. `asset-normalize.yml`（VFX / Cut-in / 圖示批次後製）** | 每次用 Nano Banana 生完黑底刀光或 `16:9` Cut-in，都要手動裁切 `1280×360`、壓平純黑背景、排成 `1024×256`。 | 只要把原圖放進 `input/vfx/` 或 `input/cutins/` 並 Push，GitHub Actions 自動執行 Python Pillow 腳本：黑底雜訊歸零＋標準化切格／裁切，自動輸出到 `public/assets/vfx/` 與 `public/assets/cutins/`。 |
-| **低（進入 Milestone 3 再加）** | **3. `ci-build.yml`（Push / PR 自動型別檢查與建置驗證）** | 程式模組變多後，避免把有 TypeScript 錯誤的程式碼推上 `main` 導致 Cloudflare 建置失敗。 | 在 PR 或 Push 時自動跑 `npm ci && npm run build` 與 JSON schema 檢查（驗證 `characters.json` 引用的圖集路徑都存在）。 |
+| **核心** | `.github/workflows/sprite-gen.yml` | ✅ 已建置（待補 `recipe_path`） | 讀 `recipe.json` 一鍵產圖 → 自動水平置中＋QA 聯絡表 → 自動寫回／單排縫合至 `public/assets/` |
+| **核心** | `.github/workflows/asset-normalize.yml` | ✅ 已建置（待補 `singles/` 支援） | Push 原圖至 `input/vfx/`、`input/cutins/` 自動壓平純黑背景與標準化輸出 |
+| **守護** | `.github/workflows/ci-build.yml` | ✅ 已建置 | 每次 Push / PR 自動執行 `npm ci && npm run build` 防止建置失敗 |
 
 > **合規與開源備註**：本專案角色取自《崩壞：星穹鐵道》與《鳴潮》現有 IP，公開展示或發布時請務必定位為**非營利免費同人二創作品**並遵守官方同人創作指引；若未來計畫商業化上架，只需替換 `/public/assets/` 與 `/src/data/` 即可無痛轉為原創 IP。
