@@ -299,9 +299,11 @@ export class HUDScene extends Phaser.Scene {
         );
       } else if (b.action === 'skill2') {
         if (snap.spiritRemainMs > 0) {
+          b.label.setText('蕩煞');
           b.subLabel.setText(`仙身 ${(snap.spiritRemainMs / 1000).toFixed(0)}s`);
           b.circle.setStrokeStyle(4, 0xfef08a, 1);
         } else {
+          b.label.setText('仙身');
           b.circle.setStrokeStyle(3, b.baseColor, 0.9);
           b.subLabel.setText(
             snap.s2RemainMs > 0 ? `${(snap.s2RemainMs / 1000).toFixed(1)}s` : ''
