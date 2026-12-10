@@ -12,8 +12,10 @@ interface ActionButtonRef {
 }
 
 export class HUDScene extends Phaser.Scene {
+  private hpBg!: Phaser.GameObjects.Rectangle;
   private hpFill!: Phaser.GameObjects.Rectangle;
   private hpText!: Phaser.GameObjects.Text;
+  private energyBg!: Phaser.GameObjects.Rectangle;
   private energyFill!: Phaser.GameObjects.Rectangle;
   private energyText!: Phaser.GameObjects.Text;
   private comboText!: Phaser.GameObjects.Text;
@@ -24,9 +26,9 @@ export class HUDScene extends Phaser.Scene {
   private joyThumb!: Phaser.GameObjects.Arc;
   private leftZone!: Phaser.GameObjects.Zone;
   private joyPointerId: number | null = null;
-  private joyDefaultX = 145;
+  private joyDefaultX = 160;
   private joyDefaultY = 575;
-  private joyOriginX = 145;
+  private joyOriginX = 160;
   private joyOriginY = 575;
   private readonly joyRadius = 64;
 
@@ -40,7 +42,7 @@ export class HUDScene extends Phaser.Scene {
     this.input.addPointer(2);
 
     // Top-left HP & ULT Energy
-    this.add.rectangle(180, 38, 300, 18, 0x0b0d14, 0.85).setStrokeStyle(2, 0x4a5568);
+    this.hpBg = this.add.rectangle(180, 38, 300, 18, 0x0b0d14, 0.85).setStrokeStyle(2, 0x4a5568);
     this.hpFill = this.add.rectangle(32, 38, 296, 14, 0x06d6a0).setOrigin(0, 0.5);
     this.hpText = this.add.text(36, 20, 'HP 100 / 100', {
       fontFamily: 'system-ui, sans-serif',
@@ -49,7 +51,7 @@ export class HUDScene extends Phaser.Scene {
       color: '#f4f1ea',
     });
 
-    this.add.rectangle(160, 66, 260, 14, 0x0b0d14, 0.85).setStrokeStyle(2, 0x4a5568);
+    this.energyBg = this.add.rectangle(160, 66, 260, 14, 0x0b0d14, 0.85).setStrokeStyle(2, 0x4a5568);
     this.energyFill = this.add.rectangle(32, 66, 0, 10, 0xffd166).setOrigin(0, 0.5);
     this.energyText = this.add.text(36, 78, 'ULT 30 / 100', {
       fontFamily: 'monospace',
@@ -109,13 +111,34 @@ export class HUDScene extends Phaser.Scene {
     this.game.events.on('hud:banner', (msg: string) => this.showBanner(msg));
   }
 
-  private layoutHUD(width: number, height: number): void {
-    this.bannerText.setPosition(width / 2, 108);
-    this.comboText.setPosition(width - 28, 30);
-    this.controlsHint.setPosition(width - 28, 72);
+  private getSafeInsets(): { left: number; right: number; top: number; bottom: number } {
+    const style = getComputedStyle(document.documentElement);
+    const parsePx = (name: string) => parseFloat(style.getPropertyValue(name)) || 0;
+    return {
+      left: Math.max(24, parsePx('--safe-left')),
+      right: Math.max(24, parsePx('--safe-right')),
+      top: Math.max(20, parsePx('--safe-top')),
+      bottom: Math.max(16, parsePx('--safe-bottom')),
+    };
+  }
 
-    this.joyDefaultX = 145;
-    this.joyDefaultY = height - 135;
+  private layoutHUD(width: number, height: number): void {
+    const safe = this.getSafeInsets();
+
+    this.hpBg.setPosition(safe.left + 150, safe.top + 18);
+    this.hpFill.setPosition(safe.left + 2, safe.top + 18);
+    this.hpText.setPosition(safe.left + 6, safe.top);
+
+    this.energyBg.setPosition(safe.left + 130, safe.top + 46);
+    this.energyFill.setPosition(safe.left + 2, safe.top + 46);
+    this.energyText.setPosition(safe.left + 6, safe.top + 58);
+
+    this.bannerText.setPosition(width / 2, safe.top + 88);
+    this.comboText.setPosition(width - safe.right, safe.top + 10);
+    this.controlsHint.setPosition(width - safe.right, safe.top + 52);
+
+    this.joyDefaultX = safe.left + 115;
+    this.joyDefaultY = height - safe.bottom - 115;
     if (this.joyPointerId === null) {
       this.joyOriginX = this.joyDefaultX;
       this.joyOriginY = this.joyDefaultY;
@@ -125,8 +148,8 @@ export class HUDScene extends Phaser.Scene {
     this.leftZone.setPosition(0, 100).setSize(width * 0.5, height - 100);
 
     for (const b of this.buttons) {
-      const bx = width - b.offsetX;
-      const by = height - b.offsetY;
+      const bx = width - safe.right - b.offsetX;
+      const by = height - safe.bottom - b.offsetY;
       b.circle.setPosition(bx, by);
       b.label.setPosition(bx, by - 4);
       b.subLabel.setPosition(bx, by + 17);

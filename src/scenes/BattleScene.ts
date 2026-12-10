@@ -45,6 +45,7 @@ export class BattleScene extends Phaser.Scene {
   private hitstopUntil = 0;
   private bulletTimeUntil = 0;
   private ghostTimer = 0;
+  private animScaleMap: Record<string, number> = { idle: 1, run: 1, attack: 1 };
 
   constructor() {
     super('BattleScene');
@@ -66,6 +67,7 @@ export class BattleScene extends Phaser.Scene {
     this.createGround();
 
     this.anims.createFromAseprite('hero');
+    this.computeAnimScales();
 
     this.player = this.physics.add.sprite(420, 480, 'hero');
     this.player.setScale(0.6);
@@ -76,7 +78,7 @@ export class BattleScene extends Phaser.Scene {
     pBody.setSize(90, 180);
     pBody.setOffset(83, 56);
 
-    this.player.play({ key: 'idle', repeat: -1 });
+    this.playHeroAnim('idle', -1);
 
     this.enemy = new TestDummyEnemy(this, 880, 480);
 
@@ -164,12 +166,12 @@ export class BattleScene extends Phaser.Scene {
       this.facing = moveX > 0 ? 1 : -1;
       this.player.setFlipX(this.facing < 0);
       if (onFloor && this.player.anims.currentAnim?.key !== 'run') {
-        this.player.play({ key: 'run', repeat: -1 });
+        this.playHeroAnim('run', -1);
       }
     } else {
       this.player.setVelocityX(0);
       if (onFloor && this.player.anims.currentAnim?.key !== 'idle') {
-        this.player.play({ key: 'idle', repeat: -1 });
+        this.playHeroAnim('idle', -1);
       }
     }
   }
@@ -240,7 +242,7 @@ export class BattleScene extends Phaser.Scene {
     this.attackComboWindowUntil = now + 700;
 
     this.player.setVelocityX(this.facing * 90);
-    this.player.play({ key: 'attack', repeat: 0 });
+    this.playHeroAnim('attack', 0);
 
     const isFinisher = this.attackComboStep === 3;
     const dmg = isFinisher ? 55 : 32;
@@ -260,7 +262,7 @@ export class BattleScene extends Phaser.Scene {
   private performHeavyAttack(onFloor: boolean): void {
     this.autoFaceNearestEnemy();
     this.isAttacking = true;
-    this.player.play({ key: 'attack', repeat: 0 });
+    this.playHeroAnim('attack', 0);
 
     if (onFloor) {
       // Launcher
@@ -321,7 +323,7 @@ export class BattleScene extends Phaser.Scene {
     this.ghostTimer = 0;
 
     this.player.setVelocityX(this.facing * 640);
-    this.player.play({ key: 'attack', repeat: 0 });
+    this.playHeroAnim('attack', 0);
     this.spawnSlashArc(this.player.x + this.facing * 75, this.player.y, 0x3a86ff, 1.45);
     this.checkMeleeHit(185, 95, 36, this.facing * 260, -140, 75);
 
@@ -336,7 +338,7 @@ export class BattleScene extends Phaser.Scene {
     this.autoFaceNearestEnemy();
     this.s2ReadyAt = now + this.s2CooldownMs;
     this.isAttacking = true;
-    this.player.play({ key: 'attack', repeat: 0 });
+    this.playHeroAnim('attack', 0);
 
     this.spawnRingVfx(this.player.x, this.player.y, 0xb5179e);
     this.cameras.main.shake(150, 0.008);
@@ -357,7 +359,7 @@ export class BattleScene extends Phaser.Scene {
     this.cameras.main.flash(260, 255, 225, 130);
     this.cameras.main.shake(320, 0.018);
 
-    this.player.play({ key: 'attack', repeat: 0 });
+    this.playHeroAnim('attack', 0);
     this.spawnSlashArc(this.player.x + this.facing * 90, this.player.y, 0xffd166, 2.2);
     this.spawnRingVfx(this.player.x, this.player.y, 0xffd166);
     this.checkMeleeHit(320, 240, 90, this.facing * 320, -280, 140);
@@ -527,6 +529,84 @@ export class BattleScene extends Phaser.Scene {
     groundRect.setStrokeStyle(3, 0x3f4b6e);
     this.physics.add.existing(groundRect, true);
     this.ground.add(groundRect);
+  }
+
+  private computeAnimScales(): void {
+    const tex = this.textures.get('hero');
+    const sourceImg = tex.getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+    if (!sourceImg) return;
+
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+
+    const measureFrameHeight = (frameName: string): number => {
+      const frame = tex.get(frameName);
+      if (!frame) return 0;
+      canvas.width = frame.width;
+      canvas.height = frame.height;
+      ctx.clearRect(0, 0, frame.width, frame.height);
+      ctx.drawImage(
+        sourceImg,
+        frame.cutX,
+        frame.cutY,
+        frame.width,
+        frame.height,
+        0,
+        0,
+        frame.width,
+        frame.height
+      );
+      const data = ctx.getImageData(0, 0, frame.width, frame.height).data;
+      let minY = frame.height;
+      let maxY = -1;
+      for (let y = 0; y < frame.height; y++) {
+        for (let x = 0; x < frame.width; x++) {
+          if (data[(y * frame.width + x) * 4 + 3] > 20) {
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      return maxY >= minY ? maxY - minY + 1 : 0;
+    };
+
+    const avgHeight = (key: string): number => {
+      const anim = this.anims.get(key);
+      if (!anim || anim.frames.length === 0) return 0;
+      let total = 0;
+      let count = 0;
+      for (const f of anim.frames) {
+        const h = measureFrameHeight(String(f.frame.name));
+        if (h > 0) {
+          total += h;
+          count++;
+        }
+      }
+      return count > 0 ? total / count : 0;
+    };
+
+    const idleH = avgHeight('idle');
+    if (idleH <= 0) return;
+
+    for (const key of ['idle', 'run', 'attack']) {
+      const h = avgHeight(key);
+      if (h > 0) {
+        this.animScaleMap[key] = Phaser.Math.Clamp(idleH / h, 0.85, 1.45);
+      }
+    }
+  }
+
+  private playHeroAnim(key: 'idle' | 'run' | 'attack', repeat: number): void {
+    const mult = this.animScaleMap[key] ?? 1;
+    const baseScale = 0.6;
+    this.player.setScale(baseScale * mult);
+
+    const pBody = this.player.body as Phaser.Physics.Arcade.Body;
+    pBody.setSize(90 / mult, 180 / mult);
+    pBody.setOffset(128 - 45 / mult, 236 - 180 / mult);
+
+    this.player.play({ key, repeat });
   }
 
   private emitHudSnapshot(): void {
