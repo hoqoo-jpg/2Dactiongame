@@ -77,10 +77,11 @@ export class BattleScene extends Phaser.Scene {
   private dashReadyAt = 0;
   private readonly dashCooldownMs = 550;
 
-  // S2: 靈獸協戰 (8s duration)
+  // S2: 曇體仙身 (8s duration) + 御劍飛行 underfoot sword
   private spiritActiveUntil = 0;
   private spiritOrb: Phaser.GameObjects.Container | null = null;
   private spiritBobPhase = 0;
+  private surfSword: Phaser.GameObjects.Container | null = null;
 
   // Flying swords & projectiles
   private projectiles: SpiritProjectile[] = [];
@@ -152,6 +153,8 @@ export class BattleScene extends Phaser.Scene {
       .setOrigin(0.5, this.FEET_ORIGIN_Y)
       .setScale(this.BASE_SCALE)
       .setDepth(10);
+
+    this.surfSword = this.createSurfSword();
 
     this.playHeroAnim('idle', -1);
 
@@ -237,6 +240,7 @@ export class BattleScene extends Phaser.Scene {
     // Re-sync after movement updates
     this.playerSprite.setPosition(this.playerBody.center.x, this.playerBody.bottom);
 
+    this.updateSurfSword(now, onFloor);
     this.updateSpiritCompanion(now, delta);
     this.updateProjectiles(delta);
     this.enemy.update(delta, this.playerBody.center.x, () => this.onEnemyStrike());
@@ -531,7 +535,7 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  /** ULT: 天光雲影滄瀾興 — 0.72s 時停 Cut-in＋雲海背景＋14 道青金心劍斜插洗地 */
+  /** ULT: 天光雲影滄瀾興 — 0.72s 時停 Cut-in＋雲海背景＋14 道雲琅飛劍雨＋超巨型冰藍靈劍斜斬 */
   private performUltimate(): void {
     this.autoFaceNearestEnemy();
     this.energy = 0;
@@ -541,7 +545,7 @@ export class BattleScene extends Phaser.Scene {
 
     this.playHeroAnim('ult', 0);
     this.soundMgr.playUltimate();
-    this.game.events.emit('hud:cutin', '天光雲影滄瀾興', 'CELESTIAL CLOUDS & SWORD RAIN');
+    this.game.events.emit('hud:cutin', '天光雲影滄瀾興', '寒光，渡盡寰塵');
 
     // Dramatic 0.72s time-freeze during Cut-in
     this.triggerHitstop(720);
@@ -554,8 +558,8 @@ export class BattleScene extends Phaser.Scene {
         this.cameras.main.scrollY + this.scale.height / 2,
         this.scale.width + 600,
         this.scale.height + 400,
-        0x042f2e,
-        0.48
+        0x04182b,
+        0.54
       )
       .setDepth(5)
       .setScrollFactor(0);
@@ -563,50 +567,163 @@ export class BattleScene extends Phaser.Scene {
     this.tweens.add({
       targets: cloudVeil,
       alpha: 0,
-      delay: 1400,
+      delay: 1550,
       duration: 500,
       onComplete: () => cloudVeil.destroy(),
     });
 
-    // Rain 14 glowing jade & gold spirit swords diagonally across the target area
     const targetX =
       this.enemy.state !== 'dead' ? this.enemy.sprite.x : this.playerX + this.facing * 240;
 
+    // Rain 14 slender ice-blue & gold Yunlang flying swords diagonally
     for (let i = 0; i < 14; i++) {
-      this.time.delayedCall(740 + i * 55, () => {
+      this.time.delayedCall(740 + i * 48, () => {
         if (!this.scene.isActive()) return;
-        const spreadX = Phaser.Math.Between(-220, 220);
+        const spreadX = Phaser.Math.Between(-240, 240);
         const startX = targetX + spreadX - this.facing * 240;
-        const startY = 40 + Phaser.Math.Between(-30, 50);
+        const startY = 30 + Phaser.Math.Between(-30, 50);
         const isGold = i % 3 === 0;
         if (i % 2 === 0) this.soundMgr.playSlash(3);
 
         this.spawnFlyingSword(
           startX,
           startY,
-          this.facing * 520,
-          760,
+          this.facing * 540,
+          780,
           false,
-          36,
-          10,
-          20,
+          32,
+          9,
+          18,
           isGold ? 0xfef08a : 0x5eead4,
-          isGold ? 1.5 : 1.25
+          isGold ? 1.45 : 1.2
         );
       });
     }
 
-    // Final shockwave impact
-    this.time.delayedCall(1450, () => {
+    // Colossal diagonal Giant Spirit Sword cleave (matching "寒光，渡盡寰塵")
+    this.time.delayedCall(1280, () => {
       if (!this.scene.isActive()) return;
-      this.cameras.main.shake(280, 0.016);
-      this.spawnRingVfx(targetX, this.GROUND_Y - 40, 0xfef08a);
-      this.checkMeleeHit(380, 120, 45, this.facing * 240, -280, 140);
+      this.spawnColossalUltimateSword(targetX);
     });
 
-    this.time.delayedCall(920, () => {
+    // Final shockwave impact when colossal sword strikes ground
+    this.time.delayedCall(1440, () => {
+      if (!this.scene.isActive()) return;
+      this.soundMgr.playBreak();
+      this.cameras.main.flash(240, 210, 250, 255);
+      this.cameras.main.shake(320, 0.02);
+      this.spawnRingVfx(targetX, this.GROUND_Y - 36, 0x7dd3fc);
+      this.spawnRingVfx(targetX, this.GROUND_Y - 36, 0xfef08a);
+      this.checkMeleeHit(420, 145, 52, this.facing * 260, -300, 140);
+    });
+
+    this.time.delayedCall(980, () => {
       this.isAttacking = false;
       this.isInvulnerable = false;
+    });
+  }
+
+  private createSurfSword(): Phaser.GameObjects.Container {
+    const container = this.add.container(420, this.GROUND_Y).setDepth(9).setVisible(false);
+    const g = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
+
+    // Outer cyan glow aura
+    g.fillStyle(0x38bdf8, 0.28);
+    g.fillEllipse(0, 0, 150, 22);
+
+    // Slender Yunlang ice-blue blade
+    g.fillStyle(0x7dd3fc, 0.95);
+    g.fillTriangle(72, 0, -44, -6, -44, 6);
+    // White-hot crystalline spine
+    g.fillStyle(0xffffff, 0.95);
+    g.fillTriangle(66, 0, -36, -2.5, -36, 2.5);
+
+    // Ornate jade-cyan cloud-ring guard
+    g.lineStyle(3, 0x5eead4, 1);
+    g.strokeCircle(-44, 0, 9);
+    g.fillStyle(0xfef08a, 0.95);
+    g.fillCircle(-44, 0, 3);
+
+    // Hilt & pommel
+    g.fillStyle(0xbae6fd, 0.95);
+    g.fillRect(-68, -2.5, 18, 5);
+    g.fillCircle(-70, 0, 4);
+
+    // Flowing wind ribbon around sword
+    g.lineStyle(2, 0x5eead4, 0.65);
+    g.beginPath();
+    g.arc(0, 2, 52, 0.2, 2.9, false);
+    g.strokePath();
+
+    container.add(g);
+    return container;
+  }
+
+  private updateSurfSword(now: number, onFloor: boolean): void {
+    if (!this.surfSword) return;
+    const active = !onFloor || this.isDashing || now < this.spiritActiveUntil;
+    this.surfSword.setVisible(active);
+    if (!active) return;
+
+    this.surfSword.setPosition(this.playerBody.center.x, this.playerBody.bottom - 2);
+    this.surfSword.setScale(this.facing, 1);
+    const tilt = Phaser.Math.Clamp(this.playerBody.velocity.y * 0.015, -10, 12);
+    this.surfSword.setAngle(this.facing * tilt);
+  }
+
+  private spawnColossalUltimateSword(targetX: number): void {
+    const startX = targetX + this.facing * 280;
+    const startY = -180;
+    const endX = targetX - this.facing * 40;
+    const endY = this.GROUND_Y - 120;
+
+    const container = this.add.container(startX, startY).setDepth(18);
+    const g = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
+
+    // Colossal deep-azure outer aura
+    g.fillStyle(0x0ea5e9, 0.35);
+    g.fillTriangle(440, 0, -340, -68, -340, 68);
+
+    // Giant ice-blue crystal sword body
+    g.fillStyle(0x7dd3fc, 0.92);
+    g.fillTriangle(420, 0, -310, -44, -310, 44);
+
+    // Blinding white-cyan inner spine
+    g.fillStyle(0xf0f9ff, 0.98);
+    g.fillTriangle(405, 0, -290, -16, -290, 16);
+
+    // Engraved glowing jade cloud patterns on blade
+    g.lineStyle(4, 0x5eead4, 0.9);
+    g.strokeEllipse(40, 0, 220, 34);
+    g.strokeEllipse(-90, 0, 180, 28);
+
+    // Giant cloud-ring guard
+    g.lineStyle(8, 0x99f6e4, 1);
+    g.strokeCircle(-315, 0, 48);
+    g.fillStyle(0xfef08a, 1);
+    g.fillCircle(-315, 0, 14);
+
+    container.add(g);
+    // Point diagonally downward toward enemy
+    const angle = Math.atan2(endY - startY, endX - startX);
+    container.setRotation(angle);
+
+    this.tweens.add({
+      targets: container,
+      x: endX,
+      y: endY,
+      duration: 160,
+      ease: 'Expo.easeIn',
+      onComplete: () => {
+        this.tweens.add({
+          targets: container,
+          alpha: 0,
+          scaleY: 1.45,
+          duration: 420,
+          ease: 'Cubic.easeOut',
+          onComplete: () => container.destroy(),
+        });
+      },
     });
   }
 
@@ -615,16 +732,21 @@ export class BattleScene extends Phaser.Scene {
     const container = this.add.container(this.playerX - this.facing * 55, this.playerCenterY - 55);
     container.setDepth(12);
 
-    const outerGlow = this.add
-      .circle(0, 0, 22, 0x22d3ee, 0.25)
-      .setBlendMode(Phaser.BlendModes.ADD);
-    const core = this.add
-      .circle(0, 0, 11, 0x99f6e4, 0.95)
-      .setStrokeStyle(2, 0xfef08a, 1);
-    const wingL = this.add.triangle(-14, -4, 0, 10, 10, 0, 10, 14, 0x5eead4, 0.85);
-    const wingR = this.add.triangle(14, -4, 10, 10, 0, 0, 0, 14, 0x5eead4, 0.85);
+    const g = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
+    // Ornate jade-cyan cloud seal ring
+    g.lineStyle(3, 0x5eead4, 0.9);
+    g.strokeCircle(0, 0, 20);
+    g.lineStyle(2, 0xfef08a, 0.8);
+    g.strokeCircle(0, 0, 12);
+    g.fillStyle(0x99f6e4, 0.85);
+    g.fillCircle(0, 0, 5);
 
-    container.add([outerGlow, wingL, wingR, core]);
+    // Two hovering miniature Yunlang spirit blades flanking the seal
+    g.fillStyle(0x7dd3fc, 0.95);
+    g.fillTriangle(32, -14, 12, -18, 12, -10);
+    g.fillTriangle(32, 14, 12, 10, 12, 18);
+
+    container.add(g);
     this.spiritOrb = container;
   }
 
@@ -646,6 +768,7 @@ export class BattleScene extends Phaser.Scene {
 
     this.spiritOrb.x = Phaser.Math.Linear(this.spiritOrb.x, targetX, 0.14);
     this.spiritOrb.y = Phaser.Math.Linear(this.spiritOrb.y, targetY, 0.14);
+    this.spiritOrb.setScale(this.facing, 1);
   }
 
   private fireSpiritCompanionSword(): void {
@@ -660,11 +783,12 @@ export class BattleScene extends Phaser.Scene {
       26,
       8,
       20,
-      0x99f6e4,
+      0x7dd3fc,
       1.0
     );
   }
 
+  /** Slender crystalline Yunlang (雲琅) flying spirit sword with jade cloud-ring guard & ribbon trail */
   private spawnFlyingSword(
     x: number,
     y: number,
@@ -680,17 +804,22 @@ export class BattleScene extends Phaser.Scene {
     const container = this.add.container(x, y).setDepth(16);
 
     const g = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
-    // Glowing jade/gold spirit blade silhouette
+    // Slender ice-blue blade
     g.fillStyle(color, 0.95);
-    g.fillTriangle(26 * scale, 0, -18 * scale, -5 * scale, -18 * scale, 5 * scale);
+    g.fillTriangle(34 * scale, 0, -18 * scale, -4.2 * scale, -18 * scale, 4.2 * scale);
+    // Crisp white core
     g.fillStyle(0xffffff, 0.95);
-    g.fillTriangle(22 * scale, 0, -10 * scale, -2.5 * scale, -10 * scale, 2.5 * scale);
-    // Crossguard
+    g.fillTriangle(30 * scale, 0, -14 * scale, -1.8 * scale, -14 * scale, 1.8 * scale);
+    // Ornate jade cloud-ring guard
+    g.lineStyle(2.2 * scale, 0x5eead4, 1);
+    g.strokeCircle(-19 * scale, 0, 5.5 * scale);
     g.fillStyle(0xfef08a, 0.95);
-    g.fillRect(-20 * scale, -8 * scale, 4 * scale, 16 * scale);
-    // Tail trail
-    g.fillStyle(color, 0.45);
-    g.fillTriangle(-20 * scale, -3 * scale, -20 * scale, 3 * scale, -48 * scale, 0);
+    g.fillCircle(-19 * scale, 0, 2 * scale);
+    // Slender hilt + flowing cyan energy ribbon tail
+    g.fillStyle(0xbae6fd, 0.9);
+    g.fillRect(-30 * scale, -1.5 * scale, 8 * scale, 3 * scale);
+    g.fillStyle(color, 0.42);
+    g.fillTriangle(-24 * scale, -2.5 * scale, -24 * scale, 2.5 * scale, -60 * scale, 0);
 
     container.add(g);
     container.setRotation(Math.atan2(vy, vx));
