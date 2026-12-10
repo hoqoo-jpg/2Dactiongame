@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>跨界橫向動作 RPG — Phaser 3</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background-color: #0b0d14;
+        touch-action: none;
+      }
+
+      #app {
+        width: 100%;
+        height: 100%;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right)
+          env(safe-area-inset-bottom) env(safe-area-inset-left);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      #portrait-overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        background: rgba(11, 13, 20, 0.94);
+        color: #f4f1ea;
+        font-family: system-ui, -apple-system, 'Noto Sans TC', sans-serif;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 24px;
+        gap: 12px;
+      }
+
+      #portrait-overlay .icon {
+        font-size: 48px;
+      }
+
+      #portrait-overlay .title {
+        font-size: 20px;
+        font-weight: 700;
+      }
+
+      #portrait-overlay .desc {
+        font-size: 14px;
+        color: #b7becd;
+      }
+
+      @media (orientation: portrait) and (pointer: coarse) {
+        #portrait-overlay {
+          display: flex;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="portrait-overlay" aria-live="polite">
+      <div class="icon">📱↻</div>
+      <div class="title">請將手機橫置以繼續遊玩</div>
+      <div class="desc">本遊戲採用橫向動作視角，請旋轉螢幕至橫屏模式</div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
