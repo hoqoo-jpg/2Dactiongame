@@ -14,9 +14,27 @@ export interface HudSnapshot {
   combo: number;
 }
 
+type HeroAnimKey =
+  | 'idle'
+  | 'run'
+  | 'jump'
+  | 'dash'
+  | 'attack'
+  | 'skill1'
+  | 'skill2'
+  | 'ult';
+
 export class BattleScene extends Phaser.Scene {
+  private readonly GROUND_Y = 600;
+  private readonly BASE_SCALE = 0.65;
+  private readonly FEET_ORIGIN_Y = 232 / 256;
+
   private inputManager!: InputManager;
-  private player!: Phaser.Physics.Arcade.Sprite;
+  // Decoupled fixed physics body + feet-anchored visual sprite so animations never sink into floor
+  private playerCollider!: Phaser.GameObjects.Rectangle;
+  private playerBody!: Phaser.Physics.Arcade.Body;
+  private playerSprite!: Phaser.GameObjects.Sprite;
+
   private enemy!: TestDummyEnemy;
   private ground!: Phaser.Physics.Arcade.StaticGroup;
 
@@ -45,15 +63,16 @@ export class BattleScene extends Phaser.Scene {
   private hitstopUntil = 0;
   private bulletTimeUntil = 0;
   private ghostTimer = 0;
-  private animScaleMap: Record<string, number> = {
-    idle: 1,
-    run: 1,
-    jump: 1,
-    dash: 1,
-    attack: 1,
-    skill1: 1,
-    skill2: 1,
-    ult: 1,
+
+  private readonly animVisualScale: Record<HeroAnimKey, number> = {
+    idle: 1.0,
+    run: 1.0,
+    jump: 1.0,
+    dash: 1.0,
+    attack: 1.0,
+    skill1: 1.0,
+    skill2: 1.0,
+    ult: 1.45,
   };
 
   constructor() {
@@ -70,37 +89,41 @@ export class BattleScene extends Phaser.Scene {
 
   create(): void {
     this.input.addPointer(2);
-    this.physics.world.setBounds(0, 0, 2400, 720);
+    this.physics.world.setBounds(0, 0, 2400, this.GROUND_Y + 200);
 
     this.createParallaxBackground();
     this.createGround();
 
     this.anims.createFromAseprite('hero');
-    this.computeAnimScales();
 
-    this.player = this.physics.add.sprite(420, 480, 'hero');
-    this.player.setScale(0.6);
-    this.player.setCollideWorldBounds(true);
-    this.player.setDepth(10);
+    // Fixed-size invisible physics collider (56x116)
+    this.playerCollider = this.add
+      .rectangle(420, this.GROUND_Y - 58, 56, 116, 0x00ff00, 0)
+      .setDepth(9);
+    this.physics.add.existing(this.playerCollider, false);
+    this.playerBody = this.playerCollider.body as Phaser.Physics.Arcade.Body;
+    this.playerBody.setCollideWorldBounds(true);
 
-    const pBody = this.player.body as Phaser.Physics.Arcade.Body;
-    pBody.setSize(90, 180);
-    pBody.setOffset(147, 56);
+    // Visual sprite anchored at exact feet line (y = 232 / 256)
+    this.playerSprite = this.add
+      .sprite(420, this.GROUND_Y, 'hero')
+      .setOrigin(0.5, this.FEET_ORIGIN_Y)
+      .setScale(this.BASE_SCALE)
+      .setDepth(10);
 
     this.playHeroAnim('idle', -1);
 
-    this.enemy = new TestDummyEnemy(this, 880, 480);
+    this.enemy = new TestDummyEnemy(this, 880, this.GROUND_Y - 56);
 
-    this.physics.add.collider(this.player, this.ground);
+    this.physics.add.collider(this.playerCollider, this.ground);
     this.physics.add.collider(this.enemy.sprite, this.ground);
 
-    this.cameras.main.setBounds(0, -260, 2400, 1280);
-    this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
+    this.cameras.main.setBounds(0, 0, 2400, 740);
+    this.cameras.main.startFollow(this.playerCollider, true, 0.12, 0.12);
     this.cameras.main.setDeadzone(180, 80);
 
     this.inputManager = new InputManager(this);
 
-    // Bridge virtual HUD inputs
     this.game.events.on('hud:move', (x: number) => {
       this.inputManager.setVirtualMoveX(x);
     });
@@ -134,8 +157,13 @@ export class BattleScene extends Phaser.Scene {
       this.physics.world.timeScale = 1;
     }
 
-    const body = this.player.body as Phaser.Physics.Arcade.Body;
-    const onFloor = body.blocked.down || body.touching.down;
+    // Safety floor guard: prevent body from ever sinking below GROUND_Y
+    if (this.playerBody.bottom > this.GROUND_Y + 2) {
+      this.playerCollider.y = this.GROUND_Y - this.playerBody.height / 2;
+      this.playerBody.reset(this.playerCollider.x, this.playerCollider.y);
+    }
+
+    const onFloor = this.playerBody.blocked.down || this.playerBody.touching.down;
     if (onFloor) {
       this.jumpCount = 0;
     }
@@ -147,6 +175,9 @@ export class BattleScene extends Phaser.Scene {
         this.combo = 0;
       }
     }
+
+    // Sync visual sprite to physics body feet
+    this.playerSprite.setPosition(this.playerBody.center.x, this.playerBody.bottom);
 
     // Ghost trail during dash
     if (this.isDashing) {
@@ -160,8 +191,19 @@ export class BattleScene extends Phaser.Scene {
     this.handleActions(now, onFloor);
     this.handleMovement(onFloor);
 
-    this.enemy.update(delta, this.player.x, () => this.onEnemyStrike());
+    // Re-sync after movement updates
+    this.playerSprite.setPosition(this.playerBody.center.x, this.playerBody.bottom);
+
+    this.enemy.update(delta, this.playerBody.center.x, () => this.onEnemyStrike());
     this.emitHudSnapshot();
+  }
+
+  private get playerX(): number {
+    return this.playerBody.center.x;
+  }
+
+  private get playerCenterY(): number {
+    return this.playerBody.center.y;
   }
 
   private handleMovement(onFloor: boolean): void {
@@ -171,15 +213,15 @@ export class BattleScene extends Phaser.Scene {
     const speed = 360;
 
     if (moveX !== 0) {
-      this.player.setVelocityX(moveX * speed);
+      this.playerBody.setVelocityX(moveX * speed);
       this.facing = moveX > 0 ? 1 : -1;
-      this.player.setFlipX(this.facing < 0);
-      if (onFloor && this.player.anims.currentAnim?.key !== 'run') {
+      this.playerSprite.setFlipX(this.facing < 0);
+      if (onFloor && this.playerSprite.anims.currentAnim?.key !== 'run') {
         this.playHeroAnim('run', -1);
       }
     } else {
-      this.player.setVelocityX(0);
-      if (onFloor && this.player.anims.currentAnim?.key !== 'idle') {
+      this.playerBody.setVelocityX(0);
+      if (onFloor && this.playerSprite.anims.currentAnim?.key !== 'idle') {
         this.playHeroAnim('idle', -1);
       }
     }
@@ -201,10 +243,10 @@ export class BattleScene extends Phaser.Scene {
     // Jump (Space / W / JUMP)
     if (this.jumpCount < 2 && this.inputManager.consumeAction('jump', now)) {
       this.isAttacking = false;
-      this.player.setVelocityY(-580);
+      this.playerBody.setVelocityY(-600);
       this.jumpCount += 1;
       this.playHeroAnim('jump', 0);
-      this.spawnRingVfx(this.player.x, this.player.y + 40, 0x8ecae6);
+      this.spawnRingVfx(this.playerX, this.playerBody.bottom - 10, 0x8ecae6);
       return;
     }
 
@@ -234,10 +276,10 @@ export class BattleScene extends Phaser.Scene {
 
   private autoFaceNearestEnemy(): void {
     if (this.enemy.state === 'dead') return;
-    const dist = Math.abs(this.enemy.sprite.x - this.player.x);
+    const dist = Math.abs(this.enemy.sprite.x - this.playerX);
     if (dist < 280) {
-      this.facing = this.enemy.sprite.x >= this.player.x ? 1 : -1;
-      this.player.setFlipX(this.facing < 0);
+      this.facing = this.enemy.sprite.x >= this.playerX ? 1 : -1;
+      this.playerSprite.setFlipX(this.facing < 0);
     }
   }
 
@@ -251,7 +293,7 @@ export class BattleScene extends Phaser.Scene {
     this.attackComboStep = (this.attackComboStep % 3) + 1;
     this.attackComboWindowUntil = now + 700;
 
-    this.player.setVelocityX(this.facing * 90);
+    this.playerBody.setVelocityX(this.facing * 90);
     this.playHeroAnim('attack', 0);
 
     const isFinisher = this.attackComboStep === 3;
@@ -260,11 +302,23 @@ export class BattleScene extends Phaser.Scene {
 
     this.time.delayedCall(90, () => {
       if (!this.scene.isActive()) return;
-      this.spawnSlashArc(this.player.x + this.facing * 65, this.player.y, isFinisher ? 0xffbe0b : 0x4cc9f0, isFinisher ? 1.25 : 0.95);
-      this.checkMeleeHit(135, dmg, toughDmg, this.facing * (isFinisher ? 220 : 95), isFinisher ? -160 : -40, isFinisher ? 75 : 35);
+      this.spawnSlashArc(
+        this.playerX + this.facing * 65,
+        this.playerCenterY,
+        isFinisher ? 0xffbe0b : 0x4cc9f0,
+        isFinisher ? 1.25 : 0.95
+      );
+      this.checkMeleeHit(
+        140,
+        dmg,
+        toughDmg,
+        this.facing * (isFinisher ? 220 : 95),
+        isFinisher ? -160 : -40,
+        isFinisher ? 75 : 35
+      );
     });
 
-    this.time.delayedCall(260, () => {
+    this.time.delayedCall(330, () => {
       this.isAttacking = false;
     });
   }
@@ -275,17 +329,15 @@ export class BattleScene extends Phaser.Scene {
     this.playHeroAnim('attack', 0);
 
     if (onFloor) {
-      // Launcher
-      this.spawnSlashArc(this.player.x + this.facing * 60, this.player.y - 20, 0xf72585, 1.3);
-      this.checkMeleeHit(140, 65, 30, this.facing * 90, -420, 75);
+      this.spawnSlashArc(this.playerX + this.facing * 60, this.playerCenterY - 20, 0xf72585, 1.3);
+      this.checkMeleeHit(145, 65, 30, this.facing * 90, -420, 75);
     } else {
-      // Air slam
-      this.player.setVelocityY(780);
-      this.spawnSlashArc(this.player.x, this.player.y + 30, 0xf72585, 1.4);
+      this.playerBody.setVelocityY(780);
+      this.spawnSlashArc(this.playerX, this.playerCenterY + 20, 0xf72585, 1.4);
       this.checkMeleeHit(155, 78, 35, this.facing * 160, 120, 75);
     }
 
-    this.time.delayedCall(320, () => {
+    this.time.delayedCall(340, () => {
       this.isAttacking = false;
     });
   }
@@ -300,16 +352,15 @@ export class BattleScene extends Phaser.Scene {
     const moveX = this.inputManager.getMoveX();
     if (moveX !== 0) {
       this.facing = moveX > 0 ? 1 : -1;
-      this.player.setFlipX(this.facing < 0);
+      this.playerSprite.setFlipX(this.facing < 0);
     }
 
     this.playHeroAnim('dash', 0);
-    this.player.setVelocity(this.facing * 780, 0);
+    this.playerBody.setVelocity(this.facing * 780, 0);
 
-    // Check Perfect Dodge if enemy is about to strike nearby
     const dist = Phaser.Math.Distance.Between(
-      this.player.x,
-      this.player.y,
+      this.playerX,
+      this.playerCenterY,
       this.enemy.sprite.x,
       this.enemy.sprite.y
     );
@@ -317,12 +368,10 @@ export class BattleScene extends Phaser.Scene {
       this.triggerPerfectDodge(now);
     }
 
-    this.time.delayedCall(180, () => {
+    this.time.delayedCall(210, () => {
       this.isDashing = false;
       this.isInvulnerable = false;
-      if (this.player.active) {
-        this.player.setVelocityX(0);
-      }
+      this.playerBody.setVelocityX(0);
     });
   }
 
@@ -333,15 +382,17 @@ export class BattleScene extends Phaser.Scene {
     this.isDashing = true;
     this.ghostTimer = 0;
 
-    this.player.setVelocityX(this.facing * 640);
+    this.playerBody.setVelocityX(this.facing * 640);
     this.playHeroAnim('skill1', 0);
-    this.spawnSlashArc(this.player.x + this.facing * 75, this.player.y, 0x3a86ff, 1.45);
-    this.checkMeleeHit(185, 95, 36, this.facing * 260, -140, 75);
+    this.spawnSlashArc(this.playerX + this.facing * 75, this.playerCenterY, 0x3a86ff, 1.45);
+    this.checkMeleeHit(190, 95, 36, this.facing * 260, -140, 75);
 
-    this.time.delayedCall(260, () => {
+    this.time.delayedCall(280, () => {
       this.isDashing = false;
+      this.playerBody.setVelocityX(0);
+    });
+    this.time.delayedCall(410, () => {
       this.isAttacking = false;
-      this.player.setVelocityX(0);
     });
   }
 
@@ -349,13 +400,14 @@ export class BattleScene extends Phaser.Scene {
     this.autoFaceNearestEnemy();
     this.s2ReadyAt = now + this.s2CooldownMs;
     this.isAttacking = true;
+    this.playerBody.setVelocityX(0);
     this.playHeroAnim('skill2', 0);
 
-    this.spawnRingVfx(this.player.x, this.player.y, 0xb5179e);
+    this.spawnRingVfx(this.playerX, this.playerCenterY, 0xb5179e);
     this.cameras.main.shake(150, 0.008);
-    this.checkMeleeHit(220, 120, 48, this.facing * 180, -340, 90);
+    this.checkMeleeHit(225, 120, 48, this.facing * 180, -340, 90);
 
-    this.time.delayedCall(380, () => {
+    this.time.delayedCall(480, () => {
       this.isAttacking = false;
     });
   }
@@ -365,17 +417,18 @@ export class BattleScene extends Phaser.Scene {
     this.energy = 0;
     this.isAttacking = true;
     this.isInvulnerable = true;
+    this.playerBody.setVelocityX(0);
 
     this.game.events.emit('hud:banner', '必殺技發動！ULTIMATE BURST');
     this.cameras.main.flash(260, 255, 225, 130);
     this.cameras.main.shake(320, 0.018);
 
     this.playHeroAnim('ult', 0);
-    this.spawnSlashArc(this.player.x + this.facing * 90, this.player.y, 0xffd166, 2.2);
-    this.spawnRingVfx(this.player.x, this.player.y, 0xffd166);
+    this.spawnSlashArc(this.playerX + this.facing * 90, this.playerCenterY, 0xffd166, 2.2);
+    this.spawnRingVfx(this.playerX, this.playerCenterY, 0xffd166);
     this.checkMeleeHit(320, 240, 90, this.facing * 320, -280, 140);
 
-    this.time.delayedCall(450, () => {
+    this.time.delayedCall(580, () => {
       this.isAttacking = false;
       this.isInvulnerable = false;
     });
@@ -390,10 +443,10 @@ export class BattleScene extends Phaser.Scene {
     hitstopMs: number
   ): void {
     if (this.enemy.state === 'dead') return;
-    const dx = this.enemy.sprite.x - this.player.x;
-    const dy = Math.abs(this.enemy.sprite.y - this.player.y);
+    const dx = this.enemy.sprite.x - this.playerX;
+    const dy = Math.abs(this.enemy.sprite.y - this.playerCenterY);
 
-    if (Math.abs(dx) <= range && dy <= 140) {
+    if (Math.abs(dx) <= range && dy <= 145) {
       const isParry = this.enemy.isParryable();
       const result = this.enemy.takeHit(
         isParry ? Math.round(damage * 1.6) : damage,
@@ -425,17 +478,17 @@ export class BattleScene extends Phaser.Scene {
   private onEnemyStrike(): void {
     if (this.isInvulnerable || this.enemy.state === 'dead') return;
     const dist = Phaser.Math.Distance.Between(
-      this.player.x,
-      this.player.y,
+      this.playerX,
+      this.playerCenterY,
       this.enemy.sprite.x,
       this.enemy.sprite.y
     );
     if (dist < 145) {
       this.hp = Math.max(10, this.hp - 12);
-      this.player.setTintFill(0xff4d6d);
+      this.playerSprite.setTintFill(0xff4d6d);
       this.cameras.main.shake(120, 0.01);
       this.time.delayedCall(90, () => {
-        if (this.player.active) this.player.clearTint();
+        if (this.playerSprite.active) this.playerSprite.clearTint();
       });
     }
   }
@@ -489,13 +542,14 @@ export class BattleScene extends Phaser.Scene {
   private spawnGhostAfterimage(): void {
     const ghost = this.add
       .sprite(
-        this.player.x,
-        this.player.y,
+        this.playerSprite.x,
+        this.playerSprite.y,
         'hero',
-        this.player.frame.name
+        this.playerSprite.frame.name
       )
-      .setScale(this.player.scaleX, this.player.scaleY)
-      .setFlipX(this.player.flipX)
+      .setOrigin(0.5, this.FEET_ORIGIN_Y)
+      .setScale(this.playerSprite.scaleX, this.playerSprite.scaleY)
+      .setFlipX(this.playerSprite.flipX)
       .setTint(0x4cc9f0)
       .setAlpha(0.45)
       .setDepth(8);
@@ -509,118 +563,39 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private createParallaxBackground(): void {
-    // Far twilight sky (oversized for EXPAND mode across all aspect ratios)
     const sky = this.add.graphics().setScrollFactor(0);
     sky.fillGradientStyle(0x0b0d1b, 0x0b0d1b, 0x1b223c, 0x2a1e38, 1);
     sky.fillRect(-400, -400, 3200, 2000);
 
-    // Distant glowing moon / sun
     this.add.circle(960, 170, 68, 0xf8e9c8, 0.18).setScrollFactor(0.05);
     this.add.circle(960, 170, 44, 0xfff3d6, 0.35).setScrollFactor(0.05);
 
-    // Far mountains
     const farMtn = this.add.graphics().setScrollFactor(0.2);
     farMtn.fillStyle(0x161c30, 1);
     for (let x = -100; x < 2600; x += 280) {
-      farMtn.fillTriangle(x, 600, x + 150, 290, x + 310, 600);
+      farMtn.fillTriangle(x, this.GROUND_Y, x + 150, 290, x + 310, this.GROUND_Y);
     }
 
-    // Mid temple pillars
     const midPillars = this.add.graphics().setScrollFactor(0.45);
     midPillars.fillStyle(0x212740, 0.9);
     for (let x = 160; x < 2400; x += 420) {
-      midPillars.fillRect(x, 240, 42, 360);
+      midPillars.fillRect(x, 240, 42, this.GROUND_Y - 240);
       midPillars.fillRect(x - 14, 228, 70, 18);
     }
   }
 
   private createGround(): void {
     this.ground = this.physics.add.staticGroup();
-    const groundRect = this.add.rectangle(1200, 900, 2400, 600, 0x181c2b);
+    const groundRect = this.add.rectangle(1200, this.GROUND_Y + 300, 2400, 600, 0x181c2b);
     groundRect.setStrokeStyle(3, 0x3f4b6e);
     this.physics.add.existing(groundRect, true);
     this.ground.add(groundRect);
   }
 
-  private computeAnimScales(): void {
-    const tex = this.textures.get('hero');
-    const sourceImg = tex.getSourceImage() as HTMLImageElement | HTMLCanvasElement;
-    if (!sourceImg) return;
-
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return;
-
-    const measureFrameHeight = (frameName: string): number => {
-      const frame = tex.get(frameName);
-      if (!frame) return 0;
-      canvas.width = frame.width;
-      canvas.height = frame.height;
-      ctx.clearRect(0, 0, frame.width, frame.height);
-      ctx.drawImage(
-        sourceImg,
-        frame.cutX,
-        frame.cutY,
-        frame.width,
-        frame.height,
-        0,
-        0,
-        frame.width,
-        frame.height
-      );
-      const data = ctx.getImageData(0, 0, frame.width, frame.height).data;
-      let minY = frame.height;
-      let maxY = -1;
-      for (let y = 0; y < frame.height; y++) {
-        for (let x = 0; x < frame.width; x++) {
-          if (data[(y * frame.width + x) * 4 + 3] > 20) {
-            if (y < minY) minY = y;
-            if (y > maxY) maxY = y;
-          }
-        }
-      }
-      return maxY >= minY ? maxY - minY + 1 : 0;
-    };
-
-    const avgHeight = (key: string): number => {
-      const anim = this.anims.get(key);
-      if (!anim || anim.frames.length === 0) return 0;
-      let total = 0;
-      let count = 0;
-      for (const f of anim.frames) {
-        const h = measureFrameHeight(String(f.frame.name));
-        if (h > 0) {
-          total += h;
-          count++;
-        }
-      }
-      return count > 0 ? total / count : 0;
-    };
-
-    const idleH = avgHeight('idle');
-    if (idleH <= 0) return;
-
-    for (const key of ['idle', 'run', 'jump', 'dash', 'attack', 'skill1', 'skill2', 'ult']) {
-      const h = avgHeight(key);
-      if (h > 0) {
-        this.animScaleMap[key] = Phaser.Math.Clamp(idleH / h, 0.85, 1.45);
-      }
-    }
-  }
-
-  private playHeroAnim(
-    key: 'idle' | 'run' | 'jump' | 'dash' | 'attack' | 'skill1' | 'skill2' | 'ult',
-    repeat: number
-  ): void {
-    const mult = this.animScaleMap[key] ?? 1;
-    const baseScale = 0.6;
-    this.player.setScale(baseScale * mult);
-
-    const pBody = this.player.body as Phaser.Physics.Arcade.Body;
-    pBody.setSize(90 / mult, 180 / mult);
-    pBody.setOffset(192 - 45 / mult, 236 - 180 / mult);
-
-    this.player.play({ key, repeat });
+  private playHeroAnim(key: HeroAnimKey, repeat: number): void {
+    const mult = this.animVisualScale[key] ?? 1;
+    this.playerSprite.setScale(this.BASE_SCALE * mult);
+    this.playerSprite.play({ key, repeat });
   }
 
   private emitHudSnapshot(): void {

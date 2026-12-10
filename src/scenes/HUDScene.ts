@@ -124,18 +124,19 @@ export class HUDScene extends Phaser.Scene {
 
   private layoutHUD(width: number, height: number): void {
     const safe = this.getSafeInsets();
+    const isTouchOnly = window.matchMedia('(pointer: coarse)').matches;
 
-    this.hpBg.setPosition(safe.left + 150, safe.top + 18);
-    this.hpFill.setPosition(safe.left + 2, safe.top + 18);
-    this.hpText.setPosition(safe.left + 6, safe.top);
+    this.hpText.setPosition(safe.left + 4, safe.top - 2);
+    this.hpBg.setPosition(safe.left + 150, safe.top + 26);
+    this.hpFill.setPosition(safe.left + 2, safe.top + 26);
 
-    this.energyBg.setPosition(safe.left + 130, safe.top + 46);
-    this.energyFill.setPosition(safe.left + 2, safe.top + 46);
-    this.energyText.setPosition(safe.left + 6, safe.top + 58);
+    this.energyBg.setPosition(safe.left + 130, safe.top + 52);
+    this.energyFill.setPosition(safe.left + 2, safe.top + 52);
+    this.energyText.setPosition(safe.left + 4, safe.top + 64);
 
     this.bannerText.setPosition(width / 2, safe.top + 88);
     this.comboText.setPosition(width - safe.right, safe.top + 10);
-    this.controlsHint.setPosition(width - safe.right, safe.top + 52);
+    this.controlsHint.setPosition(width - safe.right, safe.top + 52).setVisible(!isTouchOnly);
 
     this.joyDefaultX = safe.left + 115;
     this.joyDefaultY = height - safe.bottom - 115;
