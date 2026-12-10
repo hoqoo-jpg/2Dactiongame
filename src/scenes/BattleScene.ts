@@ -67,12 +67,12 @@ export class BattleScene extends Phaser.Scene {
   private readonly animVisualScale: Record<HeroAnimKey, number> = {
     idle: 1.0,
     run: 1.0,
-    jump: 1.05,
+    jump: 1.0,
     dash: 1.0,
     attack: 1.0,
     skill1: 1.0,
-    skill2: 1.15,
-    ult: 1.72,
+    skill2: 1.0,
+    ult: 1.0,
   };
 
   constructor() {
@@ -82,8 +82,8 @@ export class BattleScene extends Phaser.Scene {
   preload(): void {
     this.load.aseprite(
       'hero',
-      'assets/characters/hero/sprite-sheet-alpha.png',
-      'assets/characters/hero/aseprite.json'
+      'assets/characters/qingxiao/sprite-sheet-alpha.png',
+      'assets/characters/qingxiao/aseprite.json'
     );
   }
 

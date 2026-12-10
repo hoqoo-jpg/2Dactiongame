@@ -1,0 +1,131 @@
+{
+  "version": 1,
+  "kind": "sprite-gen-request",
+  "engine": "component-row",
+  "character": {
+    "id": "qingxiao",
+    "description": "",
+    "base_image": "base-source.png"
+  },
+  "cell": {
+    "shape": "rect",
+    "width": 384,
+    "height": 256,
+    "safe_margin_x": 36,
+    "safe_margin_y": 24
+  },
+  "chroma_key": {
+    "name": "green",
+    "hex": "#00FF00",
+    "rgb": [
+      0,
+      255,
+      0
+    ],
+    "selection": "auto",
+    "score": 207.26,
+    "min_subject_distance": 190.66,
+    "background": {
+      "mode": "flat",
+      "hex": "#FEFEFE",
+      "rgb": [
+        254,
+        254,
+        254
+      ],
+      "opaque_border_fraction": 1.0,
+      "border_coverage": 1.0,
+      "enclosed_background_pixels": 1243,
+      "enclosed_material_pixels": 1294,
+      "subject_pixels": 8589
+    },
+    "candidates": [
+      {
+        "name": "magenta",
+        "hex": "#FF00FF",
+        "score": 193.59,
+        "min_subject_distance": 185.55,
+        "clears_erase_radius": true
+      },
+      {
+        "name": "green",
+        "hex": "#00FF00",
+        "score": 207.26,
+        "min_subject_distance": 190.66,
+        "clears_erase_radius": true
+      },
+      {
+        "name": "cyan",
+        "hex": "#00FFFF",
+        "score": 139.57,
+        "min_subject_distance": 106.71,
+        "clears_erase_radius": true
+      },
+      {
+        "name": "blue",
+        "hex": "#004DFF",
+        "score": 103.79,
+        "min_subject_distance": 87.99,
+        "clears_erase_radius": false
+      }
+    ],
+    "selection_reason": "highest 1st-percentile subject distance among the 3 candidate(s) clearing the 96 erase radius"
+  },
+  "states": {
+    "idle": {
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "action": "subtle breathing and blinking"
+    },
+    "run": {
+      "frames": 6,
+      "fps": 12,
+      "loop": true,
+      "action": "run"
+    },
+    "jump": {
+      "frames": 4,
+      "fps": 10,
+      "loop": false,
+      "action": "jump arc through body position only"
+    },
+    "dash": {
+      "frames": 3,
+      "fps": 14,
+      "loop": false,
+      "action": "dash"
+    },
+    "attack": {
+      "frames": 4,
+      "fps": 12,
+      "loop": false,
+      "action": "upright swift horizontal sword slash combo"
+    },
+    "skill1": {
+      "frames": 5,
+      "fps": 12,
+      "loop": false,
+      "action": "forward dash lunge thrusting sword"
+    },
+    "skill2": {
+      "frames": 6,
+      "fps": 12,
+      "loop": false,
+      "action": "upright heroic sword-summon stance raising one hand"
+    },
+    "ult": {
+      "frames": 6,
+      "fps": 10,
+      "loop": false,
+      "action": "upright levitating full-body pose playing guqin with sword floating beside"
+    }
+  },
+  "style": "match the attached base/anchor reference image EXACTLY: same pixel density (logical pixel block size), same body proportions, same outline weight, same palette, same shading style, same level of detail. Do not restyle, do not change proportions, do not add or remove detail density.",
+  "layout": "taxonomy/v1",
+  "chroma": {
+    "mode": "rgb",
+    "unmix_reach": 4,
+    "spill_max_fraction": 0.005
+  }
+}
