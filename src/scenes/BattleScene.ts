@@ -97,6 +97,9 @@ export class BattleScene extends Phaser.Scene {
   private spiritActiveUntil = 0;
   private spiritOrb: Phaser.GameObjects.Container | null = null;
   private spiritBobPhase = 0;
+  private immortalAuraSprite!: Phaser.GameObjects.Sprite;
+  private immortalFxActive = false;
+  private immortalMoteTimer = 0;
 
   private projectiles: SpiritProjectile[] = [];
   private hitstopUntil = 0;
@@ -154,6 +157,17 @@ export class BattleScene extends Phaser.Scene {
       .setOrigin(0.5, this.FEET_ORIGIN_Y)
       .setScale(this.BASE_SCALE)
       .setDepth(10);
+
+    // Additive silver-white luminous overlay for 白髮曇體仙身 mode (works on WebGL & Canvas)
+    this.immortalAuraSprite = this.add
+      .sprite(420, this.GROUND_Y, 'hero')
+      .setOrigin(0.5, this.FEET_ORIGIN_Y)
+      .setScale(this.BASE_SCALE * 1.03)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setTint(0xe0f2fe)
+      .setAlpha(0.28)
+      .setDepth(11)
+      .setVisible(false);
 
     // Hand-painted Yunlang sword beneath feet for 御劍飛行
     this.surfSword = this.add
@@ -1093,7 +1107,13 @@ export class BattleScene extends Phaser.Scene {
       if (this.spiritOrb) {
         this.spiritOrb.destroy();
         this.spiritOrb = null;
-        this.playerSprite.clearTint();
+      }
+      if (this.immortalAuraSprite.visible) {
+        this.immortalAuraSprite.setVisible(false);
+      }
+      if (this.immortalFxActive) {
+        this.playerSprite.postFX?.clear();
+        this.immortalFxActive = false;
       }
       return;
     }
@@ -1101,10 +1121,47 @@ export class BattleScene extends Phaser.Scene {
     this.ensureSpiritOrb();
     if (!this.spiritOrb) return;
 
-    // Silver-white radiant aura for 白髮曇體仙身 mode
-    this.playerSprite.setTint(0xf8fafc);
+    // WebGL silver-white hair & body transformation + crisp outer silver-jade halo
+    if (this.playerSprite.postFX && !this.immortalFxActive) {
+      const cm = this.playerSprite.postFX.addColorMatrix();
+      cm.saturate(-0.78, false);
+      cm.brightness(1.36, true);
+      this.playerSprite.postFX.addGlow(0xe0f2fe, 2.4, 0, false, 0.14, 8);
+      this.immortalFxActive = true;
+    }
 
     this.spiritBobPhase += delta * 0.006;
+
+    // Sync additive silver-white luminous overlay sprite (visible on both WebGL & Canvas)
+    this.immortalAuraSprite
+      .setVisible(true)
+      .setPosition(this.playerSprite.x, this.playerSprite.y)
+      .setFlipX(this.playerSprite.flipX)
+      .setFrame(this.playerSprite.frame.name)
+      .setAlpha(0.24 + Math.sin(this.spiritBobPhase * 1.4) * 0.08);
+
+    // Rising silver-white spirit motes around Qingxiao
+    this.immortalMoteTimer -= delta;
+    if (this.immortalMoteTimer <= 0) {
+      this.immortalMoteTimer = 110;
+      const mx = this.playerX + Phaser.Math.Between(-36, 36);
+      const my = this.playerBody.bottom - Phaser.Math.Between(12, 110);
+      const mote = this.add
+        .circle(mx, my, Phaser.Math.Between(2, 4), Math.random() > 0.35 ? 0xf8fafc : 0xbae6fd, 0.85)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setDepth(12);
+      this.tweens.add({
+        targets: mote,
+        y: my - Phaser.Math.Between(36, 68),
+        x: mx + Phaser.Math.Between(-14, 14),
+        alpha: 0,
+        scale: 0.2,
+        duration: 480,
+        ease: 'Cubic.easeOut',
+        onComplete: () => mote.destroy(),
+      });
+    }
+
     const targetX = this.playerX - this.facing * 56;
     const targetY = this.playerCenterY - 62 + Math.sin(this.spiritBobPhase) * 10;
 
