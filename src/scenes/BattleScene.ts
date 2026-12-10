@@ -889,20 +889,21 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private spawnGuqinStringsVfx(x: number, y: number): void {
-    const g = this.add.graphics().setDepth(16).setBlendMode(Phaser.BlendModes.ADD);
+    // Position graphics at (x, y) and draw in local coords so scaleY expands in-place instead of shooting downward
+    const g = this.add.graphics({ x, y }).setDepth(16).setBlendMode(Phaser.BlendModes.ADD);
     for (let i = -2; i <= 2; i++) {
       const yOff = i * 9;
       g.lineStyle(i === 0 ? 3 : 1.8, i % 2 === 0 ? 0xfef08a : 0x5eead4, 0.92);
       g.beginPath();
-      g.moveTo(x - 75, y + yOff - 12);
-      g.lineTo(x + 75, y + yOff + 12);
+      g.moveTo(-72, yOff - 10);
+      g.lineTo(72, yOff + 10);
       g.strokePath();
     }
     this.tweens.add({
       targets: g,
       alpha: 0,
-      scaleY: 1.45,
-      duration: 240,
+      scaleY: 1.35,
+      duration: 320,
       ease: 'Cubic.easeOut',
       onComplete: () => g.destroy(),
     });
@@ -913,39 +914,52 @@ export class BattleScene extends Phaser.Scene {
     const sword = this.add
       .image(targetX, -60, 'vfx_qingxiao_giant_sword')
       .setOrigin(0.5, 1.0)
-      .setScale(0.68)
+      .setScale(0.72)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(18);
 
     this.tweens.add({
       targets: sword,
       y: this.GROUND_Y + 10,
-      duration: 150,
+      duration: 160,
       ease: 'Expo.easeIn',
       onComplete: () => {
+        // Impact hold: keep giant sword embedded & pulsing in the ground before dissolving
         this.tweens.add({
           targets: sword,
-          alpha: 0,
-          scaleX: 0.92,
-          duration: 460,
-          ease: 'Cubic.easeOut',
-          onComplete: () => sword.destroy(),
+          scaleX: 0.78,
+          scaleY: 0.7,
+          yoyo: true,
+          duration: 120,
+          repeat: 2,
+          onComplete: () => {
+            this.tweens.add({
+              targets: sword,
+              alpha: 0,
+              scaleX: 0.95,
+              delay: 220,
+              duration: 520,
+              ease: 'Cubic.easeOut',
+              onComplete: () => sword.destroy(),
+            });
+          },
         });
       },
     });
   }
 
-  /** Hand-painted diagonal colossal jade greatsword cleave for ULT */
+  /** Hand-painted diagonal colossal jade greatsword cleave aligned with the 12-sword rain direction */
   private spawnColossalUltimateSword(targetX: number): void {
-    const startX = targetX + this.facing * 260;
-    const startY = -80;
-    const endX = targetX - this.facing * 20;
-    const endY = this.GROUND_Y + 12;
+    // Same diagonal direction as Beat 2/3 sword rain (upper-back -> lower-front along facing)
+    const startX = targetX - this.facing * 280;
+    const startY = -90;
+    const endX = targetX + this.facing * 24;
+    const endY = this.GROUND_Y + 14;
 
     const sword = this.add
       .image(startX, startY, 'vfx_qingxiao_giant_sword')
       .setOrigin(0.5, 1.0)
-      .setScale(0.86)
+      .setScale(0.9)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(18);
 
@@ -957,16 +971,28 @@ export class BattleScene extends Phaser.Scene {
       targets: sword,
       x: endX,
       y: endY,
-      duration: 160,
+      duration: 170,
       ease: 'Expo.easeIn',
       onComplete: () => {
+        // Hold embedded in the ground with radiant pulse for ~0.85s, then dissolve smoothly
         this.tweens.add({
           targets: sword,
-          alpha: 0,
-          scaleX: 1.15,
-          duration: 480,
-          ease: 'Cubic.easeOut',
-          onComplete: () => sword.destroy(),
+          scaleX: 0.98,
+          scaleY: 0.88,
+          yoyo: true,
+          duration: 140,
+          repeat: 2,
+          onComplete: () => {
+            this.tweens.add({
+              targets: sword,
+              alpha: 0,
+              scaleX: 1.15,
+              delay: 300,
+              duration: 580,
+              ease: 'Cubic.easeOut',
+              onComplete: () => sword.destroy(),
+            });
+          },
         });
       },
     });
