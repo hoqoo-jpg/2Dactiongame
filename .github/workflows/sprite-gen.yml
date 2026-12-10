@@ -62,6 +62,14 @@ on:
         description: '10. [atlas/切格動畫] 同時產出 GIF 預覽與 Phaser 用 Aseprite JSON'
         type: boolean
         default: true
+      character_description:
+        description: '11. [選填] 角色外觀與武器描述（英文佳，如 Xianxia swordswoman wielding ice-blue spirit sword）'
+        required: false
+        default: ''
+      state_actions:
+        description: '12. [選填] 各動作姿勢描述（格式: skill1=前衝刺劍; skill2=直立御劍召喚; ult=浮空舉劍蓄力，可用分號分隔或填 JSON）'
+        required: false
+        default: ''
 
 jobs:
   run-sprite-gen:
@@ -111,6 +119,8 @@ jobs:
           SLICE_GRID: ${{ inputs.slice_grid }}
           SLICE_INDICES: ${{ inputs.slice_indices }}
           MAKE_GIF: ${{ inputs.make_preview_gif }}
+          CHAR_DESC: ${{ inputs.character_description }}
+          STATE_ACTIONS_RAW: ${{ inputs.state_actions }}
         run: |
           source /tmp/sprite-gen/.venv/bin/activate
           RUN_DIR="output/${CHAR_ID}"
@@ -267,6 +277,21 @@ jobs:
               "wave":   {"frames": 4, "fps": 6,  "loop": True},
           }
 
+          custom_actions = {}
+          raw_act = os.environ.get("STATE_ACTIONS_RAW", "").strip()
+          if raw_act:
+              if raw_act.startswith("{"):
+                  try:
+                      custom_actions = {k.strip().lower(): str(v).strip() for k, v in json.loads(raw_act).items()}
+                  except Exception:
+                      pass
+              else:
+                  for chunk in raw_act.replace("\n", ";").split(";"):
+                      if "=" in chunk:
+                          k, v = chunk.split("=", 1)
+                          if k.strip() and v.strip():
+                              custom_actions[k.strip().lower()] = v.strip()
+
           if dir_mode == "4dir_mirror":
               dirs = ["down", "side", "up"]
           elif dir_mode == "4dir_full":
@@ -278,15 +303,26 @@ jobs:
           if dirs:
               for d in dirs:
                   for st in raw_states:
-                      cfg = presets.get(st, {"frames": 4, "fps": 10, "loop": False})
-                      states_dict[f"{d}_{st}"] = dict(cfg)
+                      cfg = dict(presets.get(st, {"frames": 4, "fps": 10, "loop": False}))
+                      if f"{d}_{st}" in custom_actions:
+                          cfg["action"] = custom_actions[f"{d}_{st}"]
+                      elif st in custom_actions:
+                          cfg["action"] = f"{d} {custom_actions[st]}"
+                      states_dict[f"{d}_{st}"] = cfg
           else:
               for st in raw_states:
-                  cfg = presets.get(st, {"frames": 4, "fps": 10, "loop": False})
-                  states_dict[st] = dict(cfg)
+                  cfg = dict(presets.get(st, {"frames": 4, "fps": 10, "loop": False}))
+                  if st in custom_actions:
+                      cfg["action"] = custom_actions[st]
+                  states_dict[st] = cfg
+
+          req_payload = {"states": states_dict}
+          char_desc = os.environ.get("CHAR_DESC", "").strip()
+          if char_desc:
+              req_payload["character"] = {"description": char_desc}
 
           with open(out_path, "w", encoding="utf-8") as f:
-              json.dump({"states": states_dict}, f, ensure_ascii=False, indent=2)
+              json.dump(req_payload, f, ensure_ascii=False, indent=2)
           EOF
 
             EXTRA_FLAGS=("${CELL_FLAGS[@]}")
