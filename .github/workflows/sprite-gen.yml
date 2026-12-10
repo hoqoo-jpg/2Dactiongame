@@ -1,0 +1,329 @@
+name: Sprite-Gen Side-Scroller Panel
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: '1. 執行模式（atlas=角色圖集 / video=影片循環 / slice_and_animate=切格做動畫 / cutout=去背 / slice_sheet=純切格）'
+        type: choice
+        options:
+          - atlas
+          - video
+          - slice_and_animate
+          - cutout
+          - slice_sheet
+        default: 'atlas'
+      image_path:
+        description: '2. 圖片路徑（例如 input/qingxiao_base.png）'
+        required: true
+        default: 'input/base.png'
+      character_id:
+        description: '3. 角色或素材 ID（全英文小寫，勿含空格，如 qingxiao / chisa）'
+        required: true
+        default: 'hero'
+      direction_mode:
+        description: '4. [atlas] 方向模式（single=橫向遊戲首選省錢 / 4dir_mirror=三面鏡像 / 4dir_full=四面全畫）'
+        type: choice
+        options:
+          - single
+          - 4dir_mirror
+          - 4dir_full
+        default: 'single'
+      states:
+        description: '5. [atlas/video/切格動畫] 動作狀態（逗號分隔；橫向戰鬥推薦: idle,run,jump,dash,attack,skill1,skill2,ult）'
+        required: false
+        default: 'idle,run,jump,dash,attack,skill1,skill2,ult'
+      cell_preset:
+        description: '6. [atlas/切格動畫] 單格尺寸（384x256=橫向大武器防縮水首選 / 256x256=標準方格 / default=自動）'
+        type: choice
+        options:
+          - '384x256'
+          - '256x256'
+          - '192x192'
+          - '128x128'
+          - default
+        default: '384x256'
+      chroma_key:
+        description: '7. [slice_sheet] 網格圖去背底色'
+        type: choice
+        options:
+          - green
+          - magenta
+        default: 'green'
+      slice_grid:
+        description: '8. [slice_sheet/切格動畫] 網格欄x列（例如 3x2 或 4x1）'
+        required: false
+        default: '3x2'
+      slice_indices:
+        description: '9. [切格動畫] 要做成動畫的格子編號（由左至右、由上至下，如 2,6 或 13）'
+        required: false
+        default: '2,6'
+      make_preview_gif:
+        description: '10. [atlas/切格動畫] 同時產出 GIF 預覽與 Phaser 用 Aseprite JSON'
+        type: boolean
+        default: true
+
+jobs:
+  run-sprite-gen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate input image
+        run: |
+          if [ ! -f "${{ inputs.image_path }}" ]; then
+            echo "找不到圖片：${{ inputs.image_path }}"
+            exit 1
+          fi
+
+      - name: Install ffmpeg and webp (for video mode)
+        if: inputs.mode == 'video'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg webp
+
+      - name: Install sprite-gen in venv
+        run: |
+          git clone --depth 1 https://github.com/aldegad/sprite-gen.git /tmp/sprite-gen
+          python3 -m venv /tmp/sprite-gen/.venv
+          source /tmp/sprite-gen/.venv/bin/activate
+          pip install --upgrade pip
+          pip install -e /tmp/sprite-gen
+
+      - name: Execute selected sprite-gen mode
+        env:
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          MODE: ${{ inputs.mode }}
+          IMG_PATH: ${{ inputs.image_path }}
+          CHAR_ID: ${{ inputs.character_id }}
+          DIR_MODE: ${{ inputs.direction_mode }}
+          STATES_RAW: ${{ inputs.states }}
+          CELL_PRESET: ${{ inputs.cell_preset }}
+          CHROMA_KEY: ${{ inputs.chroma_key }}
+          SLICE_GRID: ${{ inputs.slice_grid }}
+          SLICE_INDICES: ${{ inputs.slice_indices }}
+          MAKE_GIF: ${{ inputs.make_preview_gif }}
+        run: |
+          source /tmp/sprite-gen/.venv/bin/activate
+          RUN_DIR="output/${CHAR_ID}"
+          mkdir -p "$RUN_DIR"
+
+          CELL_FLAGS=()
+          if [ "$CELL_PRESET" != "default" ]; then
+            CW="${CELL_PRESET%x*}"
+            CH="${CELL_PRESET#*x}"
+            if [ "$CW" = "$CH" ]; then
+              CELL_FLAGS+=(--cell-size "$CW")
+            else
+              CELL_FLAGS+=(--cell-width "$CW" --cell-height "$CH")
+            fi
+          fi
+
+          if [ "$MODE" = "cutout" ]; then
+            cp "$IMG_PATH" "$RUN_DIR/source.png"
+            (cd "$RUN_DIR" && sprite-gen cutout source.png --white-check)
+
+          elif [ "$MODE" = "slice_sheet" ]; then
+            cp "$IMG_PATH" "$RUN_DIR/sheet.png"
+            (cd "$RUN_DIR" && sprite-gen slice-sheet --sheet sheet.png --chroma-key "$CHROMA_KEY" --grid "$SLICE_GRID")
+
+          elif [ "$MODE" = "video" ]; then
+            if [ -z "$XAI_API_KEY" ]; then
+              echo "錯誤：尚未設定 XAI_API_KEY Secret。"
+              exit 1
+            fi
+            sprite-gen video-set \
+              --base "side=${IMG_PATH}" \
+              --facing right \
+              --states "${STATES_RAW}" \
+              --out-dir "$RUN_DIR"
+
+          elif [ "$MODE" = "slice_and_animate" ]; then
+            if [ -z "$XAI_API_KEY" ]; then
+              echo "錯誤：尚未設定 XAI_API_KEY Secret。"
+              exit 1
+            fi
+
+            SLICE_OUT="${RUN_DIR}/sliced_inputs"
+            mkdir -p "$SLICE_OUT"
+            REQ_FILE="/tmp/request-${CHAR_ID}.json"
+
+            python3 - "$IMG_PATH" "$SLICE_OUT" "$REQ_FILE" <<'EOF'
+          import json, os, sys
+          from PIL import Image
+
+          img_path, out_dir, req_path = sys.argv[1], sys.argv[2], sys.argv[3]
+          grid = os.environ["SLICE_GRID"].lower().strip()
+          cols, rows = [int(x) for x in grid.split("x")]
+          indices = [int(x.strip()) for x in os.environ["SLICE_INDICES"].split(",") if x.strip()]
+
+          img = Image.open(img_path).convert("RGBA")
+          w, h = img.size
+          cw, ch = w / cols, h / rows
+          total = cols * rows
+
+          for idx in indices:
+              if idx < 1 or idx > total:
+                  raise SystemExit(f"格子編號 {idx} 超出範圍（總共 {total} 格）")
+              r = (idx - 1) // cols
+              c = (idx - 1) % cols
+              box = (round(c * cw), round(r * ch), round((c + 1) * cw), round((r + 1) * ch))
+              cell = img.crop(box)
+              cell.save(os.path.join(out_dir, f"cell_{idx}.png"))
+
+          raw_states = [s.strip().lower() for s in os.environ["STATES_RAW"].split(",") if s.strip()]
+          if not raw_states:
+              raw_states = ["idle"]
+
+          presets = {
+              "idle":   {"frames": 4, "fps": 6,  "loop": True},
+              "walk":   {"frames": 4, "fps": 8,  "loop": True},
+              "run":    {"frames": 6, "fps": 12, "loop": True},
+              "jump":   {"frames": 4, "fps": 10, "loop": False},
+              "fall":   {"frames": 2, "fps": 8,  "loop": True},
+              "dash":   {"frames": 3, "fps": 14, "loop": False},
+              "attack": {"frames": 4, "fps": 12, "loop": False},
+              "atk1":   {"frames": 4, "fps": 12, "loop": False},
+              "atk2":   {"frames": 4, "fps": 12, "loop": False},
+              "atk3":   {"frames": 4, "fps": 12, "loop": False},
+              "atk4":   {"frames": 5, "fps": 12, "loop": False},
+              "skill1": {"frames": 5, "fps": 12, "loop": False},
+              "skill2": {"frames": 6, "fps": 12, "loop": False},
+              "ult":    {"frames": 6, "fps": 10, "loop": False},
+              "hurt":   {"frames": 2, "fps": 10, "loop": False},
+              "death":  {"frames": 4, "fps": 8,  "loop": False},
+              "wave":   {"frames": 4, "fps": 6,  "loop": True},
+          }
+
+          states_dict = {st: dict(presets.get(st, {"frames": 4, "fps": 8, "loop": True})) for st in raw_states}
+          with open(req_path, "w", encoding="utf-8") as f:
+              json.dump({"states": states_dict}, f, ensure_ascii=False, indent=2)
+          EOF
+
+            for CELL_IMG in "$SLICE_OUT"/cell_*.png; do
+              CELL_NAME=$(basename "$CELL_IMG" .png)
+              SUB_DIR="${RUN_DIR}/${CELL_NAME}"
+              mkdir -p "$SUB_DIR"
+
+              echo "=== 正在生成動畫：${CELL_NAME} ==="
+              sprite-gen prepare \
+                --out-dir "$SUB_DIR" \
+                --character-id "${CHAR_ID}_${CELL_NAME}" \
+                --base-image "$CELL_IMG" \
+                --request "$REQ_FILE" \
+                "${CELL_FLAGS[@]}"
+
+              sprite-gen gen-set --run-dir "$SUB_DIR" --provider grok
+              sprite-gen extract --run-dir "$SUB_DIR"
+              sprite-gen compose-atlas --run-dir "$SUB_DIR"
+
+              if [ "$MAKE_GIF" = "true" ]; then
+                sprite-gen export-aseprite --run-dir "$SUB_DIR" || true
+                sprite-gen compose-gif --run-dir "$SUB_DIR" --out-dir "$SUB_DIR/previews" || true
+              fi
+            done
+
+          else
+            if [ -z "$XAI_API_KEY" ]; then
+              echo "錯誤：尚未設定 XAI_API_KEY Secret。"
+              exit 1
+            fi
+
+            REQ_FILE="/tmp/request-${CHAR_ID}.json"
+            python3 - "$REQ_FILE" <<'EOF'
+          import json, os, sys
+
+          out_path = sys.argv[1]
+          dir_mode = os.environ["DIR_MODE"]
+          raw_states = [s.strip().lower() for s in os.environ["STATES_RAW"].split(",") if s.strip()]
+          if not raw_states:
+              raw_states = ["idle", "run", "jump", "dash", "attack", "skill1", "skill2", "ult"]
+
+          presets = {
+              "idle":   {"frames": 4, "fps": 6,  "loop": True},
+              "walk":   {"frames": 4, "fps": 8,  "loop": True},
+              "run":    {"frames": 6, "fps": 12, "loop": True},
+              "jump":   {"frames": 4, "fps": 10, "loop": False},
+              "fall":   {"frames": 2, "fps": 8,  "loop": True},
+              "dash":   {"frames": 3, "fps": 14, "loop": False},
+              "attack": {"frames": 4, "fps": 12, "loop": False},
+              "atk1":   {"frames": 4, "fps": 12, "loop": False},
+              "atk2":   {"frames": 4, "fps": 12, "loop": False},
+              "atk3":   {"frames": 4, "fps": 12, "loop": False},
+              "atk4":   {"frames": 5, "fps": 12, "loop": False},
+              "skill1": {"frames": 5, "fps": 12, "loop": False},
+              "skill2": {"frames": 6, "fps": 12, "loop": False},
+              "ult":    {"frames": 6, "fps": 10, "loop": False},
+              "hurt":   {"frames": 2, "fps": 10, "loop": False},
+              "death":  {"frames": 4, "fps": 8,  "loop": False},
+              "wave":   {"frames": 4, "fps": 6,  "loop": True},
+          }
+
+          if dir_mode == "4dir_mirror":
+              dirs = ["down", "side", "up"]
+          elif dir_mode == "4dir_full":
+              dirs = ["down", "up", "left", "right"]
+          else:
+              dirs = []
+
+          states_dict = {}
+          if dirs:
+              for d in dirs:
+                  for st in raw_states:
+                      cfg = presets.get(st, {"frames": 4, "fps": 10, "loop": False})
+                      states_dict[f"{d}_{st}"] = dict(cfg)
+          else:
+              for st in raw_states:
+                  cfg = presets.get(st, {"frames": 4, "fps": 10, "loop": False})
+                  states_dict[st] = dict(cfg)
+
+          with open(out_path, "w", encoding="utf-8") as f:
+              json.dump({"states": states_dict}, f, ensure_ascii=False, indent=2)
+          EOF
+
+            EXTRA_FLAGS=("${CELL_FLAGS[@]}")
+            if [ "$DIR_MODE" = "4dir_mirror" ]; then
+              EXTRA_FLAGS+=(--directions down,side,up --mirror left=side)
+            elif [ "$DIR_MODE" = "4dir_full" ]; then
+              EXTRA_FLAGS+=(--directions down,up,left,right)
+            fi
+
+            sprite-gen prepare \
+              --out-dir "$RUN_DIR" \
+              --character-id "$CHAR_ID" \
+              --base-image "$IMG_PATH" \
+              --request "$REQ_FILE" \
+              "${EXTRA_FLAGS[@]}"
+
+            if [ "$DIR_MODE" = "4dir_mirror" ] || [ "$DIR_MODE" = "4dir_full" ]; then
+              ANCHOR_STATES=$(python3 -c 'import sys; from pathlib import Path; from sprite_gen.curate import anchor as a; req = a.load_request(Path(sys.argv[1])); m = set((req.get("directions") or {}).get("mirror") or {}); print(",".join(s for d in a.directions(req) if d not in m for s in [a.anchor_state(req, d)] if s in req.get("states", {})))' "$RUN_DIR")
+              if [ -n "$ANCHOR_STATES" ]; then
+                sprite-gen gen-set --run-dir "$RUN_DIR" --provider grok --states "$ANCHOR_STATES"
+                sprite-gen extract --run-dir "$RUN_DIR" --states "$ANCHOR_STATES"
+              fi
+            fi
+
+            sprite-gen gen-set --run-dir "$RUN_DIR" --provider grok
+            sprite-gen extract --run-dir "$RUN_DIR"
+            sprite-gen compose-atlas --run-dir "$RUN_DIR"
+
+            if [ "$MAKE_GIF" = "true" ]; then
+              sprite-gen export-aseprite --run-dir "$RUN_DIR" || true
+              sprite-gen compose-gif --run-dir "$RUN_DIR" --out-dir "$RUN_DIR/previews" || true
+            fi
+          fi
+
+      - name: Upload Sprite Output Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sprite-${{ inputs.mode }}-${{ inputs.character_id }}-${{ github.run_number }}
+          path: output/${{ inputs.character_id }}/
+          retention-days: 14
