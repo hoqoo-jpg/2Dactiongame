@@ -105,7 +105,7 @@ art_style: "Vanillaware / ATLUS Painterly Gouache, 2.5-Head Chibi (@vanillaware_
 | 角色 (ID) | 戰鬥定位 | 一套普攻（連點 / 長按） | 技能一（短 CD / 起手） | 技能二（中 CD / 核心機制） | 必殺技（Cut-in 全屏演出） | 
 | ----- | ----- | ----- | ----- | ----- | ----- | 
 | **穗穗** (`suisui`) | 雙形態水墨大輔／控場 | 4 段水墨雨刃連擊（第 3 段聚怪、第 4 段「霜漸」減速） | **撥雲見霧**：化作水霧位移並留下「山河水境」增傷領域 | **濯雨時切換**：進入強化形態 10 秒，高抗打斷並將普攻化為大範圍水墨劍雨 | **淥水盈盈·仙游碧落**：水墨山河卷軸展開，傾盆甘霖凍結敵人並全隊回血增傷 | 
-| **清宵** (`qingxiao`) | 氣動御劍大C／空戰王者 | 冰藍靈劍 4 段流暢劍舞＋氣動劍氣；**長按**直接踏劍升空浮空連擊 | **劍意縱橫**：放出 3 道追蹤飛劍標記敵人並立刻拉近身位 | **靈獸協戰**：召喚氣動靈獸懸浮身側，跟隨普攻同步發射飛劍與氣旋 | **萬劍歸宗·霄漢清音**：御劍凌空撫琴，背景化作雲海，漫天青金飛劍斜插洗地 | 
+| **清宵** (`qingxiao`) | 氣動御劍大C／空戰王者（專武：`雲琅`） | **化弦為劍**：冰藍靈劍 4 段流暢劍舞＋第 4 段貫穿劍氣；**長按**踏劍升空浮空連擊／空中墜劍 | **浮聲一剎・凌霄**：突進拉近身位並放出 3 道追蹤飛劍標記敵人 | **無相心劍・曇體仙身**：進入 8 秒仙身形態（**護體劍光**減傷 60%＋普攻同步發射心劍飛刃） | **天光雲影滄瀾興**：御劍凌空撫琴，0.72 秒時停 Cut-in＋雲海背景＋14 道青金飛劍斜插洗地 | 
 | **心** (`xin`) | 導電雙模態／機關爆發 | 音感儀與雷電機關刃 4 段中距離切割，第 4 段留下導電分身 | **機關雷閃**：與分身互換位置並引爆路徑電磁弧光 | **雙模態切換（同奏／電磁）**：「同奏」分身協同攻擊；「電磁」機關刃高頻落雷 | **歲主權能·萬家燈火**：巨大狐影與金色法陣籠罩全場，降下數道超載雷柱 | 
 | **千咲** (`chisa`) | 剪刀電鋸雙態／攻輔一體 | 剪刀 4 段交叉斬擊；電鋸形態下長按持續絞殺 | **解弦之眼**：張開巨剪突進聚怪並掛「虛無絞痕」減防，可空中施放 | **齒軌輪回（電鋸開啟）**：巨剪變形電鋸，攻擊附帶吸附、護盾與巨額破韌 | **即刻·歸無**：巨型湮滅剪刀橫貫畫面「喀嚓」剪斷空間，高額傷害並全隊回血 | 
 | **椿** (`camellya`) | 高速旋轉／滯空藤蔓壓制 | 迅刀＋紅椿藤蔓 4 段狂舞；空中可藤蔓吊掛持續旋轉斬擊 | **紅椿盛放**：射出緋紅藤蔓拉近敵我，立刻進入「懸空紅椿」狀態 | **一日花·狂舞**：原地或空中高速旋轉成紅黑花瓣龍捲風，多段切割並吸血 | **盛綻的執念**：滿屏荊棘與血紅山茶花綻放，毀滅性湮滅衝擊波撕裂範圍敵人 | 
@@ -689,23 +689,51 @@ Standing in a clear side-facing combat stance with limbs and weapon separated fr
 
 ## 十、 開發里程碑（GitHub Milestones Roadmap）
 
-* **Milestone 0：環境與自動化管線就緒（預計 1–2 天）**
-  * 建立 GitHub Repo，初始化 Vite + TypeScript + Phaser 3 模板與目錄結構。
-  * 部署第八章的 `.github/workflows/sprite-gen.yml`，用「清宵」高清底圖跑通一次 `atlas`（`single` + `384x256`）並驗證無縮水問題。
-  * 用 `slice_sheet` 跑通第一張背景物件圖集測試。
-* **Milestone 1：Phaser 3 手機白盒戰鬥原型（預計 3–5 天）**
-  * 完成 `BattleScene` + `HUDScene` 雙場景架構、**手機端強制橫屏偵測與直屏暫停遮罩**、多點觸控浮動搖桿、弧形技能按鍵與 PC 鍵盤除錯對應。
-  * 實作玩家狀態機（移動、二段跳、閃避時停、普攻、S1、S2、ULT）、0.15s 輸入緩衝、頓幀（Hitstop）與鏡頭震動。
-  * 接上 `ParallaxBuilder`（5 層視差＋物件圖集擺放）與清宵 Aseprite 圖集。
-* **Milestone 2：雙人垂直切片 MVP（預計 5–7 天）**
-  * 完成 **清宵** 與 **千咲（或龍丹）** 的完整圖集、刀光 VFX（ADD 疊加）與必殺技 Cut-in 橫幅。
-  * 實作 2 人小隊即時切換（Tag-Team 入場變奏技）與 1 隻雜兵精靈圖集 AI。
-  * 部署至 GitHub Pages，在真實手機瀏覽器上實測 60 FPS 流暢度、強制橫屏體驗與按鍵手感。
-* **Milestone 3：完整關卡循環、圖鑑與成就系統（預計 5–7 天）**
+* **Milestone 0：環境與自動化管線就緒（✅ 已完成）**
+  * 已建立 GitHub Repo、Vite + TypeScript + Phaser 3 專案骨架並串接 Cloudflare 自動建置部署。
+  * 已部署並強化 `.github/workflows/sprite-gen.yml`（新增 `character_description` 與 `state_actions` 欄位），完成「清宵（`qingxiao`）」`single` + `384x256` 完整 8 動作圖集與雙腿交替 `run` 修正。
+* **Milestone 1：Phaser 3 手機白盒戰鬥原型（✅ 已完成）**
+  * 已完成 `BattleScene` + `HUDScene` 雙場景架構、iPhone Safari 全螢幕 `EXPAND` 與安全區適配、浮動虛擬搖桿、弧形技能按鍵與 PC 鍵盤除錯。
+  * 已完成清宵專屬技能（`化弦為劍`、`浮聲一剎`、`曇體仙身` 護體劍光、`天光雲影滄瀾興` Cut-in 與 14 道飛劍雨）、Nano Banana 4 幀黑底琴弦刀光 VFX、`1280×360` 必殺 Cut-in 橫幅與 Web Audio 合成音效。
+* **Milestone 2：雙人垂直切片 MVP（進行中）**
+  * 導入第 2 位角色（如 **龍丹** 或 **千咲**）的完整圖集、刀光 VFX 與必殺技 Cut-in 橫幅。
+  * 實作 2 人小隊即時切換（Tag-Team 入場變奏技，如清宵 `改韻易調`／`弦歌不絕`）與多波次雜兵精靈圖集 AI。
+  * 接入 `ParallaxBuilder`（5 層視差＋物件圖集擺放）。
+* **Milestone 3：完整關卡循環、圖鑑與成就系統**
   * 完成第 1 關（3 個分段區域、3 種雜兵精靈圖集、1 隻巨型 Boss 含紅光彈反機制）。
-  * 實作區域間「祝福三選一」局內成長、`HubScene` 局外養成、**圖鑑系統（含精靈動畫預覽器）**、成就系統（含 HUD 解鎖彈窗）與 `SaveManager` 本地存檔。
+  * 實作區域間「祝福三選一」局內成長、`HubScene` 局外養成（對齊維基專武、突破材料與聲骸／遺器系統）、**圖鑑系統（含精靈動畫預覽器）**、成就系統（含 HUD 解鎖彈窗）與 `SaveManager` 本地存檔。
 * **Milestone 4：全 9 位角色量產與打磨（持續擴充）**
-  * 依序透過 Nano Banana（`@vanillaware_chibi_hd`）＋ GitHub `sprite-gen` 批次導入其餘 7 位角色與第 2 大主題關卡。
-  * 補齊完整音效、BGM 與手機全面屏安全區微調。
+  * 依序透過維基資料擷取 ＋ Nano Banana（`@vanillaware_chibi_hd`）＋ GitHub `sprite-gen` 批次導入其餘角色與第 2 大主題關卡。
+  * 補齊完整音效、BGM 與多機型安全區微調。
+
+---
+
+## 十一、 實戰踩坑紀錄、工程優化規範與自動化工作流規劃
+
+本章記錄實際開發與 iPhone Safari 真機測試中驗證過的關鍵修正與標準流程，供後續量產角色與系統擴充時直接遵循：
+
+### 1. 手機端（iPhone Safari）顯示與物理實戰規範
+* **禁止在 `#app` 套用 `safe-area-inset` padding**：在 iPhone 橫屏（動態島／瀏海）下，對外層容器加 padding 會將整個 Canvas 推向右側並把右側按鍵擠出畫面。正確做法為 `#app { position: fixed; inset: 0; }` 搭配 `Phaser.Scale.EXPAND` 全螢幕鋪滿，再於 `HUDScene` 讀取 CSS 變數 `--safe-left / --safe-right / --safe-top / --safe-bottom`，僅將血條、搖桿與按鍵往內避開安全區。
+* **物理碰撞體與視覺精靈必須解耦（防止穿地板下沉）**：禁止在切換動作動畫時動態改變帶物理剛體的精靈 `scale` 或 `body.setSize / setOffset`，否則在靜態地板上切換較矮姿勢（如技能蹲姿）時會造成剛體底部穿入地板並被往下擠出。標準架構為：**固定尺寸隱形剛體（`playerCollider`）**負責物理碰撞，**視覺精靈（`playerSprite`）**鎖定腳底基準點（`originY = 232 / 256`）每幀同步至剛體底部。
+* **手機端 HUD 清潔與效能**：於 `(pointer: coarse)` 觸控裝置自動隱藏 PC 鍵盤操作提示；內嵌 SVG `favicon` 消除 Console 404；必殺技 Cut-in 遮罩（`maskGfx`）動畫結束後必須 `destroy()` 避免記憶體洩漏。
+
+### 2. `sprite-gen` 產圖與後製驗收標準
+* **不寫原作角色／IP 名稱，改寫「純視覺特徵＋明確動作姿勢」**：Grok 已經透過 Image Reference 鎖定外觀；寫出角色名反而可能拉偏 2.5 頭身比例或觸發內容過濾。透過工作流 `character_description` 與 `state_actions` 指定直立姿勢（`upright`、`levitating`）後，實測清宵 8 組動作身高穩定維持於 `196–208px`（解決原先 `ult` 縮水至 `110px` 的問題）。
+* **跑步動作（`run`）必須明確要求雙腿交替**：未指定時 AI 容易畫出「同一隻腳反覆前跨」的單腳跳步。生成 `run` 時應固定加上：`alternating left and right legs clearly swapping front and back each stride, weapon held steady in front hand`。
+* **單排重跑與無損縫合**：若 8 組動作中僅有 1 排（例如 `run` 或 `attack`）不滿意，只需用 `states="run"` 單獨重跑該動作，再用腳本水平置中對齊 `idle` 的 `center_x` 後縫合替換回原圖集，省時省 API 費用。
+* **黑底 VFX 圖集淨化**：Nano Banana 產出的 `4×1` 黑底刀光圖需將暗部 JPEG 雜訊（RGB `< 14`）壓平至純黑 `#000000` 並標準化為 `1024×256`（4 格 `256×256`），確保 Phaser `BlendModes.ADD` 疊加完全無灰底矩形邊框。
+
+### 3. 維基驅動資料與裝備／武器圖示統一管線
+* **資料驅動對齊官方維基**：新增角色或實作升級／裝備／圖鑑系統時，直接讀取官方維基（如 `wuthering.gg`、崩鐵 Wiki）的文字資料，自動寫入 `src/data/characters.json`、`upgrades.json` 與 `codex.json`（確保技能名稱、專武名稱、突破素材與機制高度還原）。
+* **禁止外連維基原圖，改採 Vanillaware 批次重繪**：為避免網址失效與 3D/2D 畫風割裂，武器、聲骸／遺器與突破材料圖示一律由 Nano Banana 批次生成 `3×2` 或 `4×2` **Vanillaware 油畫風綠幕（`#00FF00`）圖示網格圖**，再透過 `sprite-gen.yml` 的 `slice_sheet` 一鍵切格存進 `public/assets/ui/`。
+
+### 4. 重複作業自動化工作流建議（GitHub Actions）
+為了減少每次新增角色或微調圖集時的重複手工操作，建議依優先度逐步建立以下 **3 個輕量工作流**（避免過度設計）：
+
+| 優先度 | 工作流名稱 | 解決的重複痛點 | 建議做法 |
+| --- | --- | --- | --- |
+| **高（最推薦）** | **1. `sprite-gen.yml` 升級：自動品質檢查＋一鍵提交 PR／寫回資產** | 每次跑完 `sprite-gen` 都要手動下載 Artifact、檢查高度與 `center_x`、手動複製進 `public/assets/` 並 Commit。 | 在現有 `sprite-gen.yml` 尾端加一個可選開關（`auto_commit`）與後處理腳本：自動量測每幀身高／水平置中校正、產生逐幀預覽聯絡表（contact sheet），確認合格後直接自動 Commit 或開 PR 寫入 `public/assets/characters/{id}/`（支援**單排動作縫合模式 `splice_states`**）。 |
+| **中** | **2. `asset-normalize.yml`（VFX / Cut-in / 圖示批次後製）** | 每次用 Nano Banana 生完黑底刀光或 `16:9` Cut-in，都要手動裁切 `1280×360`、壓平純黑背景、排成 `1024×256`。 | 只要把原圖放進 `input/vfx/` 或 `input/cutins/` 並 Push，GitHub Actions 自動執行 Python Pillow 腳本：黑底雜訊歸零＋標準化切格／裁切，自動輸出到 `public/assets/vfx/` 與 `public/assets/cutins/`。 |
+| **低（進入 Milestone 3 再加）** | **3. `ci-build.yml`（Push / PR 自動型別檢查與建置驗證）** | 程式模組變多後，避免把有 TypeScript 錯誤的程式碼推上 `main` 導致 Cloudflare 建置失敗。 | 在 PR 或 Push 時自動跑 `npm ci && npm run build` 與 JSON schema 檢查（驗證 `characters.json` 引用的圖集路徑都存在）。 |
 
 > **合規與開源備註**：本專案角色取自《崩壞：星穹鐵道》與《鳴潮》現有 IP，公開展示或發布時請務必定位為**非營利免費同人二創作品**並遵守官方同人創作指引；若未來計畫商業化上架，只需替換 `/public/assets/` 與 `/src/data/` 即可無痛轉為原創 IP。
