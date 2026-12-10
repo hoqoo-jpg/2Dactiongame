@@ -678,11 +678,8 @@ export class BattleScene extends Phaser.Scene {
 
     const arrayX = this.playerX + this.facing * 54;
     const arrayY = this.playerCenterY - 22;
-    // Small hand-painted Taoist rune array in front of Qingxiao + around target enemy
+    // Small hand-painted Taoist rune array in front of Qingxiao
     this.spawnGoldenRuneCircle(arrayX, arrayY, 0.44, false, 360);
-    if (this.enemy.state !== 'dead') {
-      this.spawnGoldenRuneCircle(this.enemy.sprite.x, this.GROUND_Y - 6, 0.52, true, 360);
-    }
 
     if (isLingXiao) {
       this.game.events.emit('hud:banner', '浮聲一剎・凌霄');
@@ -883,8 +880,6 @@ export class BattleScene extends Phaser.Scene {
       this.soundMgr.playSwordSummon();
       // Sky rune array behind/above Qingxiao where the 12 swords & colossal greatsword emerge
       this.spawnGoldenRuneCircle(originX, originY, 1.05, false, 1100);
-      // Overhead target sky array above the enemy
-      this.spawnGoldenRuneCircle(tx, this.GROUND_Y - 315, 1.2, true, 1200);
 
       for (let i = 0; i < 12; i++) {
         const col = (i % 6) - 2.5;
