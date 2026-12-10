@@ -1,5 +1,5 @@
 {
-  "characterId": "hero",
+  "characterId": "hero_test",
   "engine": "component-row",
   "game_input": "sprite-sheet-alpha.png",
   "degraded_static_fallback": false,
@@ -26,8 +26,8 @@
       0
     ],
     "selection": "auto",
-    "score": 206.78,
-    "min_subject_distance": 192.51,
+    "score": 207.26,
+    "min_subject_distance": 190.66,
     "background": {
       "mode": "flat",
       "hex": "#FEFEFE",
@@ -38,37 +38,37 @@
       ],
       "opaque_border_fraction": 1.0,
       "border_coverage": 1.0,
-      "enclosed_background_pixels": 1220,
-      "enclosed_material_pixels": 1360,
-      "subject_pixels": 8412
+      "enclosed_background_pixels": 1243,
+      "enclosed_material_pixels": 1294,
+      "subject_pixels": 8589
     },
     "candidates": [
       {
         "name": "magenta",
         "hex": "#FF00FF",
-        "score": 193.82,
-        "min_subject_distance": 187.25,
+        "score": 193.59,
+        "min_subject_distance": 185.55,
         "clears_erase_radius": true
       },
       {
         "name": "green",
         "hex": "#00FF00",
-        "score": 206.78,
-        "min_subject_distance": 192.51,
+        "score": 207.26,
+        "min_subject_distance": 190.66,
         "clears_erase_radius": true
       },
       {
         "name": "cyan",
         "hex": "#00FFFF",
-        "score": 138.92,
-        "min_subject_distance": 123.31,
+        "score": 139.57,
+        "min_subject_distance": 106.71,
         "clears_erase_radius": true
       },
       {
         "name": "blue",
         "hex": "#004DFF",
-        "score": 103.62,
-        "min_subject_distance": 89.56,
+        "score": 103.79,
+        "min_subject_distance": 87.99,
         "clears_erase_radius": false
       }
     ],
@@ -77,9 +77,9 @@
   "animation": {
     "cellWidth": 256,
     "cellHeight": 256,
-    "columns": 4,
+    "columns": 6,
     "rows": {
-      "down_idle": {
+      "idle": {
         "row": 0,
         "frames": 4,
         "fps": 6,
@@ -92,145 +92,30 @@
         "loop": true,
         "frame_variant": "pixel"
       },
-      "down_walk": {
+      "run": {
         "row": 1,
-        "frames": 4,
-        "fps": 8,
+        "frames": 6,
+        "fps": 12,
         "durations_ms": [
-          125,
-          125,
-          125,
-          125
+          83,
+          83,
+          83,
+          83,
+          83,
+          83
         ],
         "loop": true,
         "frame_variant": "pixel"
       },
-      "down_attack": {
+      "attack": {
         "row": 2,
         "frames": 4,
-        "fps": 10,
+        "fps": 12,
         "durations_ms": [
-          100,
-          100,
-          100,
-          100
-        ],
-        "loop": false,
-        "frame_variant": "pixel"
-      },
-      "down_jump": {
-        "row": 3,
-        "frames": 4,
-        "fps": 8,
-        "durations_ms": [
-          125,
-          125,
-          125,
-          125
-        ],
-        "loop": false,
-        "frame_variant": "pixel"
-      },
-      "side_idle": {
-        "row": 4,
-        "frames": 4,
-        "fps": 6,
-        "durations_ms": [
-          167,
-          167,
-          167,
-          167
-        ],
-        "loop": true,
-        "frame_variant": "pixel"
-      },
-      "side_walk": {
-        "row": 5,
-        "frames": 4,
-        "fps": 8,
-        "durations_ms": [
-          125,
-          125,
-          125,
-          125
-        ],
-        "loop": true,
-        "frame_variant": "pixel"
-      },
-      "side_attack": {
-        "row": 6,
-        "frames": 4,
-        "fps": 10,
-        "durations_ms": [
-          100,
-          100,
-          100,
-          100
-        ],
-        "loop": false,
-        "frame_variant": "pixel"
-      },
-      "side_jump": {
-        "row": 7,
-        "frames": 4,
-        "fps": 8,
-        "durations_ms": [
-          125,
-          125,
-          125,
-          125
-        ],
-        "loop": false,
-        "frame_variant": "pixel"
-      },
-      "up_idle": {
-        "row": 8,
-        "frames": 4,
-        "fps": 6,
-        "durations_ms": [
-          167,
-          167,
-          167,
-          167
-        ],
-        "loop": true,
-        "frame_variant": "pixel"
-      },
-      "up_walk": {
-        "row": 9,
-        "frames": 4,
-        "fps": 8,
-        "durations_ms": [
-          125,
-          125,
-          125,
-          125
-        ],
-        "loop": true,
-        "frame_variant": "pixel"
-      },
-      "up_attack": {
-        "row": 10,
-        "frames": 4,
-        "fps": 10,
-        "durations_ms": [
-          100,
-          100,
-          100,
-          100
-        ],
-        "loop": false,
-        "frame_variant": "pixel"
-      },
-      "up_jump": {
-        "row": 11,
-        "frames": 4,
-        "fps": 8,
-        "durations_ms": [
-          125,
-          125,
-          125,
-          125
+          83,
+          83,
+          83,
+          83
         ],
         "loop": false,
         "frame_variant": "pixel"
@@ -238,12 +123,12 @@
     }
   },
   "frame_layout": {
-    "sheetWidth": 1024,
-    "sheetHeight": 3072,
+    "sheetWidth": 1536,
+    "sheetHeight": 768,
     "cellWidth": 256,
     "cellHeight": 256,
     "rows": {
-      "down_idle": [
+      "idle": [
         {
           "x": 0,
           "y": 0,
@@ -269,7 +154,7 @@
           "h": 256
         }
       ],
-      "down_walk": [
+      "run": [
         {
           "x": 0,
           "y": 256,
@@ -293,9 +178,21 @@
           "y": 256,
           "w": 256,
           "h": 256
+        },
+        {
+          "x": 1024,
+          "y": 256,
+          "w": 256,
+          "h": 256
+        },
+        {
+          "x": 1280,
+          "y": 256,
+          "w": 256,
+          "h": 256
         }
       ],
-      "down_attack": [
+      "attack": [
         {
           "x": 0,
           "y": 512,
@@ -317,240 +214,6 @@
         {
           "x": 768,
           "y": 512,
-          "w": 256,
-          "h": 256
-        }
-      ],
-      "down_jump": [
-        {
-          "x": 0,
-          "y": 768,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 256,
-          "y": 768,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 512,
-          "y": 768,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 768,
-          "y": 768,
-          "w": 256,
-          "h": 256
-        }
-      ],
-      "side_idle": [
-        {
-          "x": 0,
-          "y": 1024,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 256,
-          "y": 1024,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 512,
-          "y": 1024,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 768,
-          "y": 1024,
-          "w": 256,
-          "h": 256
-        }
-      ],
-      "side_walk": [
-        {
-          "x": 0,
-          "y": 1280,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 256,
-          "y": 1280,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 512,
-          "y": 1280,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 768,
-          "y": 1280,
-          "w": 256,
-          "h": 256
-        }
-      ],
-      "side_attack": [
-        {
-          "x": 0,
-          "y": 1536,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 256,
-          "y": 1536,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 512,
-          "y": 1536,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 768,
-          "y": 1536,
-          "w": 256,
-          "h": 256
-        }
-      ],
-      "side_jump": [
-        {
-          "x": 0,
-          "y": 1792,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 256,
-          "y": 1792,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 512,
-          "y": 1792,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 768,
-          "y": 1792,
-          "w": 256,
-          "h": 256
-        }
-      ],
-      "up_idle": [
-        {
-          "x": 0,
-          "y": 2048,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 256,
-          "y": 2048,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 512,
-          "y": 2048,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 768,
-          "y": 2048,
-          "w": 256,
-          "h": 256
-        }
-      ],
-      "up_walk": [
-        {
-          "x": 0,
-          "y": 2304,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 256,
-          "y": 2304,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 512,
-          "y": 2304,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 768,
-          "y": 2304,
-          "w": 256,
-          "h": 256
-        }
-      ],
-      "up_attack": [
-        {
-          "x": 0,
-          "y": 2560,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 256,
-          "y": 2560,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 512,
-          "y": 2560,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 768,
-          "y": 2560,
-          "w": 256,
-          "h": 256
-        }
-      ],
-      "up_jump": [
-        {
-          "x": 0,
-          "y": 2816,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 256,
-          "y": 2816,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 512,
-          "y": 2816,
-          "w": 256,
-          "h": 256
-        },
-        {
-          "x": 768,
-          "y": 2816,
           "w": 256,
           "h": 256
         }

@@ -6,10 +6,11 @@ class BootPreviewScene extends Phaser.Scene {
   }
 
   preload(): void {
-    this.load.spritesheet('hero', 'assets/characters/hero/sprite-sheet-alpha.png', {
-      frameWidth: 256,
-      frameHeight: 256,
-    });
+    this.load.aseprite(
+      'hero',
+      'assets/characters/hero/sprite-sheet-alpha.png',
+      'assets/characters/hero/aseprite.json'
+    );
   }
 
   create(): void {
@@ -18,30 +19,40 @@ class BootPreviewScene extends Phaser.Scene {
     const { width, height } = this.scale;
 
     this.add
-      .text(width / 2, 110, '跨界橫向動作 RPG — Phaser 3 + Vite 初始化完成', {
+      .text(width / 2, 110, '跨界橫向動作 RPG — Phaser 3 + Aseprite 圖集載入成功', {
         fontFamily: 'system-ui, -apple-system, "Noto Sans TC", sans-serif',
-        fontSize: '32px',
+        fontSize: '30px',
         color: '#f4f1ea',
       })
       .setOrigin(0.5);
 
-    this.add
-      .text(width / 2, 160, 'Hero Sprite Sheet (256x256) Preview', {
+    const stateLabel = this.add
+      .text(width / 2, 160, 'Hero Animation: idle (點擊畫面或按 1/2/3 切換)', {
         fontFamily: 'monospace',
         fontSize: '18px',
         color: '#8aa4d6',
       })
       .setOrigin(0.5);
 
-    this.anims.create({
-      key: 'hero_side_idle',
-      frames: this.anims.generateFrameNumbers('hero', { start: 16, end: 19 }),
-      frameRate: 6,
-      repeat: -1,
-    });
+    this.anims.createFromAseprite('hero');
 
-    const hero = this.add.sprite(width / 2, height / 2 + 40, 'hero', 16);
-    hero.play('hero_side_idle');
+    const hero = this.add.sprite(width / 2, height / 2 + 40, 'hero');
+    hero.play({ key: 'idle', repeat: -1 });
+
+    const states = ['idle', 'run', 'attack'] as const;
+    let idx = 0;
+
+    const playState = (nextIdx: number) => {
+      idx = nextIdx % states.length;
+      const key = states[idx];
+      hero.play({ key, repeat: -1 });
+      stateLabel.setText(`Hero Animation: ${key} (點擊畫面或按 1/2/3 切換)`);
+    };
+
+    this.input.on('pointerdown', () => playState(idx + 1));
+    this.input.keyboard?.on('keydown-ONE', () => playState(0));
+    this.input.keyboard?.on('keydown-TWO', () => playState(1));
+    this.input.keyboard?.on('keydown-THREE', () => playState(2));
 
     this.setupOrientationPause();
   }
