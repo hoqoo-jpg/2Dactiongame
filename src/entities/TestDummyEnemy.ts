@@ -8,6 +8,8 @@ export class TestDummyEnemy {
   public readonly maxHp = 600;
   public toughness: number;
   public readonly maxToughness = 100;
+  public mindLockStacks = 0;
+  public readonly maxMindLockStacks = 15;
   public state: EnemyState = 'idle';
 
   private scene: Phaser.Scene;
@@ -15,6 +17,7 @@ export class TestDummyEnemy {
   private hpBarFill: Phaser.GameObjects.Rectangle;
   private toughBarBg: Phaser.GameObjects.Rectangle;
   private toughBarFill: Phaser.GameObjects.Rectangle;
+  private mindLockLabel: Phaser.GameObjects.Text;
   private telegraphCross: Phaser.GameObjects.Graphics;
   private stateTimer = 0;
   private strikeDealt = false;
@@ -56,9 +59,32 @@ export class TestDummyEnemy {
     this.hpBarFill = scene.add.rectangle(x, y - 76, 80, 5, 0xe63946, 1);
     this.toughBarBg = scene.add.rectangle(x, y - 66, 84, 6, 0x111111, 0.85);
     this.toughBarFill = scene.add.rectangle(x, y - 66, 80, 3, 0xf4a261, 1);
+    this.mindLockLabel = scene.add
+      .text(x, y - 92, '', {
+        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#fef08a',
+        stroke: '#042f2e',
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5)
+      .setDepth(21);
 
     this.telegraphCross = scene.add.graphics();
     this.telegraphCross.setDepth(20);
+  }
+
+  public addMindLock(stacks: number): void {
+    if (this.state === 'dead') return;
+    this.mindLockStacks = Math.min(this.maxMindLockStacks, this.mindLockStacks + stacks);
+  }
+
+  /** Official formula: +7% per stack for first 7 stacks, +2% per stack for stacks 8..15 (up to +65%) */
+  public getMindLockMultiplier(): number {
+    const first7 = Math.min(7, this.mindLockStacks);
+    const rest = Math.max(0, this.mindLockStacks - 7);
+    return 1 + first7 * 0.07 + rest * 0.02;
   }
 
   public update(delta: number, playerX: number, onEnemyStrike: () => void): void {
@@ -88,6 +114,10 @@ export class TestDummyEnemy {
         by - 66
       )
       .setSize(80 * Math.max(0, this.toughness / this.maxToughness), 3);
+
+    this.mindLockLabel
+      .setPosition(bx, by - 92)
+      .setText(this.mindLockStacks > 0 ? `心識 ×${this.mindLockStacks}` : '');
 
     this.telegraphCross.clear();
     this.stateTimer += delta;
@@ -207,6 +237,7 @@ export class TestDummyEnemy {
   private die(): void {
     this.state = 'dead';
     this.stateTimer = 2000;
+    this.mindLockStacks = 0;
     this.telegraphCross.clear();
     this.sprite.setVisible(false);
     this.sprite.body!.enable = false;
@@ -214,12 +245,14 @@ export class TestDummyEnemy {
     this.hpBarFill.setVisible(false);
     this.toughBarBg.setVisible(false);
     this.toughBarFill.setVisible(false);
+    this.mindLockLabel.setVisible(false);
     this.spawnFloatingText(this.sprite.x, this.sprite.y - 40, 'DEFEATED!', '#06d6a0');
   }
 
   private respawn(): void {
     this.hp = this.maxHp;
     this.toughness = this.maxToughness;
+    this.mindLockStacks = 0;
     this.state = 'idle';
     this.stateTimer = 0;
     this.sprite.setPosition(this.spawnX, this.spawnY);
@@ -231,6 +264,7 @@ export class TestDummyEnemy {
     this.hpBarFill.setVisible(true);
     this.toughBarBg.setVisible(true);
     this.toughBarFill.setVisible(true);
+    this.mindLockLabel.setVisible(true).setText('');
   }
 
   private drawTelegraph(x: number, y: number, color: number, alpha: number): void {

@@ -86,7 +86,7 @@ export class HUDScene extends Phaser.Scene {
 
     this.soulBg = this.add.rectangle(0, 0, 124, 10, 0x0b0d14, 0.85).setStrokeStyle(1.5, 0x5eead4, 0.7);
     this.soulFill = this.add.rectangle(0, 0, 0, 6, 0x5eead4).setOrigin(0, 0.5);
-    this.soulText = this.add.text(0, 0, '劍魄 0', {
+    this.soulText = this.add.text(0, 0, '劍韻 0', {
       fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
       fontSize: '11px',
       color: '#5eead4',
@@ -374,7 +374,11 @@ export class HUDScene extends Phaser.Scene {
       this.qinFill.setSize(120 * Phaser.Math.Clamp(snap.qinHeart / 100, 0, 1), 6);
       this.qinText.setText(`琴心 ${snap.qinHeart}`);
       this.soulFill.setSize(120 * Phaser.Math.Clamp(snap.swordSoul / 100, 0, 1), 6);
-      this.soulText.setText(`劍魄 ${snap.swordSoul}`);
+      this.soulText.setText(
+        snap.qinHeart >= 100 && snap.swordSoul >= 100
+          ? '劍韻 100 (長按弦劍變身!)'
+          : `劍韻 ${snap.swordSoul}`
+      );
     }
 
     this.comboText.setText(snap.combo > 0 ? `${snap.combo} HIT` : '');

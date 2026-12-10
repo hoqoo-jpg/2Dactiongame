@@ -334,10 +334,12 @@ export class BattleScene extends Phaser.Scene {
       }
     }
 
-    // Hold Attack -> if 曇體仙身 active: 天鈞蕩煞; else 踏劍升空 (ground) / 凌空墜劍 (air)
+    // Hold Attack -> if 曇體仙身 active: 天鈞蕩煞; if 琴心+劍韻 full: 重擊·弦劍變身; else 踏劍升空 / 凌空墜劍
     if (!this.isAttacking && this.inputManager.isHeavyAttackTriggered(now)) {
       if (now < this.spiritActiveUntil) {
         this.performTianJunFinisher();
+      } else if (this.qinHeart >= 100 && this.swordSoul >= 100) {
+        this.performSkill2(now);
       } else {
         this.performHeavyAttack(onFloor);
       }
@@ -449,9 +451,10 @@ export class BattleScene extends Phaser.Scene {
         }
       }
 
+      const finalDmg = inImmortal ? Math.round(dmg * this.enemy.getMindLockMultiplier()) : dmg;
       const hit = this.checkMeleeHit(
         155,
-        dmg,
+        finalDmg,
         toughDmg,
         this.facing * (isFinisher ? 200 : 95),
         step === 2 ? -120 : isFinisher ? -150 : -35,
@@ -459,6 +462,9 @@ export class BattleScene extends Phaser.Scene {
       );
 
       if (hit) {
+        if (isFinisher) {
+          this.enemy.addMindLock(1);
+        }
         if (inImmortal) {
           this.heartSwordIntent = Math.min(100, this.heartSwordIntent + 25);
         } else if (isHiddenSword) {
@@ -653,6 +659,7 @@ export class BattleScene extends Phaser.Scene {
       this.spawnRingVfx(this.playerX, this.playerBody.bottom - 12, 0x5eead4);
       if (this.checkMeleeHit(185, 68, 22, this.facing * 160, -340, 60)) {
         this.swordSoul = Math.min(100, this.swordSoul + 25);
+        this.enemy.addMindLock(1);
       }
     } else {
       this.game.events.emit('hud:banner', '浮聲一剎・行罰');
@@ -661,6 +668,7 @@ export class BattleScene extends Phaser.Scene {
       this.spawnRingVfx(this.playerX + this.facing * 85, this.playerCenterY, 0x38bdf8);
       if (this.checkMeleeHit(195, 62, 22, this.facing * 200, -90, 55)) {
         this.qinHeart = Math.min(100, this.qinHeart + 25);
+        this.enemy.addMindLock(1);
       }
     }
 
@@ -697,7 +705,7 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  /** S2: 無相心劍・曇體仙身（0.45s 無敵變身） */
+  /** S2 / 滿槽長按普攻：重擊・弦劍 → 進入白髮強化形態「曇體仙身」（0.45s 無敵＋附加 3 層心識鎖定） */
   private performSkill2(now: number): void {
     this.autoFaceNearestEnemy();
     this.qinHeart = 0;
@@ -711,13 +719,15 @@ export class BattleScene extends Phaser.Scene {
 
     this.playHeroAnim('skill2', 0);
     this.soundMgr.playSwordSummon();
-    this.game.events.emit('hud:banner', '無相心劍・曇體仙身');
+    this.game.events.emit('hud:banner', '重擊・弦劍 → 曇體仙身！');
 
     this.spawnGuqinStringsVfx(this.playerX, this.playerCenterY - 10);
     this.spawnRingVfx(this.playerX, this.playerCenterY, 0x34d399);
     this.spawnRingVfx(this.playerX, this.playerCenterY, 0xfef08a);
     this.cameras.main.shake(120, 0.006);
-    this.checkMeleeHit(210, 75, 28, this.facing * 150, -240, 65);
+    if (this.checkMeleeHit(230, 75, 28, this.facing * 150, -240, 65)) {
+      this.enemy.addMindLock(3);
+    }
 
     this.ensureSpiritOrb();
     this.time.delayedCall(120, () => {
@@ -730,7 +740,7 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  /** 終結技：天鈞蕩煞・曇體仙身（垂直青玉琉璃巨劍精靈圖＋道家八卦符文陣精靈圖） */
+  /** 終結技：天鈞蕩煞・曇體仙身（垂直青玉琉璃巨劍精靈圖＋道家八卦符文陣＋心識鎖定倍率增傷） */
   private performTianJunFinisher(): void {
     this.autoFaceNearestEnemy();
     this.spiritActiveUntil = 0;
@@ -760,7 +770,8 @@ export class BattleScene extends Phaser.Scene {
       this.cameras.main.shake(260, 0.016);
       this.spawnGoldenRuneCircle(targetX, this.GROUND_Y - 6, 1.0);
       this.spawnRingVfx(targetX, this.GROUND_Y - 30, 0x5eead4);
-      this.checkMeleeHit(320, 165, 58, this.facing * 180, -340, 120);
+      const amplified = Math.round(165 * this.enemy.getMindLockMultiplier());
+      this.checkMeleeHit(320, amplified, 58, this.facing * 180, -340, 120);
       this.energy = Math.min(this.maxEnergy, this.energy + 25);
     });
 
@@ -897,7 +908,8 @@ export class BattleScene extends Phaser.Scene {
       this.cameras.main.shake(340, 0.022);
       this.spawnGoldenRuneCircle(tx, this.GROUND_Y - 6, 1.35);
       this.spawnRingVfx(tx, this.GROUND_Y - 36, 0x7dd3fc);
-      this.checkMeleeHit(460, 165, 56, this.facing * 260, -320, 140);
+      const ultDmg = Math.round(165 * this.enemy.getMindLockMultiplier());
+      this.checkMeleeHit(460, ultDmg, 56, this.facing * 260, -320, 140);
     });
 
     this.time.delayedCall(2550, () => {
@@ -1081,12 +1093,16 @@ export class BattleScene extends Phaser.Scene {
       if (this.spiritOrb) {
         this.spiritOrb.destroy();
         this.spiritOrb = null;
+        this.playerSprite.clearTint();
       }
       return;
     }
 
     this.ensureSpiritOrb();
     if (!this.spiritOrb) return;
+
+    // Silver-white radiant aura for 白髮曇體仙身 mode
+    this.playerSprite.setTint(0xf8fafc);
 
     this.spiritBobPhase += delta * 0.006;
     const targetX = this.playerX - this.facing * 56;
@@ -1121,7 +1137,7 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  /** 變奏入場鉤子：改韻易調（預留供 Milestone 2 雙人切人呼叫） */
+  /** 變奏入場鉤子：改韻易調（預留供 Milestone 2 雙人切人呼叫，入場回復 30 點劍韻） */
   public triggerIntroSkill(): void {
     this.autoFaceNearestEnemy();
     this.playHeroAnim('skill1', 0);
@@ -1129,11 +1145,14 @@ export class BattleScene extends Phaser.Scene {
     this.game.events.emit('hud:banner', '變奏・改韻易調');
     this.spawnJadeInkSlash(this.playerX + this.facing * 70, this.playerCenterY, 0x5eead4, 1.35, -15);
     this.checkMeleeHit(190, 65, 22, this.facing * 160, -240, 60);
+    this.swordSoul = Math.min(100, this.swordSoul + 30);
     this.energy = Math.min(this.maxEnergy, this.energy + 15);
   }
 
-  /** 延奏退場鉤子：弦歌不絕（預留供 Milestone 2 雙人切人呼叫） */
+  /** 延奏退場鉤子：弦歌不絕（中途切人依官方規則立即中斷曇體仙身） */
   public triggerOutroSkill(): void {
+    this.spiritActiveUntil = 0;
+    this.heartSwordIntent = 0;
     this.autoFaceNearestEnemy();
     this.soundMgr.playSwordSummon();
     this.game.events.emit('hud:banner', '延奏・弦歌不絕');
