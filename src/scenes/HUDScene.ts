@@ -6,6 +6,7 @@ interface ActionButtonRef {
   action: ActionName;
   offsetX: number;
   offsetY: number;
+  baseColor: number;
   circle: Phaser.GameObjects.Arc;
   label: Phaser.GameObjects.Text;
   subLabel: Phaser.GameObjects.Text;
@@ -44,8 +45,8 @@ export class HUDScene extends Phaser.Scene {
     // Top-left HP & ULT Energy
     this.hpBg = this.add.rectangle(180, 38, 300, 18, 0x0b0d14, 0.85).setStrokeStyle(2, 0x4a5568);
     this.hpFill = this.add.rectangle(32, 38, 296, 14, 0x06d6a0).setOrigin(0, 0.5);
-    this.hpText = this.add.text(36, 20, 'HP 100 / 100', {
-      fontFamily: 'system-ui, sans-serif',
+    this.hpText = this.add.text(36, 20, '清宵  HP 1000 / 1000', {
+      fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
       fontSize: '14px',
       fontStyle: 'bold',
       color: '#f4f1ea',
@@ -88,7 +89,7 @@ export class HUDScene extends Phaser.Scene {
       .text(
         1240,
         74,
-        'PC: A/D移動 | Space二段跳 | J普攻(長按重擊) | K閃避 | U/I技能 | O必殺',
+        'PC: A/D移動 | Space二段跳 | J普攻(長按踏劍升空) | K閃避 | U劍意 | I靈獸 | O萬劍歸宗',
         {
           fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
           fontSize: '13px',
@@ -109,6 +110,9 @@ export class HUDScene extends Phaser.Scene {
 
     this.game.events.on('hud:update', (snap: HudSnapshot) => this.applySnapshot(snap));
     this.game.events.on('hud:banner', (msg: string) => this.showBanner(msg));
+    this.game.events.on('hud:cutin', (title: string, subtitle: string) =>
+      this.showUltCutIn(title, subtitle)
+    );
   }
 
   private getSafeInsets(): { left: number; right: number; top: number; bottom: number } {
@@ -152,7 +156,7 @@ export class HUDScene extends Phaser.Scene {
       const bx = width - safe.right - b.offsetX;
       const by = height - safe.bottom - b.offsetY;
       b.circle.setPosition(bx, by);
-      b.label.setPosition(bx, by - 4);
+      b.label.setPosition(bx, by - 5);
       b.subLabel.setPosition(bx, by + 17);
     }
   }
@@ -207,7 +211,6 @@ export class HUDScene extends Phaser.Scene {
   }
 
   private createActionButtons(): void {
-    // Offsets from bottom-right corner (width - offsetX, height - offsetY)
     const specs: Array<{
       action: ActionName;
       offsetX: number;
@@ -216,24 +219,24 @@ export class HUDScene extends Phaser.Scene {
       title: string;
       color: number;
     }> = [
-      { action: 'attack', offsetX: 165, offsetY: 135, r: 60, title: 'ATK', color: 0xe63946 },
-      { action: 'dash', offsetX: 310, offsetY: 105, r: 44, title: 'DASH', color: 0x4cc9f0 },
-      { action: 'jump', offsetX: 80, offsetY: 260, r: 44, title: 'JUMP', color: 0x06d6a0 },
-      { action: 'skill1', offsetX: 295, offsetY: 220, r: 40, title: 'S1', color: 0x3a86ff },
-      { action: 'skill2', offsetX: 205, offsetY: 290, r: 40, title: 'S2', color: 0xb5179e },
-      { action: 'ult', offsetX: 90, offsetY: 375, r: 44, title: 'ULT', color: 0xffd166 },
+      { action: 'attack', offsetX: 165, offsetY: 135, r: 60, title: '斬', color: 0x38bdf8 },
+      { action: 'dash', offsetX: 310, offsetY: 105, r: 44, title: '閃', color: 0x4cc9f0 },
+      { action: 'jump', offsetX: 80, offsetY: 260, r: 44, title: '躍', color: 0x06d6a0 },
+      { action: 'skill1', offsetX: 295, offsetY: 220, r: 40, title: '劍意', color: 0x22d3ee },
+      { action: 'skill2', offsetX: 205, offsetY: 290, r: 40, title: '靈獸', color: 0x34d399 },
+      { action: 'ult', offsetX: 90, offsetY: 375, r: 44, title: '歸宗', color: 0xffd166 },
     ];
 
     for (const spec of specs) {
       const circle = this.add
-        .circle(0, 0, spec.r, spec.color, 0.3)
+        .circle(0, 0, spec.r, spec.color, 0.28)
         .setStrokeStyle(3, spec.color, 0.9)
         .setInteractive({ useHandCursor: true });
 
       const label = this.add
         .text(0, 0, spec.title, {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: spec.action === 'attack' ? '22px' : '16px',
+          fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+          fontSize: spec.action === 'attack' ? '26px' : '16px',
           fontStyle: 'bold',
           color: '#ffffff',
         })
@@ -253,7 +256,7 @@ export class HUDScene extends Phaser.Scene {
       });
 
       const onRelease = () => {
-        circle.setFillStyle(spec.color, 0.3);
+        circle.setFillStyle(spec.color, 0.28);
         if (spec.action === 'attack') {
           this.game.events.emit('hud:attackRelease');
         }
@@ -266,6 +269,7 @@ export class HUDScene extends Phaser.Scene {
         action: spec.action,
         offsetX: spec.offsetX,
         offsetY: spec.offsetY,
+        baseColor: spec.color,
         circle,
         label,
         subLabel,
@@ -276,12 +280,14 @@ export class HUDScene extends Phaser.Scene {
   private applySnapshot(snap: HudSnapshot): void {
     const hpRatio = Phaser.Math.Clamp(snap.hp / snap.maxHp, 0, 1);
     this.hpFill.setSize(296 * hpRatio, 14);
-    this.hpText.setText(`HP ${snap.hp} / ${snap.maxHp}`);
+    this.hpText.setText(`清宵  HP ${snap.hp} / ${snap.maxHp}`);
 
     const enRatio = Phaser.Math.Clamp(snap.energy / snap.maxEnergy, 0, 1);
     this.energyFill.setSize(256 * enRatio, 10);
     this.energyText.setText(
-      snap.energy >= snap.maxEnergy ? 'ULT READY! (O)' : `ULT ${snap.energy} / ${snap.maxEnergy}`
+      snap.energy >= snap.maxEnergy
+        ? '萬劍歸宗 READY! (O)'
+        : `ULT ${snap.energy} / ${snap.maxEnergy}`
     );
 
     this.comboText.setText(snap.combo > 0 ? `${snap.combo} HIT` : '');
@@ -292,9 +298,15 @@ export class HUDScene extends Phaser.Scene {
           snap.s1RemainMs > 0 ? `${(snap.s1RemainMs / 1000).toFixed(1)}s` : ''
         );
       } else if (b.action === 'skill2') {
-        b.subLabel.setText(
-          snap.s2RemainMs > 0 ? `${(snap.s2RemainMs / 1000).toFixed(1)}s` : ''
-        );
+        if (snap.spiritRemainMs > 0) {
+          b.subLabel.setText(`協戰 ${(snap.spiritRemainMs / 1000).toFixed(0)}s`);
+          b.circle.setStrokeStyle(4, 0xfef08a, 1);
+        } else {
+          b.circle.setStrokeStyle(3, b.baseColor, 0.9);
+          b.subLabel.setText(
+            snap.s2RemainMs > 0 ? `${(snap.s2RemainMs / 1000).toFixed(1)}s` : ''
+          );
+        }
       } else if (b.action === 'ult') {
         const ready = snap.energy >= snap.maxEnergy;
         b.circle.setAlpha(ready ? 1 : 0.45);
@@ -312,6 +324,74 @@ export class HUDScene extends Phaser.Scene {
       alpha: 0,
       duration: 950,
       ease: 'Cubic.easeOut',
+    });
+  }
+
+  private showUltCutIn(title: string, subtitle: string): void {
+    const w = this.scale.width;
+    const h = this.scale.height;
+    const cy = h * 0.44;
+    const bandH = 152;
+
+    const container = this.add.container(-w, 0).setDepth(50);
+
+    const bg = this.add.rectangle(w / 2, cy, w + 40, bandH, 0x071422, 0.92);
+    const topLine = this.add.rectangle(w / 2, cy - bandH / 2, w + 40, 4, 0x5eead4, 1);
+    const botLine = this.add.rectangle(w / 2, cy + bandH / 2, w + 40, 4, 0xffd166, 1);
+    const glow = this.add
+      .rectangle(w * 0.34, cy, 320, bandH - 8, 0x22d3ee, 0.16)
+      .setBlendMode(Phaser.BlendModes.ADD);
+
+    const items: Phaser.GameObjects.GameObject[] = [bg, glow, topLine, botLine];
+
+    if (this.textures.exists('hero')) {
+      const portrait = this.add
+        .sprite(w * 0.28, cy + 16, 'hero', '0')
+        .setScale(0.72)
+        .setTint(0xe0f7ff);
+      items.push(portrait);
+    }
+
+    const titleText = this.add
+      .text(w * 0.56, cy - 16, title, {
+        fontFamily: 'system-ui, "Noto Sans TC", serif',
+        fontSize: '42px',
+        fontStyle: 'bold',
+        color: '#fef08a',
+        stroke: '#042f2e',
+        strokeThickness: 7,
+      })
+      .setOrigin(0.5);
+
+    const subText = this.add
+      .text(w * 0.56, cy + 32, subtitle, {
+        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontSize: '18px',
+        color: '#99f6e4',
+        letterSpacing: 4,
+      })
+      .setOrigin(0.5);
+
+    items.push(titleText, subText);
+    container.add(items);
+
+    this.tweens.add({
+      targets: container,
+      x: 0,
+      duration: 180,
+      ease: 'Cubic.easeOut',
+      onComplete: () => {
+        this.time.delayedCall(580, () => {
+          this.tweens.add({
+            targets: container,
+            x: w,
+            alpha: 0,
+            duration: 220,
+            ease: 'Cubic.easeIn',
+            onComplete: () => container.destroy(),
+          });
+        });
+      },
     });
   }
 }

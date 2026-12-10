@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { InputManager, ActionName } from '../input/InputManager';
 import { TestDummyEnemy } from '../entities/TestDummyEnemy';
+import { SoundManager } from '../core/SoundManager';
 
 export interface HudSnapshot {
   hp: number;
@@ -11,6 +12,7 @@ export interface HudSnapshot {
   s1TotalMs: number;
   s2RemainMs: number;
   s2TotalMs: number;
+  spiritRemainMs: number;
   combo: number;
 }
 
@@ -24,13 +26,27 @@ type HeroAnimKey =
   | 'skill2'
   | 'ult';
 
+interface SpiritProjectile {
+  gfx: Phaser.GameObjects.Container;
+  vx: number;
+  vy: number;
+  homing: boolean;
+  damage: number;
+  toughnessDamage: number;
+  hitstopMs: number;
+  lifeMs: number;
+  hasHit: boolean;
+}
+
 export class BattleScene extends Phaser.Scene {
   private readonly GROUND_Y = 600;
   private readonly BASE_SCALE = 0.65;
   private readonly FEET_ORIGIN_Y = 232 / 256;
 
   private inputManager!: InputManager;
-  // Decoupled fixed physics body + feet-anchored visual sprite so animations never sink into floor
+  private soundMgr = new SoundManager();
+
+  // Decoupled fixed physics body + feet-anchored visual sprite
   private playerCollider!: Phaser.GameObjects.Rectangle;
   private playerBody!: Phaser.Physics.Arcade.Body;
   private playerSprite!: Phaser.GameObjects.Sprite;
@@ -38,9 +54,10 @@ export class BattleScene extends Phaser.Scene {
   private enemy!: TestDummyEnemy;
   private ground!: Phaser.Physics.Arcade.StaticGroup;
 
-  private hp = 100;
-  private readonly maxHp = 100;
-  private energy = 30;
+  // Qingxiao stats (from spec: maxHp 1000, moveSpeed 340, jumpForce 620)
+  private hp = 1000;
+  private readonly maxHp = 1000;
+  private energy = 40;
   private readonly maxEnergy = 100;
   private combo = 0;
   private comboResetTimer = 0;
@@ -54,11 +71,19 @@ export class BattleScene extends Phaser.Scene {
   private attackComboWindowUntil = 0;
 
   private s1ReadyAt = 0;
-  private readonly s1CooldownMs = 5000;
+  private readonly s1CooldownMs = 6000;
   private s2ReadyAt = 0;
-  private readonly s2CooldownMs = 10000;
+  private readonly s2CooldownMs = 12000;
   private dashReadyAt = 0;
-  private readonly dashCooldownMs = 600;
+  private readonly dashCooldownMs = 550;
+
+  // S2: 靈獸協戰 (8s duration)
+  private spiritActiveUntil = 0;
+  private spiritOrb: Phaser.GameObjects.Container | null = null;
+  private spiritBobPhase = 0;
+
+  // Flying swords & projectiles
+  private projectiles: SpiritProjectile[] = [];
 
   private hitstopUntil = 0;
   private bulletTimeUntil = 0;
@@ -90,6 +115,10 @@ export class BattleScene extends Phaser.Scene {
   create(): void {
     this.input.addPointer(2);
     this.physics.world.setBounds(0, 0, 2400, this.GROUND_Y + 200);
+
+    // Unlock Web Audio on first user interaction
+    this.input.on('pointerdown', () => this.soundMgr.unlock());
+    this.input.keyboard?.on('keydown', () => this.soundMgr.unlock());
 
     this.createParallaxBackground();
     this.createGround();
@@ -128,6 +157,7 @@ export class BattleScene extends Phaser.Scene {
       this.inputManager.setVirtualMoveX(x);
     });
     this.game.events.on('hud:action', (action: ActionName) => {
+      this.soundMgr.unlock();
       this.inputManager.triggerVirtualAction(action, this.time.now);
     });
     this.game.events.on('hud:attackRelease', () => {
@@ -142,7 +172,7 @@ export class BattleScene extends Phaser.Scene {
     const now = this.time.now;
     this.inputManager.update(now);
 
-    // Hitstop freeze
+    // Hitstop / Cut-in freeze
     if (now < this.hitstopUntil) {
       this.physics.world.pause();
       return;
@@ -157,7 +187,7 @@ export class BattleScene extends Phaser.Scene {
       this.physics.world.timeScale = 1;
     }
 
-    // Safety floor guard: prevent body from ever sinking below GROUND_Y
+    // Safety floor guard
     if (this.playerBody.bottom > this.GROUND_Y + 2) {
       this.playerCollider.y = this.GROUND_Y - this.playerBody.height / 2;
       this.playerBody.reset(this.playerCollider.x, this.playerCollider.y);
@@ -194,6 +224,8 @@ export class BattleScene extends Phaser.Scene {
     // Re-sync after movement updates
     this.playerSprite.setPosition(this.playerBody.center.x, this.playerBody.bottom);
 
+    this.updateSpiritCompanion(now, delta);
+    this.updateProjectiles(delta);
     this.enemy.update(delta, this.playerBody.center.x, () => this.onEnemyStrike());
     this.emitHudSnapshot();
   }
@@ -210,7 +242,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.isDashing || this.isAttacking) return;
 
     const moveX = this.inputManager.getMoveX();
-    const speed = 360;
+    const speed = 350;
 
     if (moveX !== 0) {
       this.playerBody.setVelocityX(moveX * speed);
@@ -228,47 +260,48 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private handleActions(now: number, onFloor: boolean): void {
-    // Ultimate (O / ULT)
+    // Ultimate: 萬劍歸宗·霄漢清音 (O / 歸宗)
     if (this.energy >= this.maxEnergy && this.inputManager.consumeAction('ult', now)) {
       this.performUltimate();
       return;
     }
 
-    // Dash (Shift / K / DASH) - cancels attack recovery
+    // Dash (Shift / K / 閃) - cancels attack recovery
     if (now >= this.dashReadyAt && this.inputManager.consumeAction('dash', now)) {
       this.performDash(now);
       return;
     }
 
-    // Jump (Space / W / JUMP)
+    // Jump (Space / W / 躍)
     if (this.jumpCount < 2 && this.inputManager.consumeAction('jump', now)) {
       this.isAttacking = false;
-      this.playerBody.setVelocityY(-600);
+      this.playerBody.setVelocityY(-620);
       this.jumpCount += 1;
       this.playHeroAnim('jump', 0);
-      this.spawnRingVfx(this.playerX, this.playerBody.bottom - 10, 0x8ecae6);
+      this.soundMgr.playDash();
+      this.spawnRingVfx(this.playerX, this.playerBody.bottom - 10, 0x5eead4);
       return;
     }
 
-    // Skill 1 (U / S1)
+    // Skill 1: 劍意縱橫 (U / 劍意)
     if (now >= this.s1ReadyAt && this.inputManager.consumeAction('skill1', now)) {
       this.performSkill1(now);
       return;
     }
 
-    // Skill 2 (I / S2)
+    // Skill 2: 靈獸協戰 (I / 靈獸)
     if (now >= this.s2ReadyAt && this.inputManager.consumeAction('skill2', now)) {
       this.performSkill2(now);
       return;
     }
 
-    // Hold Attack -> Heavy Launcher / Air Slam
+    // Hold Attack -> 踏劍升空 (ground) / 凌空墜劍 (air)
     if (!this.isAttacking && this.inputManager.isHeavyAttackTriggered(now)) {
       this.performHeavyAttack(onFloor);
       return;
     }
 
-    // Normal Attack (J / ATK)
+    // Normal Attack: 4-hit Jade Spirit Sword Combo (J / 斬)
     if (!this.isAttacking && this.inputManager.consumeAction('attack', now)) {
       this.performNormalAttack(now);
     }
@@ -277,7 +310,7 @@ export class BattleScene extends Phaser.Scene {
   private autoFaceNearestEnemy(): void {
     if (this.enemy.state === 'dead') return;
     const dist = Math.abs(this.enemy.sprite.x - this.playerX);
-    if (dist < 280) {
+    if (dist < 320) {
       this.facing = this.enemy.sprite.x >= this.playerX ? 1 : -1;
       this.playerSprite.setFlipX(this.facing < 0);
     }
@@ -290,35 +323,58 @@ export class BattleScene extends Phaser.Scene {
     if (now > this.attackComboWindowUntil) {
       this.attackComboStep = 0;
     }
-    this.attackComboStep = (this.attackComboStep % 3) + 1;
-    this.attackComboWindowUntil = now + 700;
+    this.attackComboStep = (this.attackComboStep % 4) + 1;
+    this.attackComboWindowUntil = now + 750;
 
-    this.playerBody.setVelocityX(this.facing * 90);
+    this.playerBody.setVelocityX(this.facing * 95);
     this.playHeroAnim('attack', 0);
+    this.soundMgr.playSlash(this.attackComboStep);
 
-    const isFinisher = this.attackComboStep === 3;
-    const dmg = isFinisher ? 55 : 32;
-    const toughDmg = isFinisher ? 24 : 12;
+    const isFinisher = this.attackComboStep === 4;
+    const dmg = isFinisher ? 58 : 30 + this.attackComboStep * 4;
+    const toughDmg = isFinisher ? 24 : 11;
 
-    this.time.delayedCall(90, () => {
+    this.time.delayedCall(85, () => {
       if (!this.scene.isActive()) return;
-      this.spawnSlashArc(
-        this.playerX + this.facing * 65,
+      const slashColor = isFinisher ? 0xfef08a : 0x5eead4;
+      this.spawnJadeInkSlash(
+        this.playerX + this.facing * 68,
         this.playerCenterY,
-        isFinisher ? 0xffbe0b : 0x4cc9f0,
-        isFinisher ? 1.25 : 0.95
+        slashColor,
+        isFinisher ? 1.35 : 0.95 + this.attackComboStep * 0.08
       );
       this.checkMeleeHit(
-        140,
+        145,
         dmg,
         toughDmg,
-        this.facing * (isFinisher ? 220 : 95),
-        isFinisher ? -160 : -40,
+        this.facing * (isFinisher ? 210 : 90),
+        isFinisher ? -150 : -35,
         isFinisher ? 75 : 35
       );
+
+      // 4th hit releases a piercing jade sword qi wave
+      if (isFinisher) {
+        this.spawnFlyingSword(
+          this.playerX + this.facing * 45,
+          this.playerCenterY - 8,
+          this.facing * 720,
+          0,
+          false,
+          42,
+          16,
+          45,
+          0x5eead4,
+          1.25
+        );
+      }
+
+      // If S2 Spirit Companion is active, fire a coordinated spirit sword!
+      if (this.time.now < this.spiritActiveUntil) {
+        this.fireSpiritCompanionSword();
+      }
     });
 
-    this.time.delayedCall(330, () => {
+    this.time.delayedCall(310, () => {
       this.isAttacking = false;
     });
   }
@@ -327,14 +383,20 @@ export class BattleScene extends Phaser.Scene {
     this.autoFaceNearestEnemy();
     this.isAttacking = true;
     this.playHeroAnim('attack', 0);
+    this.soundMgr.playSlash(4);
 
     if (onFloor) {
-      this.spawnSlashArc(this.playerX + this.facing * 60, this.playerCenterY - 20, 0xf72585, 1.3);
-      this.checkMeleeHit(145, 65, 30, this.facing * 90, -420, 75);
+      // 踏劍升空: launch both Qingxiao and enemy upward
+      this.playerBody.setVelocityY(-540);
+      this.jumpCount = 1;
+      this.spawnJadeInkSlash(this.playerX + this.facing * 60, this.playerCenterY - 24, 0x22d3ee, 1.35);
+      this.spawnRingVfx(this.playerX, this.playerBody.bottom - 10, 0x5eead4);
+      this.checkMeleeHit(150, 68, 28, this.facing * 85, -450, 75);
     } else {
-      this.playerBody.setVelocityY(780);
-      this.spawnSlashArc(this.playerX, this.playerCenterY + 20, 0xf72585, 1.4);
-      this.checkMeleeHit(155, 78, 35, this.facing * 160, 120, 75);
+      // 凌空墜劍: high-speed downward plunge
+      this.playerBody.setVelocityY(820);
+      this.spawnJadeInkSlash(this.playerX, this.playerCenterY + 24, 0xfef08a, 1.45);
+      this.checkMeleeHit(165, 82, 34, this.facing * 160, 140, 75);
     }
 
     this.time.delayedCall(340, () => {
@@ -356,6 +418,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     this.playHeroAnim('dash', 0);
+    this.soundMgr.playDash();
     this.playerBody.setVelocity(this.facing * 780, 0);
 
     const dist = Phaser.Math.Distance.Between(
@@ -375,6 +438,7 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
+  /** S1: 劍意縱橫 — 放出 3 道追蹤青藍飛劍並拉近身位 */
   private performSkill1(now: number): void {
     this.autoFaceNearestEnemy();
     this.s1ReadyAt = now + this.s1CooldownMs;
@@ -382,12 +446,41 @@ export class BattleScene extends Phaser.Scene {
     this.isDashing = true;
     this.ghostTimer = 0;
 
-    this.playerBody.setVelocityX(this.facing * 640);
     this.playHeroAnim('skill1', 0);
-    this.spawnSlashArc(this.playerX + this.facing * 75, this.playerCenterY, 0x3a86ff, 1.45);
-    this.checkMeleeHit(190, 95, 36, this.facing * 260, -140, 75);
+    this.soundMgr.playSwordSummon();
+    this.game.events.emit('hud:banner', '劍意縱橫');
 
-    this.time.delayedCall(280, () => {
+    // Close the gap
+    this.playerBody.setVelocityX(this.facing * 640);
+    this.spawnJadeInkSlash(this.playerX + this.facing * 72, this.playerCenterY, 0x22d3ee, 1.4);
+    this.checkMeleeHit(175, 55, 18, this.facing * 180, -100, 50);
+
+    // Spawn 3 homing flying spirit swords staggered in a fan behind Qingxiao
+    const offsets = [
+      { ox: -40, oy: -65, delay: 40 },
+      { ox: -10, oy: -95, delay: 130 },
+      { ox: 25, oy: -65, delay: 220 },
+    ];
+    for (const o of offsets) {
+      this.time.delayedCall(o.delay, () => {
+        if (!this.scene.isActive()) return;
+        this.soundMgr.playSlash(2);
+        this.spawnFlyingSword(
+          this.playerX + o.ox * this.facing,
+          this.playerCenterY + o.oy,
+          this.facing * 560,
+          0,
+          true,
+          42,
+          12,
+          35,
+          0x22d3ee,
+          1.15
+        );
+      });
+    }
+
+    this.time.delayedCall(260, () => {
       this.isDashing = false;
       this.playerBody.setVelocityX(0);
     });
@@ -396,22 +489,36 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
+  /** S2: 靈獸協戰 — 召喚氣動靈獸懸浮身側 8 秒，跟隨普攻同步發射飛劍與氣旋 */
   private performSkill2(now: number): void {
     this.autoFaceNearestEnemy();
     this.s2ReadyAt = now + this.s2CooldownMs;
+    this.spiritActiveUntil = now + 8000;
     this.isAttacking = true;
     this.playerBody.setVelocityX(0);
+
     this.playHeroAnim('skill2', 0);
+    this.soundMgr.playSwordSummon();
+    this.game.events.emit('hud:banner', '靈獸協戰！');
 
-    this.spawnRingVfx(this.playerX, this.playerCenterY, 0xb5179e);
-    this.cameras.main.shake(150, 0.008);
-    this.checkMeleeHit(225, 120, 48, this.facing * 180, -340, 90);
+    // Summoning wind burst
+    this.spawnRingVfx(this.playerX, this.playerCenterY, 0x34d399);
+    this.spawnRingVfx(this.playerX, this.playerCenterY, 0xfef08a);
+    this.cameras.main.shake(120, 0.006);
+    this.checkMeleeHit(210, 75, 28, this.facing * 150, -240, 65);
 
-    this.time.delayedCall(480, () => {
+    this.ensureSpiritOrb();
+    // Immediate opening volley from the Spirit Beast
+    this.time.delayedCall(120, () => {
+      if (this.scene.isActive()) this.fireSpiritCompanionSword();
+    });
+
+    this.time.delayedCall(440, () => {
       this.isAttacking = false;
     });
   }
 
+  /** ULT: 萬劍歸宗·霄漢清音 — 0.8s 時停 Cut-in＋雲海背景＋漫天青金飛劍斜插洗地 */
   private performUltimate(): void {
     this.autoFaceNearestEnemy();
     this.energy = 0;
@@ -419,19 +526,230 @@ export class BattleScene extends Phaser.Scene {
     this.isInvulnerable = true;
     this.playerBody.setVelocityX(0);
 
-    this.game.events.emit('hud:banner', '必殺技發動！ULTIMATE BURST');
-    this.cameras.main.flash(260, 255, 225, 130);
-    this.cameras.main.shake(320, 0.018);
-
     this.playHeroAnim('ult', 0);
-    this.spawnSlashArc(this.playerX + this.facing * 90, this.playerCenterY, 0xffd166, 2.2);
-    this.spawnRingVfx(this.playerX, this.playerCenterY, 0xffd166);
-    this.checkMeleeHit(320, 240, 90, this.facing * 320, -280, 140);
+    this.soundMgr.playUltimate();
+    this.game.events.emit('hud:cutin', '萬劍歸宗・霄漢清音', 'CELESTIAL SWORD RAIN');
 
-    this.time.delayedCall(580, () => {
+    // Dramatic 0.72s time-freeze during Cut-in
+    this.triggerHitstop(720);
+    this.cameras.main.flash(320, 180, 255, 240);
+
+    // Mystical cloud-sea atmospheric overlay
+    const cloudVeil = this.add
+      .rectangle(
+        this.cameras.main.scrollX + this.scale.width / 2,
+        this.cameras.main.scrollY + this.scale.height / 2,
+        this.scale.width + 600,
+        this.scale.height + 400,
+        0x042f2e,
+        0.48
+      )
+      .setDepth(5)
+      .setScrollFactor(0);
+
+    this.tweens.add({
+      targets: cloudVeil,
+      alpha: 0,
+      delay: 1400,
+      duration: 500,
+      onComplete: () => cloudVeil.destroy(),
+    });
+
+    // Rain 14 glowing jade & gold spirit swords diagonally across the target area
+    const targetX =
+      this.enemy.state !== 'dead' ? this.enemy.sprite.x : this.playerX + this.facing * 240;
+
+    for (let i = 0; i < 14; i++) {
+      this.time.delayedCall(740 + i * 55, () => {
+        if (!this.scene.isActive()) return;
+        const spreadX = Phaser.Math.Between(-220, 220);
+        const startX = targetX + spreadX - this.facing * 240;
+        const startY = 40 + Phaser.Math.Between(-30, 50);
+        const isGold = i % 3 === 0;
+        if (i % 2 === 0) this.soundMgr.playSlash(3);
+
+        this.spawnFlyingSword(
+          startX,
+          startY,
+          this.facing * 520,
+          760,
+          false,
+          36,
+          10,
+          20,
+          isGold ? 0xfef08a : 0x5eead4,
+          isGold ? 1.5 : 1.25
+        );
+      });
+    }
+
+    // Final shockwave impact
+    this.time.delayedCall(1450, () => {
+      if (!this.scene.isActive()) return;
+      this.cameras.main.shake(280, 0.016);
+      this.spawnRingVfx(targetX, this.GROUND_Y - 40, 0xfef08a);
+      this.checkMeleeHit(380, 120, 45, this.facing * 240, -280, 140);
+    });
+
+    this.time.delayedCall(920, () => {
       this.isAttacking = false;
       this.isInvulnerable = false;
     });
+  }
+
+  private ensureSpiritOrb(): void {
+    if (this.spiritOrb) return;
+    const container = this.add.container(this.playerX - this.facing * 55, this.playerCenterY - 55);
+    container.setDepth(12);
+
+    const outerGlow = this.add
+      .circle(0, 0, 22, 0x22d3ee, 0.25)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    const core = this.add
+      .circle(0, 0, 11, 0x99f6e4, 0.95)
+      .setStrokeStyle(2, 0xfef08a, 1);
+    const wingL = this.add.triangle(-14, -4, 0, 10, 10, 0, 10, 14, 0x5eead4, 0.85);
+    const wingR = this.add.triangle(14, -4, 10, 10, 0, 0, 0, 14, 0x5eead4, 0.85);
+
+    container.add([outerGlow, wingL, wingR, core]);
+    this.spiritOrb = container;
+  }
+
+  private updateSpiritCompanion(now: number, delta: number): void {
+    if (now >= this.spiritActiveUntil) {
+      if (this.spiritOrb) {
+        this.spiritOrb.destroy();
+        this.spiritOrb = null;
+      }
+      return;
+    }
+
+    this.ensureSpiritOrb();
+    if (!this.spiritOrb) return;
+
+    this.spiritBobPhase += delta * 0.006;
+    const targetX = this.playerX - this.facing * 56;
+    const targetY = this.playerCenterY - 62 + Math.sin(this.spiritBobPhase) * 10;
+
+    this.spiritOrb.x = Phaser.Math.Linear(this.spiritOrb.x, targetX, 0.14);
+    this.spiritOrb.y = Phaser.Math.Linear(this.spiritOrb.y, targetY, 0.14);
+  }
+
+  private fireSpiritCompanionSword(): void {
+    if (!this.spiritOrb) return;
+    this.spawnRingVfx(this.spiritOrb.x, this.spiritOrb.y, 0x5eead4);
+    this.spawnFlyingSword(
+      this.spiritOrb.x,
+      this.spiritOrb.y,
+      this.facing * 640,
+      0,
+      true,
+      26,
+      8,
+      20,
+      0x99f6e4,
+      1.0
+    );
+  }
+
+  private spawnFlyingSword(
+    x: number,
+    y: number,
+    vx: number,
+    vy: number,
+    homing: boolean,
+    damage: number,
+    toughnessDamage: number,
+    hitstopMs: number,
+    color: number,
+    scale: number
+  ): void {
+    const container = this.add.container(x, y).setDepth(16);
+
+    const g = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
+    // Glowing jade/gold spirit blade silhouette
+    g.fillStyle(color, 0.95);
+    g.fillTriangle(26 * scale, 0, -18 * scale, -5 * scale, -18 * scale, 5 * scale);
+    g.fillStyle(0xffffff, 0.95);
+    g.fillTriangle(22 * scale, 0, -10 * scale, -2.5 * scale, -10 * scale, 2.5 * scale);
+    // Crossguard
+    g.fillStyle(0xfef08a, 0.95);
+    g.fillRect(-20 * scale, -8 * scale, 4 * scale, 16 * scale);
+    // Tail trail
+    g.fillStyle(color, 0.45);
+    g.fillTriangle(-20 * scale, -3 * scale, -20 * scale, 3 * scale, -48 * scale, 0);
+
+    container.add(g);
+    container.setRotation(Math.atan2(vy, vx));
+
+    this.projectiles.push({
+      gfx: container,
+      vx,
+      vy,
+      homing,
+      damage,
+      toughnessDamage,
+      hitstopMs,
+      lifeMs: 1100,
+      hasHit: false,
+    });
+  }
+
+  private updateProjectiles(delta: number): void {
+    const dt = delta / 1000;
+
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const p = this.projectiles[i];
+      p.lifeMs -= delta;
+
+      if (p.homing && this.enemy.state !== 'dead' && !p.hasHit) {
+        const dx = this.enemy.sprite.x - p.gfx.x;
+        const dy = this.enemy.sprite.y - p.gfx.y;
+        const desiredAngle = Math.atan2(dy, dx);
+        const speed = Math.hypot(p.vx, p.vy) || 620;
+        const curAngle = Math.atan2(p.vy, p.vx);
+        const newAngle = Phaser.Math.Angle.RotateTo(curAngle, desiredAngle, 0.16);
+        p.vx = Math.cos(newAngle) * speed;
+        p.vy = Math.sin(newAngle) * speed;
+      }
+
+      p.gfx.x += p.vx * dt;
+      p.gfx.y += p.vy * dt;
+      p.gfx.setRotation(Math.atan2(p.vy, p.vx));
+
+      // Ground impact burst for sword rain
+      if (p.gfx.y >= this.GROUND_Y - 6 && p.vy > 0) {
+        this.spawnRingVfx(p.gfx.x, this.GROUND_Y - 6, 0x5eead4);
+        p.lifeMs = 0;
+      }
+
+      // Enemy hit detection
+      if (!p.hasHit && this.enemy.state !== 'dead') {
+        const dist = Phaser.Math.Distance.Between(
+          p.gfx.x,
+          p.gfx.y,
+          this.enemy.sprite.x,
+          this.enemy.sprite.y
+        );
+        if (dist <= 68) {
+          p.hasHit = true;
+          this.applyHitToEnemy(
+            p.damage,
+            p.toughnessDamage,
+            Math.sign(p.vx || this.facing) * 70,
+            -40,
+            p.hitstopMs
+          );
+          this.spawnRingVfx(p.gfx.x, p.gfx.y, 0x99f6e4);
+          p.lifeMs = 0;
+        }
+      }
+
+      if (p.lifeMs <= 0) {
+        p.gfx.destroy();
+        this.projectiles.splice(i, 1);
+      }
+    }
   }
 
   private checkMeleeHit(
@@ -446,32 +764,45 @@ export class BattleScene extends Phaser.Scene {
     const dx = this.enemy.sprite.x - this.playerX;
     const dy = Math.abs(this.enemy.sprite.y - this.playerCenterY);
 
-    if (Math.abs(dx) <= range && dy <= 145) {
-      const isParry = this.enemy.isParryable();
-      const result = this.enemy.takeHit(
-        isParry ? Math.round(damage * 1.6) : damage,
-        isParry ? 50 : toughnessDamage,
-        kbX,
-        kbY,
-        isParry
-      );
+    if (Math.abs(dx) <= range && dy <= 150) {
+      this.applyHitToEnemy(damage, toughnessDamage, kbX, kbY, hitstopMs);
+    }
+  }
 
-      this.combo += 1;
-      this.comboResetTimer = 3000;
-      this.energy = Math.min(this.maxEnergy, this.energy + (isParry ? 25 : 8));
+  private applyHitToEnemy(
+    damage: number,
+    toughnessDamage: number,
+    kbX: number,
+    kbY: number,
+    hitstopMs: number
+  ): void {
+    const isParry = this.enemy.isParryable();
+    const result = this.enemy.takeHit(
+      isParry ? Math.round(damage * 1.6) : damage,
+      isParry ? 50 : toughnessDamage,
+      kbX,
+      kbY,
+      isParry
+    );
 
-      if (isParry) {
-        this.triggerHitstop(140);
-        this.cameras.main.shake(180, 0.014);
-        this.game.events.emit('hud:banner', '彈刀成功！PARRY!');
-      } else if (result.broke) {
-        this.triggerHitstop(140);
-        this.cameras.main.shake(200, 0.015);
-        this.game.events.emit('hud:banner', '韌性擊破！BREAK!');
-      } else {
-        this.triggerHitstop(hitstopMs);
-        this.cameras.main.shake(70, 0.004);
-      }
+    this.combo += 1;
+    this.comboResetTimer = 3200;
+    this.energy = Math.min(this.maxEnergy, this.energy + (isParry ? 25 : 7));
+
+    if (isParry) {
+      this.soundMgr.playParry();
+      this.triggerHitstop(140);
+      this.cameras.main.shake(180, 0.014);
+      this.game.events.emit('hud:banner', '彈刀成功！PARRY!');
+    } else if (result.broke) {
+      this.soundMgr.playBreak();
+      this.triggerHitstop(140);
+      this.cameras.main.shake(200, 0.015);
+      this.game.events.emit('hud:banner', '韌性擊破！BREAK!');
+    } else {
+      this.soundMgr.playHit(hitstopMs >= 65);
+      if (hitstopMs > 0) this.triggerHitstop(hitstopMs);
+      this.cameras.main.shake(65, 0.004);
     }
   }
 
@@ -484,7 +815,8 @@ export class BattleScene extends Phaser.Scene {
       this.enemy.sprite.y
     );
     if (dist < 145) {
-      this.hp = Math.max(10, this.hp - 12);
+      this.hp = Math.max(100, this.hp - 85);
+      this.soundMgr.playHit(true);
       this.playerSprite.setTintFill(0xff4d6d);
       this.cameras.main.shake(120, 0.01);
       this.time.delayedCall(90, () => {
@@ -498,6 +830,7 @@ export class BattleScene extends Phaser.Scene {
     this.bulletTimeUntil = now + 1500;
     this.time.timeScale = 0.35;
     this.physics.world.timeScale = 0.35;
+    this.soundMgr.playPerfectDodge();
     this.game.events.emit('hud:banner', '極限閃避！BULLET TIME');
   }
 
@@ -505,35 +838,44 @@ export class BattleScene extends Phaser.Scene {
     this.hitstopUntil = Math.max(this.hitstopUntil, this.time.now + ms);
   }
 
-  private spawnSlashArc(x: number, y: number, color: number, scale: number): void {
+  /** Qingxiao signature jade-cyan, ivory, and gold calligraphy ink-wash slash arc */
+  private spawnJadeInkSlash(x: number, y: number, color: number, scale: number): void {
     const g = this.add.graphics().setDepth(15).setBlendMode(Phaser.BlendModes.ADD);
-    g.lineStyle(10 * scale, color, 0.95);
+    const startAngle = this.facing > 0 ? -0.95 : Math.PI - 0.95;
+    const endAngle = this.facing > 0 ? 0.95 : Math.PI + 0.95;
+
+    // Outer jade/cyan wind sweep
+    g.lineStyle(12 * scale, color, 0.85);
     g.beginPath();
-    const startAngle = this.facing > 0 ? -0.9 : Math.PI - 0.9;
-    const endAngle = this.facing > 0 ? 0.9 : Math.PI + 0.9;
-    g.arc(x, y, 54 * scale, startAngle, endAngle, false);
+    g.arc(x, y, 56 * scale, startAngle, endAngle, false);
+    g.strokePath();
+
+    // Inner ivory-gold crisp edge
+    g.lineStyle(4 * scale, 0xfef9c3, 0.95);
+    g.beginPath();
+    g.arc(x, y, 50 * scale, startAngle + 0.12, endAngle - 0.12, false);
     g.strokePath();
 
     this.tweens.add({
       targets: g,
       alpha: 0,
-      scaleX: 1.15,
-      scaleY: 1.15,
-      duration: 160,
+      scaleX: 1.18,
+      scaleY: 1.18,
+      duration: 170,
       onComplete: () => g.destroy(),
     });
   }
 
   private spawnRingVfx(x: number, y: number, color: number): void {
-    const circle = this.add.circle(x, y, 22, color, 0.35).setDepth(14);
-    circle.setStrokeStyle(4, color, 0.9);
+    const circle = this.add.circle(x, y, 20, color, 0.32).setDepth(14);
+    circle.setStrokeStyle(3.5, color, 0.9);
     circle.setBlendMode(Phaser.BlendModes.ADD);
 
     this.tweens.add({
       targets: circle,
-      scale: 3.4,
+      scale: 3.2,
       alpha: 0,
-      duration: 280,
+      duration: 260,
       ease: 'Cubic.easeOut',
       onComplete: () => circle.destroy(),
     });
@@ -550,7 +892,7 @@ export class BattleScene extends Phaser.Scene {
       .setOrigin(0.5, this.FEET_ORIGIN_Y)
       .setScale(this.playerSprite.scaleX, this.playerSprite.scaleY)
       .setFlipX(this.playerSprite.flipX)
-      .setTint(0x4cc9f0)
+      .setTint(0x5eead4)
       .setAlpha(0.45)
       .setDepth(8);
 
@@ -609,6 +951,7 @@ export class BattleScene extends Phaser.Scene {
       s1TotalMs: this.s1CooldownMs,
       s2RemainMs: Math.max(0, this.s2ReadyAt - now),
       s2TotalMs: this.s2CooldownMs,
+      spiritRemainMs: Math.max(0, this.spiritActiveUntil - now),
       combo: this.combo,
     };
     this.game.events.emit('hud:update', snapshot);
