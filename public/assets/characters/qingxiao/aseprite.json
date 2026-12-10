@@ -108,7 +108,7 @@
         "w": 384,
         "h": 256
       },
-      "duration": 83
+      "duration": 105
     },
     {
       "filename": "5",
@@ -130,7 +130,7 @@
         "w": 384,
         "h": 256
       },
-      "duration": 83
+      "duration": 105
     },
     {
       "filename": "6",
@@ -152,7 +152,7 @@
         "w": 384,
         "h": 256
       },
-      "duration": 83
+      "duration": 105
     },
     {
       "filename": "7",
@@ -174,7 +174,7 @@
         "w": 384,
         "h": 256
       },
-      "duration": 83
+      "duration": 105
     },
     {
       "filename": "8",
@@ -1121,7 +1121,7 @@
       {
         "name": "run",
         "from": 4,
-        "to": 9,
+        "to": 7,
         "direction": "forward"
       },
       {

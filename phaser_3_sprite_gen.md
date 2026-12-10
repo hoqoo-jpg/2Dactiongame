@@ -760,8 +760,23 @@ Standing in a clear side-facing combat stance with limbs and weapon separated fr
 
 | 優先度 | 工作流檔案 | 狀態 | 核心職責 |
 | --- | --- | --- | --- |
-| **核心** | `.github/workflows/sprite-gen.yml` | ✅ 已建置（待補 `recipe_path`） | 讀 `recipe.json` 一鍵產圖 → 自動水平置中＋QA 聯絡表 → 自動寫回／單排縫合至 `public/assets/` |
-| **核心** | `.github/workflows/asset-normalize.yml` | ✅ 已建置（待補 `singles/` 支援） | Push 原圖至 `input/vfx/`、`input/cutins/` 自動壓平純黑背景與標準化輸出 |
+| **核心** | `.github/workflows/sprite-gen.yml` | ✅ 已建置（支援 `recipe_path` 與單排縫合） | 讀 `recipe.json` 一鍵產圖 → 自動水平置中＋QA 聯絡表 → 自動寫回／單排縫合至 `public/assets/` |
+| **核心** | `.github/workflows/asset-normalize.yml` | ✅ 已建置（支援 `strips/`、`singles/`、`cutins/`） | Push 原圖至 `input/vfx/`、`input/cutins/` 自動壓平純黑背景與標準化輸出 |
+| **核心** | `scripts/splice_banana_strip.py` | ✅ 已建置 | 將 Nano Banana 3 產出的 `#00FF00` 4 幀動作條自動去背去綠邊、切格置中並縫合回 `sprite-sheet-alpha.png` |
 | **守護** | `.github/workflows/ci-build.yml` | ✅ 已建置 | 每次 Push / PR 自動執行 `npm ci && npm run build` 防止建置失敗 |
+
+### 5. Nano Banana 3 精靈動作條標準化規範（無縫循環 vs 起承轉合收招）
+實測證明 Nano Banana 3 在複雜手勢（如道家劍訣）、角色五官一致性與純綠幕去背上顯著優於 Grok。為兼顧流暢度與打擊張力，所有動作條依播放模式分為兩套 Prompt 標準：
+
+* **循環類動作（`idle`、`run`、未來若有「蓄力循環 / 懸浮待機」，遊戲內 `repeat: -1`）**：
+  * **強制要求無縫循環（Seamless Loop）**：Prompt 必須明確指定 **Frame 4 順暢銜接回 Frame 1**（`seamless 4-frame animation loop where Frame 4 transitions smoothly back into Frame 1`）。
+  * `idle` 範例：4 幀分別對應「自然呼吸呼氣 → 吸氣微抬胸與飄帶上揚 → 最高點飄逸 → 緩和回落接回 Frame 1」，雙腳始終穩踩同一水平線不位移。
+  * `run` 範例：4 幀必須構成完整左右步態週期（`F1 左腳前跨右腳後蹬 → F2 換腳過渡 → F3 右腳前跨左腳後蹬 → F4 換腳過渡接回 F1`），徹底杜絕單腳跳步。
+* **招式類動作（`atk1~4`、`skill1`、`skill2`、`ult`，遊戲內 `repeat: 0`）**：
+  * **不做無限循環，改採「起承轉合＋回正收招（Smooth Return to Neutral）」**：
+    * **Frame 1（起手）**：從自然待機重心啟動，避免從 `idle` 切換出招時突兀瞬移。
+    * **Frame 2（蓄力／過渡）**：拉開身姿與兵器軌跡。
+    * **Frame 3（爆發極致幀）**：揮斬／結印／騰空釋放的最大視覺張力。
+    * **Frame 4（餘韻收勢）**：身體回正、飄帶與武器自然收斂回接近 `idle` 的平衡姿態，確保播完切回待機或銜接下一段連招時順滑不硬切。
 
 > **合規與開源備註**：本專案角色取自《崩壞：星穹鐵道》與《鳴潮》現有 IP，公開展示或發布時請務必定位為**非營利免費同人二創作品**並遵守官方同人創作指引；若未來計畫商業化上架，只需替換 `/public/assets/` 與 `/src/data/` 即可無痛轉為原創 IP。
