@@ -84,6 +84,7 @@ export class BattleScene extends Phaser.Scene {
   private airComboStep = 0;
   private attackComboWindowUntil = 0;
   private lowGravityUntil = 0;
+  private ultHoverUntil = 0;
 
   private s1ReadyAt = 0;
   private readonly s1CooldownMs = 6000;
@@ -219,9 +220,18 @@ export class BattleScene extends Phaser.Scene {
       this.airComboStep = 0;
     }
 
-    // Low-gravity 御劍滯空 (25% effective gravity during aerial attacks or 曇體仙身)
-    const wantLowGravity = !onFloor && (now < this.lowGravityUntil || now < this.spiritActiveUntil);
-    this.playerBody.setGravityY(wantLowGravity ? -1400 * 0.75 : 0);
+    // Hold mid-air sword-surfing levitation during ULT Beat 2 & Beat 3
+    if (now < this.ultHoverUntil) {
+      const hoverTargetY = this.GROUND_Y - 175;
+      this.playerBody.setAllowGravity(false);
+      this.playerBody.setVelocityX(0);
+      this.playerBody.setVelocityY((hoverTargetY - this.playerBody.center.y) * 6);
+    } else {
+      this.playerBody.setAllowGravity(true);
+      // Low-gravity 御劍滯空 (25% effective gravity during aerial attacks or 曇體仙身)
+      const wantLowGravity = !onFloor && (now < this.lowGravityUntil || now < this.spiritActiveUntil);
+      this.playerBody.setGravityY(wantLowGravity ? -1400 * 0.75 : 0);
+    }
 
     if (this.combo > 0) {
       this.comboResetTimer -= delta;
@@ -760,13 +770,14 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  /** ULT: 天光雲影滄瀾興 — 3 節拍 2.35s 演出 */
+  /** ULT: 天光雲影滄瀾興 — 踏劍騰空懸浮 → 身後略高於頭頂列陣 12 劍直線斜射 → 同位置召喚巨劍俯衝貫穿 */
   private performUltimate(): void {
     this.autoFaceNearestEnemy();
+    const now = this.time.now;
     this.energy = 0;
     this.isAttacking = true;
     this.isInvulnerable = true;
-    this.playerBody.setVelocity(0, -150);
+    this.ultHoverUntil = now + 2250; // Levitate on underfoot Yunlang sword through Beat 2 & Beat 3
 
     this.playHeroAnim('ult', 0);
     this.soundMgr.playUltimate();
@@ -791,23 +802,36 @@ export class BattleScene extends Phaser.Scene {
     this.tweens.add({
       targets: cloudVeil,
       alpha: 0,
-      delay: 2100,
+      delay: 2200,
       duration: 500,
       onComplete: () => cloudVeil.destroy(),
     });
 
-    const targetX =
-      this.enemy.state !== 'dead' ? this.enemy.sprite.x : this.playerX + this.facing * 240;
+    const getEnemyTargetX = () =>
+      this.enemy.state !== 'dead' ? this.enemy.sprite.x : this.playerX + this.facing * 280;
 
-    // Beat 2: 12 Hand-painted Yunlang swords array across the sky (0.75s - 1.42s)
+    // Shared origin: behind Qingxiao and slightly above her head while levitating
+    let originX = this.playerX - this.facing * 95;
+    let originY = this.GROUND_Y - 295;
+
+    // Beat 2: 12 Hand-painted Yunlang swords array behind & slightly above Qingxiao's head (0.75s - 1.42s)
     const arrayedSwords: Array<{ obj: Phaser.GameObjects.Image; x: number; y: number; gold: boolean }> = [];
     this.time.delayedCall(750, () => {
       if (!this.scene.isActive()) return;
+      originX = this.playerX - this.facing * 95;
+      originY = this.playerCenterY - 120;
+      const tx = getEnemyTargetX();
+      const ty = this.GROUND_Y - 36;
+
       this.soundMgr.playSwordSummon();
       for (let i = 0; i < 12; i++) {
-        const sx = targetX - this.facing * 260 + (i - 5.5) * 44;
-        const sy = 95 + (i % 2) * 32;
+        // Fan formation tightly clustered behind & slightly above Qingxiao's head
+        const col = (i % 6) - 2.5;
+        const row = Math.floor(i / 6);
+        const sx = originX + col * 26 - this.facing * row * 28;
+        const sy = originY + (row - 0.5) * 34 + Math.abs(col) * 5;
         const gold = i % 3 === 0;
+
         const preview = this.add
           .image(sx, sy, 'vfx_qingxiao_sword')
           .setBlendMode(Phaser.BlendModes.ADD)
@@ -816,13 +840,13 @@ export class BattleScene extends Phaser.Scene {
           .setScale(0.12);
         if (gold) preview.setTint(0xfef08a);
 
-        const aimAngle = Math.atan2(this.GROUND_Y - 50 - sy, targetX - sx);
+        const aimAngle = Math.atan2(ty - sy, tx - sx);
         preview.setRotation(aimAngle);
         this.tweens.add({
           targets: preview,
           alpha: 1,
-          scale: gold ? 0.38 : 0.32,
-          delay: i * 32,
+          scale: gold ? 0.36 : 0.3,
+          delay: i * 30,
           duration: 180,
           ease: 'Back.easeOut',
         });
@@ -830,56 +854,62 @@ export class BattleScene extends Phaser.Scene {
       }
     });
 
-    // Beat 3: Sword rain barrage -> Colossal hand-painted greatsword cleave (1.42s - 2.35s)
+    // Beat 3: 12 arrayed swords fire straight diagonally at enemy on the ground (1.42s - 1.80s)
     this.time.delayedCall(1420, () => {
       if (!this.scene.isActive()) return;
+      const tx = getEnemyTargetX();
+      const ty = this.GROUND_Y - 36;
       arrayedSwords.forEach((entry, idx) => {
-        this.time.delayedCall(idx * 30, () => {
+        this.time.delayedCall(idx * 28, () => {
           entry.obj.destroy();
           if (!this.scene.isActive()) return;
           if (idx % 2 === 0) this.soundMgr.playSlash(3);
-          const dx = targetX + Phaser.Math.Between(-90, 90) - entry.x;
-          const dy = this.GROUND_Y - 40 - entry.y;
+          const dx = tx + Phaser.Math.Between(-45, 45) - entry.x;
+          const dy = ty - entry.y;
           const len = Math.hypot(dx, dy) || 1;
           this.spawnFlyingSword(
             entry.x,
             entry.y,
-            (dx / len) * 980,
-            (dy / len) * 980,
+            (dx / len) * 1020,
+            (dy / len) * 1020,
             false,
             34,
             9,
             16,
             entry.gold ? 0xfef08a : 0xffffff,
-            entry.gold ? 0.4 : 0.34
+            entry.gold ? 0.38 : 0.32
           );
         });
       });
     });
 
-    this.time.delayedCall(1820, () => {
+    // Colossal greatsword materializes at the EXACT SAME behind-head origin & plunges straight down diagonally!
+    this.time.delayedCall(1780, () => {
       if (!this.scene.isActive()) return;
-      this.spawnColossalUltimateSword(targetX);
+      this.spawnColossalUltimateSword(originX - this.facing * 20, originY - 15, getEnemyTargetX());
     });
 
-    this.time.delayedCall(1980, () => {
+    // Final Canglan shockwave impact when colossal sword strikes enemy on the ground
+    this.time.delayedCall(1960, () => {
       if (!this.scene.isActive()) return;
+      const tx = getEnemyTargetX();
       this.soundMgr.playBreak();
       this.cameras.main.flash(260, 210, 250, 255);
       this.cameras.main.shake(340, 0.022);
-      this.spawnGoldenRuneCircle(targetX, this.GROUND_Y - 6, 1.35);
-      this.spawnRingVfx(targetX, this.GROUND_Y - 36, 0x7dd3fc);
-      this.checkMeleeHit(440, 165, 56, this.facing * 260, -320, 140);
+      this.spawnGoldenRuneCircle(tx, this.GROUND_Y - 6, 1.35);
+      this.spawnRingVfx(tx, this.GROUND_Y - 36, 0x7dd3fc);
+      this.checkMeleeHit(460, 165, 56, this.facing * 260, -320, 140);
     });
 
-    this.time.delayedCall(1350, () => {
+    this.time.delayedCall(2250, () => {
       this.isAttacking = false;
       this.isInvulnerable = false;
     });
   }
 
   private updateSurfSword(now: number, onFloor: boolean): void {
-    const active = !onFloor || this.isDashing || now < this.spiritActiveUntil;
+    const active =
+      !onFloor || this.isDashing || now < this.spiritActiveUntil || now < this.ultHoverUntil;
     this.surfSword.setVisible(active);
     if (!active) return;
 
@@ -949,12 +979,9 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  /** Hand-painted diagonal colossal jade greatsword cleave aligned with the 12-sword rain direction */
-  private spawnColossalUltimateSword(targetX: number): void {
-    // Same diagonal direction as Beat 2/3 sword rain (upper-back -> lower-front along facing)
-    const startX = targetX - this.facing * 280;
-    const startY = -90;
-    const endX = targetX + this.facing * 24;
+  /** Hand-painted diagonal colossal jade greatsword plunging from the exact behind-head origin */
+  private spawnColossalUltimateSword(startX: number, startY: number, targetX: number): void {
+    const endX = targetX + this.facing * 18;
     const endY = this.GROUND_Y + 14;
 
     const sword = this.add
@@ -964,7 +991,7 @@ export class BattleScene extends Phaser.Scene {
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(18);
 
-    // Texture points straight down (+90deg), rotate to align with plunge vector
+    // Texture points straight down (+90deg), rotate to align with straight diagonal plunge vector
     const angle = Math.atan2(endY - startY, endX - startX) - Math.PI / 2;
     sword.setRotation(angle);
 
@@ -972,7 +999,7 @@ export class BattleScene extends Phaser.Scene {
       targets: sword,
       x: endX,
       y: endY,
-      duration: 170,
+      duration: 180,
       ease: 'Expo.easeIn',
       onComplete: () => {
         // Hold embedded in the ground with radiant pulse for ~0.85s, then dissolve smoothly
