@@ -1,0 +1,42 @@
+{
+  "qingxiao": {
+    "id": "qingxiao",
+    "name": "清宵",
+    "faction": "WuWa",
+    "element": "Aero",
+    "weapon": "雲琅",
+    "baseStats": {
+      "maxHp": 1000,
+      "atk": 135,
+      "moveSpeed": 350,
+      "jumpForce": 620,
+      "maxEnergy": 100
+    },
+    "assets": {
+      "atlasImage": "assets/characters/qingxiao/sprite-sheet-alpha.png",
+      "atlasJson": "assets/characters/qingxiao/aseprite.json",
+      "cutin": "assets/cutins/qingxiao_ult.png",
+      "vfxSlash": "assets/vfx/qingxiao_slash.png",
+      "vfxSword": "assets/vfx/qingxiao_sword.png",
+      "vfxGiantSword": "assets/vfx/qingxiao_giant_sword.png",
+      "vfxRuneRing": "assets/vfx/qingxiao_rune_ring.png"
+    },
+    "hud": {
+      "attackLabel": "弦劍",
+      "dashLabel": "疾行",
+      "jumpLabel": "御劍",
+      "skill1Label": "浮聲",
+      "skill2Label": "仙身",
+      "skill2ActiveLabel": "蕩煞",
+      "ultLabel": "滄瀾",
+      "ultTitle": "天光雲影滄瀾興",
+      "ultSubtitle": "寒光，渡盡寰塵"
+    },
+    "skills": {
+      "skill1CdMs": 6000,
+      "skill2CdMs": 12000,
+      "immortalDurationMs": 8000,
+      "dashCdMs": 550
+    }
+  }
+}
