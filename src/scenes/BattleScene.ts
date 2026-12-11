@@ -196,6 +196,10 @@ export class BattleScene extends Phaser.Scene {
       this.load.image(`vfx_${id}_rune_ring`, a.vfxRuneRing);
       this.load.image(`cutin_${id}_ult`, a.cutin);
     }
+    this.load.spritesheet('vfx_huohua_firework_blast', 'assets/vfx/huohua_firework_blast.png', {
+      frameWidth: 256,
+      frameHeight: 256,
+    });
   }
 
   create(): void {
@@ -219,6 +223,14 @@ export class BattleScene extends Phaser.Scene {
           repeat: 0,
         });
       }
+    }
+    if (!this.anims.exists('vfx_huohua_firework_blast_anim')) {
+      this.anims.create({
+        key: 'vfx_huohua_firework_blast_anim',
+        frames: this.anims.generateFrameNumbers('vfx_huohua_firework_blast', { start: 0, end: 3 }),
+        frameRate: 22,
+        repeat: 0,
+      });
     }
 
     // Fixed-size invisible physics collider (56x116)
@@ -1651,13 +1663,29 @@ export class BattleScene extends Phaser.Scene {
         bomb.destroy();
         if (!this.scene.isActive()) return;
         this.spawnHitSpark(tx, ty, this.facing, false);
-        this.spawnRingVfx(tx, ty, Math.random() > 0.5 ? 0xfb7185 : 0xfacc15);
+        this.spawnHuohuaFireworkBlast(tx, ty, 0.85);
         this.spawnConfettiBurst(tx, ty, 5);
         if (this.enemy.state !== 'dead' && Math.abs(this.enemy.sprite.x - tx) <= 135) {
           this.applyHitToEnemy(damage, breakDmg, this.facing * 45, -75, 15);
         }
       },
     });
+  }
+
+  /** 火花專屬：22 FPS 4 幀愛心星芒煙火綻放（ADD 疊加，隨機縮放與旋轉角度） */
+  private spawnHuohuaFireworkBlast(x: number, y: number, scaleMult = 1): void {
+    if (!this.textures.exists('vfx_huohua_firework_blast')) return;
+    const jx = x + Phaser.Math.Between(-24, 24);
+    const jy = y + Phaser.Math.Between(-24, 24);
+    const s = Phaser.Math.FloatBetween(0.65, 1.15) * scaleMult;
+    const fx = this.add
+      .sprite(jx, jy, 'vfx_huohua_firework_blast', 0)
+      .setScale(s)
+      .setAngle(Phaser.Math.Between(-25, 25))
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(17);
+    fx.play('vfx_huohua_firework_blast_anim');
+    fx.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => fx.destroy());
   }
 
   /** 火花專屬：正上方垂直重拍砸地的巨型黑白兔頭拍手煙火柱（與清宵斜劈巨劍徹底區隔） */
@@ -1675,6 +1703,7 @@ export class BattleScene extends Phaser.Scene {
       duration: 180,
       ease: 'Expo.easeIn',
       onComplete: () => {
+        this.spawnHuohuaFireworkBlast(targetX, this.GROUND_Y - 70, 1.6);
         this.tweens.add({
           targets: pillar,
           scaleX: 0.96,

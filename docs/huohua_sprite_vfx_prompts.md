@@ -1,7 +1,7 @@
-# 火花（`huohua`）精靈圖 9 排補齊與 VFX 資產 Banana 3 提示詞手冊
+# 火花（`huohua`）精靈圖補齊與 VFX 資產 Banana 3 提示詞手冊
 
 > **前置參考原畫**：生成所有角色動作排時，務必將 `input/characters/huohua/base-source.png` 設為參考圖。
-> **圖集現況**：`idle`、`run`、`jump`（前 3 排）已完成；以下提供其餘 **9 排動作（`dash`、`atk1`–`atk4`、`skill1`、`skill2`、`ult`、`hurt`）** 與 **`huohua_firework_blast.png`** 的完整提示詞。
+> **圖集現況**：✅ **12/12 排角色動作（`idle`、`run`、`jump`、`dash`、`atk1`–`atk4`、`skill1`、`skill2`、`ult`、`hurt`）與 `huohua_firework_blast.png` 已全數由 Banana 3 生成並拼接定稿**；以下提示詞保留作為歸檔與微調重生成參考。
 
 ---
 
@@ -10,7 +10,7 @@
 每排生成時，請將以下整段文字貼在該排英文動作詞最前面：
 
 ```text
-2D side-scrolling action game sprite sheet strip, strictly 4 evenly spaced horizontal animation frames (1x4 grid) arranged left to right on a pure solid white background (#FFFFFF). Maintain exact 100% character consistency with the reference image: 2.5-head chibi thick-painted anime style, facing strictly right, silver-white twintails with soft pink tips and two thin front braids, mini black top hat with white bunny ears and gold watch emblem, pink-purple eyes with red diamond under right eye and red heart under left eye, red-black-white playing-card off-shoulder kimono short dress with wide sleeves and half-black half-white bunny charm at waist, right thigh black-gold double strap with white short sock, left ankle red-diamond black strap, dark brown lace-up ankle boots. Holding her white-diamond selfie-stick staff with the glossy bright red giant clapper hand strictly at the top tip and selfie clamp at the bottom grip. Clean crisp dark outlines, consistent character height and flat ground baseline across all 4 frames, generous spacing with zero overlap between frames, NO fire effects, NO glowing VFX, NO motion blur, NO grid lines, NO text.
+2D side-scrolling action game sprite sheet strip, strictly 4 evenly spaced horizontal animation frames (1x4 grid) arranged left to right on a pure solid bright chroma-key green background (#00FF00). Maintain exact 100% character consistency with the reference image: 2.5-head chibi thick-painted anime style, facing strictly right, silver-white twintails with soft pink tips and two thin front braids, mini black top hat with white bunny ears and gold watch emblem, pink-purple eyes with red diamond under right eye and red heart under left eye, red-black-white playing-card off-shoulder kimono short dress with wide sleeves and half-black half-white bunny charm at waist, right thigh black-gold double strap with white short sock, left ankle red-diamond black strap, dark brown lace-up ankle boots. Holding her white-diamond selfie-stick staff with the glossy bright red giant clapper hand strictly at the top tip and selfie clamp at the bottom grip. Clean crisp dark outlines, consistent character height and flat ground baseline across all 4 frames, generous spacing with zero overlap between frames, NO fire effects, NO glowing VFX, NO motion blur, NO grid lines, NO text.
 ```
 
 ---
@@ -80,4 +80,4 @@ Animation sequence: Hitstun knockback and recovery (4 frames, facing right). Fra
 
 1. **手杖上下端防顛倒**：確認全部 4 格中紅手掌皆在頂端、自拍桿夾具皆在握柄底端。
 2. **左右腿飾不跳變**：特別檢查 `dash` 與 `atk3` 旋身幀，確保「右腿黑金雙環＋白短襪、左腳踝紅菱格綁帶」未左右互換。
-3. **純白底無光效殘留**：角色本體動作排不得混入火焰、愛心、彈幕或地面陰影，光效一律交由 Phaser 3 `ADD` 圖層疊加。
+3. **純綠幕 `#00FF00` 無光效殘留**：角色本體動作排一律使用純亮綠幕（避免去背誤切銀白雙馬尾與白短襪），且不得混入火焰、愛心、彈幕或地面陰影，光效一律交由 Phaser 3 `ADD` 圖層疊加。
