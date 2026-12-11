@@ -1141,7 +1141,7 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  /** Hand-painted golden Taoist Bagua rune ring (perspective-squashed for ground/sky or upright frontal array) */
+  /** Hand-painted golden Taoist Bagua rune ring (true horizontal perspective spin via squashed container) */
   private spawnGoldenRuneCircle(
     x: number,
     y: number,
@@ -1149,34 +1149,40 @@ export class BattleScene extends Phaser.Scene {
     squashed = true,
     holdMs = 480
   ): void {
-    const startSY = squashed ? 0.05 * scale : 0.2 * scale;
-    const midSY = squashed ? 0.22 * scale : 0.85 * scale;
-    const endSY = squashed ? 0.26 * scale : 1.02 * scale;
-
-    const ring = this.add
-      .image(x, y, 'vfx_qingxiao_rune_ring')
-      .setBlendMode(Phaser.BlendModes.ADD)
+    const container = this.add
+      .container(x, y)
       .setDepth(squashed ? 14 : 15)
-      .setScale(0.2 * scale, startSY)
+      .setScale(0.2 * scale, squashed ? 0.055 * scale : 0.2 * scale)
       .setAlpha(0.92);
 
+    const ring = this.add
+      .image(0, 0, 'vfx_qingxiao_rune_ring')
+      .setBlendMode(Phaser.BlendModes.ADD);
+    container.add(ring);
+
+    // Spin the inner ring continuously while the outer container keeps perspective flat on the floor
     this.tweens.add({
       targets: ring,
+      angle: 110,
+      duration: Math.max(660, holdMs + 420),
+      ease: 'Linear',
+    });
+
+    this.tweens.add({
+      targets: container,
       scaleX: 0.85 * scale,
-      scaleY: midSY,
-      angle: 40,
+      scaleY: (squashed ? 0.23 : 0.85) * scale,
       duration: 240,
       ease: 'Cubic.easeOut',
       onComplete: () => {
         this.tweens.add({
-          targets: ring,
+          targets: container,
           alpha: 0,
           scaleX: 1.05 * scale,
-          scaleY: endSY,
-          angle: 85,
+          scaleY: (squashed ? 0.28 : 1.02) * scale,
           delay: Math.max(0, holdMs - 240),
           duration: 420,
-          onComplete: () => ring.destroy(),
+          onComplete: () => container.destroy(),
         });
       },
     });
@@ -1647,54 +1653,77 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  /** Layer 4 Combat Juice: bold roaring outer sword-qi ribbons & wind rings around embedded giant sword */
+  /** Layer 4 Combat Juice: sharp tapered painterly sword-qi needles, rising embers & wind rings around embedded giant sword */
   private spawnGiantSwordQiAura(x: number, groundY: number, durationMs = 900): void {
-    const waves = Math.max(4, Math.floor(durationMs / 120));
+    const waves = Math.max(4, Math.floor(durationMs / 130));
     for (let w = 0; w < waves; w++) {
-      this.time.delayedCall(w * 115, () => {
+      this.time.delayedCall(w * 125, () => {
         if (!this.scene.isActive()) return;
-        // 4 bold rising spiral sword-qi ribbons wrapping upward along the giant blade
-        for (let i = 0; i < 4; i++) {
-          const xOff = Phaser.Math.Between(-78, 78);
+        // 5 sharp tapered diamond sword-qi needles swirling upward (no blocky rectangles!)
+        for (let i = 0; i < 5; i++) {
+          const xOff = Phaser.Math.Between(-88, 88);
           const color = i % 2 === 0 ? 0xfef08a : 0x5eead4;
-          const streak = this.add
-            .rectangle(
-              x + xOff,
-              groundY - 16,
-              Phaser.Math.Between(7, 13),
-              Phaser.Math.Between(65, 115),
-              color,
-              0.92
-            )
-            .setBlendMode(Phaser.BlendModes.ADD)
-            .setDepth(20);
+          const len = Phaser.Math.Between(42, 78);
+          const wid = Phaser.Math.Between(3, 6);
+          const needle = this.add.graphics({ x: x + xOff, y: groundY - 14 }).setDepth(20).setBlendMode(Phaser.BlendModes.ADD);
+          needle.fillStyle(color, 0.88);
+          needle.fillPoints(
+            [
+              new Phaser.Geom.Point(0, -len / 2),
+              new Phaser.Geom.Point(wid, 0),
+              new Phaser.Geom.Point(0, len / 2),
+              new Phaser.Geom.Point(-wid, 0),
+            ],
+            true
+          );
+          needle.setAngle(Phaser.Math.Between(-16, 16));
 
           this.tweens.add({
-            targets: streak,
-            x: x - xOff * 0.65,
-            y: groundY - Phaser.Math.Between(260, 420),
-            scaleY: 1.5,
+            targets: needle,
+            x: x - xOff * 0.45,
+            y: groundY - Phaser.Math.Between(220, 380),
+            scaleY: 1.4,
+            scaleX: 0.45,
             alpha: 0,
-            duration: Phaser.Math.Between(360, 500),
+            duration: Phaser.Math.Between(340, 480),
             ease: 'Cubic.easeOut',
-            onComplete: () => streak.destroy(),
+            onComplete: () => needle.destroy(),
           });
         }
 
-        // Bold expanding wind-pressure ring climbing up the blade
+        // 4 bright rising spirit embers
+        for (let e = 0; e < 4; e++) {
+          const ex = x + Phaser.Math.Between(-95, 95);
+          const ember = this.add
+            .circle(ex, groundY - Phaser.Math.Between(8, 26), Phaser.Math.Between(2.5, 5), e % 2 === 0 ? 0xffffff : 0x7dd3fc, 0.92)
+            .setBlendMode(Phaser.BlendModes.ADD)
+            .setDepth(20);
+          this.tweens.add({
+            targets: ember,
+            x: ex + Phaser.Math.Between(-35, 35),
+            y: groundY - Phaser.Math.Between(180, 340),
+            scale: 0.2,
+            alpha: 0,
+            duration: Phaser.Math.Between(380, 560),
+            ease: 'Cubic.easeOut',
+            onComplete: () => ember.destroy(),
+          });
+        }
+
+        // Sleek horizontal wind-pressure ring climbing up the blade
         const windRing = this.add
-          .ellipse(x, groundY - 20, 170, 38, 0x5eead4, 0)
-          .setStrokeStyle(4, w % 2 === 0 ? 0x5eead4 : 0xfef08a, 0.92)
+          .ellipse(x, groundY - 18, 175, 34, 0x5eead4, 0)
+          .setStrokeStyle(3, w % 2 === 0 ? 0x5eead4 : 0xfef08a, 0.85)
           .setBlendMode(Phaser.BlendModes.ADD)
           .setDepth(20);
 
         this.tweens.add({
           targets: windRing,
-          y: groundY - Phaser.Math.Between(200, 310),
-          scaleX: 1.85,
-          scaleY: 1.35,
+          y: groundY - Phaser.Math.Between(180, 290),
+          scaleX: 1.75,
+          scaleY: 1.2,
           alpha: 0,
-          duration: 420,
+          duration: 400,
           ease: 'Cubic.easeOut',
           onComplete: () => windRing.destroy(),
         });
