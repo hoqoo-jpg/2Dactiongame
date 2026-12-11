@@ -10,7 +10,7 @@ const config: Phaser.Types.Core.GameConfig = {
   backgroundColor: '#0b0d1b',
   scale: {
     mode: Phaser.Scale.EXPAND,
-    autoCenter: Phaser.Scale.CENTER_BOTH,
+    autoCenter: Phaser.Scale.NO_CENTER,
   },
   input: {
     activePointers: 3,
@@ -47,5 +47,29 @@ const handleOrientation = () => {
   }
 };
 
-window.addEventListener('resize', handleOrientation);
-window.addEventListener('orientationchange', handleOrientation);
+// iOS Safari / Home Screen PWA fires orientationchange before visualViewport finishes animating;
+// reset scroll & refresh Phaser scale immediately and after iOS animation settles.
+const syncViewport = () => {
+  window.scrollTo(0, 0);
+  handleOrientation();
+  game.scale.refresh();
+  window.setTimeout(() => {
+    window.scrollTo(0, 0);
+    handleOrientation();
+    game.scale.refresh();
+  }, 160);
+  window.setTimeout(() => {
+    window.scrollTo(0, 0);
+    handleOrientation();
+    game.scale.refresh();
+  }, 420);
+};
+
+window.addEventListener('resize', syncViewport);
+window.addEventListener('orientationchange', syncViewport);
+window.addEventListener('pageshow', syncViewport);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) syncViewport();
+});
+window.visualViewport?.addEventListener('resize', syncViewport);
+syncViewport();

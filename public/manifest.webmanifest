@@ -1,0 +1,9 @@
+{
+  "name": "跨界橫向動作 RPG",
+  "short_name": "2DActionRPG",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b0d1b",
+  "theme_color": "#0b0d1b"
+}
