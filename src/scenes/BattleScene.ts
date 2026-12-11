@@ -128,6 +128,7 @@ export class BattleScene extends Phaser.Scene {
   private nextAutoTrapAt = 0;
   private trapStacks = 0;
   private certifiedBanger = false;
+  private trapAnimToggle = false;
 
   private facing: 1 | -1 = 1;
   private jumpCount = 0;
@@ -1246,6 +1247,9 @@ export class BattleScene extends Phaser.Scene {
     this.spawnJadeInkSlash(this.playerX + this.facing * 70, this.playerCenterY, 0xfb7185, 1.35, -12);
     this.spawnRingVfx(this.playerX + this.facing * 60, this.playerCenterY, 0xfacc15);
     this.checkMeleeHit(210, 68, 22, this.facing * 150, -220, 65);
+    if (this.enemy.state !== 'dead') {
+      this.spawnBlockedBubble(this.enemy.sprite.x, this.enemy.sprite.y - 78);
+    }
     this.punchline = Math.min(20, this.punchline + 2);
     this.energy = Math.min(this.maxEnergy, this.energy + 20);
   }
@@ -1340,7 +1344,7 @@ export class BattleScene extends Phaser.Scene {
     );
   }
 
-  /** 火花結界內強化普攻：《百花齊放，勝者獨享！》（結算全部 20 層＋滿屏彈跳煙火與五彩紙屑） */
+  /** 火花結界內強化普攻：《百花齊放，勝者獨享！》（結算全部 20 層＋滿屏彈跳煙火與五彩紙屑＋固定回能 15） */
   private performHuohuaEnhancedAttack(now: number): void {
     this.autoFaceNearestEnemy();
     this.isAttacking = true;
@@ -1348,9 +1352,10 @@ export class BattleScene extends Phaser.Scene {
     this.trapStacks = 0;
     this.livestreamActive = false;
     this.s1ReadyAt = now + this.s1CooldownMs;
+    this.energy = Math.min(this.maxEnergy, this.energy + 15);
 
-    const mult = 1 + stacks * 0.2;
-    this.game.events.emit('hud:banner', `百花齊放，勝者獨享！(${stacks}層結算)`);
+    const mult = 1 + stacks * 0.12;
+    this.game.events.emit('hud:banner', `百花齊放，勝者獨享！(${stacks}層結算 +15能)`);
 
     this.playHeroAnim(
       'atk4',
@@ -1368,15 +1373,15 @@ export class BattleScene extends Phaser.Scene {
           this.spawnConfettiBurst(this.playerX + this.facing * 90, this.playerCenterY - 20, 22);
           this.checkMeleeHit(260, Math.round(95 * mult), 32, this.facing * 220, -220, 95);
 
-          // 天賦《幕後花手》：持有好活當賞時，追加 2 + trapStacks 次拋物線彈跳煙火！
-          const bounces = this.certifiedBanger ? Math.min(20, 2 + stacks) : 2;
+          // 天賦《幕後花手》：持有好活當賞時，追加 2 + trapStacks 次拋物線彈跳煙火（單次 18 傷）
+          const bounces = this.certifiedBanger ? Math.min(22, 2 + stacks) : 2;
           for (let i = 0; i < bounces; i++) {
             this.time.delayedCall(i * 42, () => {
               if (!this.scene.isActive()) return;
               this.spawnBouncingFirework(
                 this.playerX + this.facing * 32,
                 this.playerCenterY - 35,
-                24,
+                18,
                 6
               );
             });
@@ -1389,7 +1394,7 @@ export class BattleScene extends Phaser.Scene {
     );
   }
 
-  /** 火花戰技一：《尖叫！火星花連線中》（全屏直播框＋五彩紙屑＋無限時 20 層連刷《互動陷阱》） */
+  /** 火花戰技一：《尖叫！火星花連線中》（全屏直播框＋PK人氣條＋無限時 20 層 F1↔F2 防抽搐連刷《互動陷阱》） */
   private performHuohuaSkill1(_now: number): void {
     this.autoFaceNearestEnemy();
 
@@ -1397,6 +1402,7 @@ export class BattleScene extends Phaser.Scene {
       this.livestreamActive = true;
       this.certifiedBanger = true;
       this.trapStacks = 1;
+      this.trapAnimToggle = false;
       this.isAttacking = true;
       this.game.events.emit('hud:banner', '● LIVE 尖叫！火星花連線中！');
 
@@ -1437,7 +1443,9 @@ export class BattleScene extends Phaser.Scene {
     }
 
     this.trapStacks += 1;
-    this.playHeroAnim('skill1', 0);
+    // 防抽搐循環：連打《互動陷阱》僅在 skill1 F1↔F2 之間快速交替，不重播 415ms 完整動作
+    this.setHeroStaticFrame('skill1', this.trapAnimToggle ? 1 : 2);
+    this.trapAnimToggle = !this.trapAnimToggle;
     this.soundMgr.playSlash(2);
     this.spawnConfettiBurst(this.playerX, this.playerCenterY - 45, 8);
     this.triggerHuohuaTrapEffect();
@@ -1455,14 +1463,18 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  /** 火花技能二（歡愉技）：《訊號溢出：好戲返場！》（全屏 Glitch 故障藝術＋20 發拋物線彈跳煙火＋穩定 2 爆點） */
+  /** 火花技能二（歡愉技）：《訊號溢出：好戲返場！》（消耗 10 笑點＋SIGNAL OVERLOAD 警告＋Glitch＋20 連彈跳煙火＋穩定 2 爆點） */
   private performHuohuaSkill2(now: number): void {
     this.autoFaceNearestEnemy();
+    if (this.punchline >= 10) {
+      this.punchline -= 10;
+    }
     this.s2ReadyAt = now + this.s2CooldownMs;
     this.isAttacking = true;
     this.isInvulnerable = true;
 
     this.game.events.emit('hud:banner', '訊號溢出：好戲返場！！');
+    this.spawnSignalOverloadBanner();
 
     this.playHeroAnim(
       'skill2',
@@ -1842,7 +1854,8 @@ export class BattleScene extends Phaser.Scene {
       this.spawnGiantSwordQiAura(tx, this.GROUND_Y, 920);
       this.spawnGroundDust(tx, this.GROUND_Y, 12, 115);
       this.spawnConfettiBurst(tx, this.GROUND_Y - 60, 34);
-      const elationMult = 1 + this.punchline * 0.04;
+      const effectivePunchline = Math.min(10, this.punchline);
+      const elationMult = 1 + effectivePunchline * 0.08;
       this.checkMeleeHit(460, Math.round(175 * elationMult), 58, this.facing * 260, -320, 140);
 
       // 天賦《幕後花手》：持有好活當賞時追加全屏歡愉煙火追擊
@@ -1850,9 +1863,12 @@ export class BattleScene extends Phaser.Scene {
         for (let b = 0; b < 5; b++) {
           this.time.delayedCall(b * 60, () => {
             if (!this.scene.isActive()) return;
-            this.spawnHitSpark(tx + Phaser.Math.Between(-65, 65), this.GROUND_Y - Phaser.Math.Between(30, 100), this.facing, true);
-            this.spawnConfettiBurst(tx + Phaser.Math.Between(-50, 50), this.GROUND_Y - 70, 6);
-            this.checkMeleeHit(460, 24, 6, this.facing * 60, -80, 15);
+            const bx = tx + Phaser.Math.Between(-65, 65);
+            const by = this.GROUND_Y - Phaser.Math.Between(30, 100);
+            this.spawnHitSpark(bx, by, this.facing, true);
+            this.spawnHuohuaFireworkBlast(bx, by, 0.95);
+            this.spawnConfettiBurst(bx, this.GROUND_Y - 70, 6);
+            this.checkMeleeHit(460, 18, 6, this.facing * 60, -80, 15);
           });
         }
       }
@@ -2373,21 +2389,23 @@ export class BattleScene extends Phaser.Scene {
       this.enemy.sprite.y
     );
     if (dist < 145) {
-      const hasSwordShield = this.time.now < this.spiritActiveUntil;
-      const incoming = hasSwordShield ? Math.round(85 * 0.4) : 85;
+      const hasSwordShield = this.activeCharId === 'qingxiao' && this.time.now < this.spiritActiveUntil;
+      const hasStreamArmor = this.activeCharId === 'huohua' && this.livestreamActive;
+      const hasSuperArmor = hasSwordShield || hasStreamArmor;
+      const incoming = hasSwordShield ? Math.round(85 * 0.4) : hasStreamArmor ? Math.round(85 * 0.6) : 85;
       this.hp = Math.max(100, this.hp - incoming);
-      this.soundMgr.playHit(!hasSwordShield);
-      this.playerSprite.setTintFill(hasSwordShield ? 0x5eead4 : 0xff4d6d);
-      this.cameras.main.shake(hasSwordShield ? 60 : 120, hasSwordShield ? 0.005 : 0.01);
+      this.soundMgr.playHit(!hasSuperArmor);
+      this.playerSprite.setTintFill(hasSwordShield ? 0x5eead4 : hasStreamArmor ? 0xfb7185 : 0xff4d6d);
+      this.cameras.main.shake(hasSuperArmor ? 60 : 120, hasSuperArmor ? 0.005 : 0.01);
       const pushDir = this.playerX >= this.enemy.sprite.x ? 1 : -1;
-      this.spawnHitSpark(this.playerX, this.playerCenterY - 12, pushDir, !hasSwordShield);
+      this.spawnHitSpark(this.playerX, this.playerCenterY - 12, pushDir, !hasSuperArmor);
 
       this.time.delayedCall(90, () => {
         if (this.playerSprite.active) this.playerSprite.clearTint();
       });
 
-      // Super armor during 曇體仙身 護體劍光: no hurt-stun interruption!
-      if (!hasSwordShield) {
+      // Super armor during 曇體仙身 護體劍光 or 火花火星花連線: no hurt-stun interruption!
+      if (!hasSuperArmor) {
         this.isHurt = true;
         this.isAttacking = false;
         this.isDashing = false;
@@ -2593,7 +2611,93 @@ export class BattleScene extends Phaser.Scene {
     this.time.timeScale = 0.35;
     this.physics.world.timeScale = 0.35;
     this.soundMgr.playPerfectDodge();
-    this.game.events.emit('hud:banner', '極限閃避！按 弦劍 反擊');
+    if (this.activeCharId === 'huohua') {
+      if (this.enemy.state !== 'dead') {
+        this.spawnBlockedBubble(this.enemy.sprite.x, this.enemy.sprite.y - 78);
+      }
+      this.game.events.emit('hud:banner', '極限閃避・拉黑！按 拍手 反轉劇本');
+    } else {
+      this.game.events.emit('hud:banner', '極限閃避！按 弦劍 反擊');
+    }
+  }
+
+  /** 火花專屬：極限閃避／變奏入場【拉黑】敵人頭頂紅底白字氣泡 */
+  private spawnBlockedBubble(x: number, y: number): void {
+    const bubble = this.add
+      .text(x, y, '🚫 已拉黑', {
+        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontSize: '16px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+        backgroundColor: '#dc2626',
+        padding: { x: 10, y: 4 },
+      })
+      .setOrigin(0.5)
+      .setScale(0.6)
+      .setDepth(24);
+    this.tweens.add({
+      targets: bubble,
+      y: y - 42,
+      scale: 1.08,
+      duration: 180,
+      ease: 'Back.easeOut',
+      onComplete: () => {
+        this.tweens.add({
+          targets: bubble,
+          y: y - 62,
+          alpha: 0,
+          delay: 750,
+          duration: 320,
+          onComplete: () => bubble.destroy(),
+        });
+      },
+    });
+  }
+
+  /** 火花專屬 S2 歡愉技：霓虹故障警告橫幅 SIGNAL OVERLOAD! 99999+ */
+  private spawnSignalOverloadBanner(): void {
+    const cx = this.scale.width / 2;
+    const cy = this.scale.height * 0.28;
+    const warn = this.add
+      .text(cx, cy, '⚡ SIGNAL OVERLOAD! 99999+ ⚡', {
+        fontFamily: 'monospace, system-ui, sans-serif',
+        fontSize: '26px',
+        fontStyle: 'bold',
+        color: '#fef08a',
+        backgroundColor: '#be123c',
+        stroke: '#000000',
+        strokeThickness: 4,
+        padding: { x: 18, y: 6 },
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(28)
+      .setScale(1.35);
+
+    this.tweens.add({
+      targets: warn,
+      scale: 1,
+      duration: 140,
+      ease: 'Back.easeOut',
+      onComplete: () => {
+        this.tweens.add({
+          targets: warn,
+          alpha: 0.25,
+          yoyo: true,
+          repeat: 3,
+          duration: 95,
+          onComplete: () => {
+            this.tweens.add({
+              targets: warn,
+              alpha: 0,
+              scaleY: 0.1,
+              duration: 180,
+              onComplete: () => warn.destroy(),
+            });
+          },
+        });
+      },
+    });
   }
 
   private triggerHitstop(ms: number): void {

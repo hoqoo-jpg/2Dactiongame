@@ -45,6 +45,11 @@ export class HUDScene extends Phaser.Scene {
   private bannerText!: Phaser.GameObjects.Text;
   private liveBorder!: Phaser.GameObjects.Rectangle;
   private livePill!: Phaser.GameObjects.Text;
+  private pkBg!: Phaser.GameObjects.Rectangle;
+  private pkLeftFill!: Phaser.GameObjects.Rectangle;
+  private pkRightFill!: Phaser.GameObjects.Rectangle;
+  private pkLeftText!: Phaser.GameObjects.Text;
+  private pkRightText!: Phaser.GameObjects.Text;
 
   private joyBase!: Phaser.GameObjects.Arc;
   private joyThumb!: Phaser.GameObjects.Arc;
@@ -191,6 +196,44 @@ export class HUDScene extends Phaser.Scene {
       ease: 'Sine.easeInOut',
     });
 
+    // Livestream PK Popularity Bar (左紅粉暴漲至 9999+ vs 右灰條 0 人氣 / 涼了)
+    this.pkBg = this.add
+      .rectangle(640, 56, 364, 24, 0x18181b, 0.92)
+      .setStrokeStyle(2, 0xfb7185, 0.95)
+      .setDepth(5)
+      .setVisible(false);
+    this.pkLeftFill = this.add
+      .rectangle(460, 56, 210, 18, 0xfb7185, 0.95)
+      .setOrigin(0, 0.5)
+      .setDepth(6)
+      .setVisible(false);
+    this.pkRightFill = this.add
+      .rectangle(820, 56, 150, 18, 0x475569, 0.85)
+      .setOrigin(1, 0.5)
+      .setDepth(6)
+      .setVisible(false);
+    this.pkLeftText = this.add
+      .text(468, 56, '🔥 火星花 1200', {
+        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+        stroke: '#881337',
+        strokeThickness: 3,
+      })
+      .setOrigin(0, 0.5)
+      .setDepth(7)
+      .setVisible(false);
+    this.pkRightText = this.add
+      .text(812, 56, '0 人氣 / 涼了', {
+        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontSize: '11px',
+        color: '#cbd5e1',
+      })
+      .setOrigin(1, 0.5)
+      .setDepth(7)
+      .setVisible(false);
+
     // Top-center Banner
     this.bannerText = this.add
       .text(640, 110, '', {
@@ -297,6 +340,13 @@ export class HUDScene extends Phaser.Scene {
       .setPosition(width / 2, height / 2)
       .setSize(Math.max(40, width - 8), Math.max(40, height - 8));
     this.livePill.setPosition(width / 2, safe.top + 4);
+
+    const pkY = safe.top + 40;
+    this.pkBg.setPosition(width / 2, pkY);
+    this.pkLeftFill.setPosition(width / 2 - 180, pkY);
+    this.pkRightFill.setPosition(width / 2 + 180, pkY);
+    this.pkLeftText.setPosition(width / 2 - 172, pkY);
+    this.pkRightText.setPosition(width / 2 + 172, pkY);
 
     this.bannerText.setPosition(width / 2, safe.top + 88);
     this.comboText.setPosition(width - safe.right, safe.top + 10);
@@ -474,6 +524,21 @@ export class HUDScene extends Phaser.Scene {
 
     this.liveBorder.setVisible(inStream);
     this.livePill.setVisible(inStream);
+    this.pkBg.setVisible(inStream);
+    this.pkLeftFill.setVisible(inStream);
+    this.pkRightFill.setVisible(inStream);
+    this.pkLeftText.setVisible(inStream);
+    this.pkRightText.setVisible(inStream);
+
+    if (inStream) {
+      const ratio = Phaser.Math.Clamp(0.56 + (snap.trapStacks / 20) * 0.36, 0.56, 0.92);
+      const leftW = Math.round(360 * ratio);
+      const rightW = Math.max(20, 360 - leftW);
+      this.pkLeftFill.setSize(leftW, 18);
+      this.pkRightFill.setSize(rightW, 18);
+      const popVal = 1200 + snap.trapStacks * 460;
+      this.pkLeftText.setText(`🔥 火星花 ${popVal >= 9999 ? '9999+' : popVal}`);
+    }
 
     this.qinBg.setVisible(!showSpecialBar);
     this.qinFill.setVisible(!showSpecialBar);
