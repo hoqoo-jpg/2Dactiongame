@@ -385,6 +385,8 @@ export class HUDScene extends Phaser.Scene {
         circle.setFillStyle(spec.color, 0.28);
         if (spec.action === 'attack') {
           this.game.events.emit('hud:attackRelease');
+        } else if (spec.action === 'skill1') {
+          this.game.events.emit('hud:skill1Release');
         }
       };
 
@@ -433,7 +435,7 @@ export class HUDScene extends Phaser.Scene {
     );
 
     const inImmortal = !isHuohua && snap.spiritRemainMs > 0;
-    const inStream = isHuohua && snap.livestreamRemainMs > 0;
+    const inStream = isHuohua && snap.livestreamActive;
     const showSpecialBar = inImmortal || inStream;
 
     this.qinBg.setVisible(!showSpecialBar);
@@ -457,9 +459,9 @@ export class HUDScene extends Phaser.Scene {
       );
     } else if (inStream) {
       this.intentFill.setFillStyle(0xfb7185);
-      this.intentFill.setSize(256 * Phaser.Math.Clamp(snap.trapStacks / 10, 0, 1), 8);
+      this.intentFill.setSize(256 * Phaser.Math.Clamp(snap.trapStacks / 20, 0, 1), 8);
       this.intentText.setText(
-        `火星花連線 ${(snap.livestreamRemainMs / 1000).toFixed(1)}s  |  互動 ${snap.trapStacks}/10  爆點 ${snap.sparkPoint}`
+        `火星花連線中  |  互動 ${snap.trapStacks}/20  爆點 ${snap.sparkPoint}  (按百花結算)`
       );
     } else if (isHuohua) {
       this.qinFill.setFillStyle(0xfb7185);
@@ -511,7 +513,7 @@ export class HUDScene extends Phaser.Scene {
         b.circle.setStrokeStyle(inStream ? 4 : 3, inStream ? 0xfacc15 : b.baseColor, 0.95);
         b.subLabel.setText(
           inStream
-            ? `${snap.trapStacks}/10`
+            ? `${snap.trapStacks}/20`
             : snap.s1RemainMs > 0
               ? `${(snap.s1RemainMs / 1000).toFixed(1)}s`
               : ''

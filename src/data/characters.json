@@ -89,12 +89,16 @@
       "ultSubtitle": "花花世界迷人眼，今天也要像火花一樣耀眼哦～"
     },
     "skills": {
-      "skill1CdMs": 8000,
+      "skill1CdMs": 4000,
       "skill2CdMs": 10000,
       "immortalDurationMs": 8000,
       "dashCdMs": 500
     },
     "animTimings": {
+      "idle": [140, 140, 140, 140],
+      "run": [85, 85, 85, 85],
+      "jump": [80, 110, 110, 90],
+      "dash": [45, 70, 65, 55],
       "atk1": [45, 55, 105, 120],
       "atk2": [45, 55, 105, 120],
       "atk3": [50, 60, 115, 130],

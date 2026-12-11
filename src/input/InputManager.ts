@@ -22,6 +22,7 @@ export class InputManager {
 
   private virtualMoveX = 0;
   private attackHeldVirtual = false;
+  private skill1HeldVirtual = false;
   private attackHoldStart = 0;
   private attackHoldTriggered = false;
   private buffer: BufferedAction[] = [];
@@ -97,11 +98,21 @@ export class InputManager {
       this.attackHeldVirtual = true;
       this.attackHoldStart = now;
       this.attackHoldTriggered = false;
+    } else if (action === 'skill1') {
+      this.skill1HeldVirtual = true;
     }
   }
 
   public releaseVirtualAttack(): void {
     this.attackHeldVirtual = false;
+  }
+
+  public releaseVirtualSkill1(): void {
+    this.skill1HeldVirtual = false;
+  }
+
+  public isSkill1Held(): boolean {
+    return this.skill1HeldVirtual || this.keys.skill1.some((k) => k.isDown);
   }
 
   public getMoveX(): number {

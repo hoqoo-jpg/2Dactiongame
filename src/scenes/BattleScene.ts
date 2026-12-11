@@ -29,7 +29,7 @@ export interface HudSnapshot {
   tianQingBuff: boolean;
   punchline: number;
   sparkPoint: number;
-  livestreamRemainMs: number;
+  livestreamActive: boolean;
   trapStacks: number;
   encoreBuff: boolean;
   outroBuffText: string;
@@ -121,10 +121,11 @@ export class BattleScene extends Phaser.Scene {
   private swordSoul = 0;
   private heartSwordIntent = 0;
 
-  // Huohua dual resource gauges: 笑點 (0..20) + 爆點 (0..4) + 直播結界 + 互動疊層 + 安可熱度
+  // Huohua dual resource gauges: 笑點 (0..20) + 爆點 (0..4) + 無限時直播蓄力 + 互動疊層 (0..20) + 安可熱度
   private punchline = 0;
   private sparkPoint = 0;
-  private livestreamUntil = 0;
+  private livestreamActive = false;
+  private nextAutoTrapAt = 0;
   private trapStacks = 0;
   private encoreBuff = false;
 
@@ -276,6 +277,9 @@ export class BattleScene extends Phaser.Scene {
     });
     this.game.events.on('hud:attackRelease', () => {
       this.inputManager.releaseVirtualAttack();
+    });
+    this.game.events.on('hud:skill1Release', () => {
+      this.inputManager.releaseVirtualSkill1();
     });
 
     this.scene.launch('HUDScene');
@@ -448,10 +452,17 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
-    // Skill 1
+    // Skill 1 (Huohua: untimed livestream + hold-to-auto-tap every 120ms)
     if (this.activeCharId === 'huohua') {
-      const inStream = now < this.livestreamUntil;
-      if ((inStream || now >= this.s1ReadyAt) && this.inputManager.consumeAction('skill1', now)) {
+      const inStream = this.livestreamActive;
+      const tapped = this.inputManager.consumeAction('skill1', now);
+      const autoHold =
+        inStream &&
+        !tapped &&
+        this.inputManager.isSkill1Held() &&
+        now >= this.nextAutoTrapAt;
+      if ((inStream || now >= this.s1ReadyAt) && (tapped || autoHold)) {
+        this.nextAutoTrapAt = now + 120;
         this.performHuohuaSkill1(now);
         return;
       }
@@ -500,7 +511,7 @@ export class BattleScene extends Phaser.Scene {
       if (this.bulletTimeUntil > now) {
         this.performDodgeCounter(now);
       } else if (this.activeCharId === 'huohua') {
-        if (now < this.livestreamUntil) {
+        if (this.livestreamActive) {
           this.performHuohuaEnhancedAttack(now);
         } else if (!onFloor) {
           this.performAerialAttack(now);
@@ -1174,7 +1185,7 @@ export class BattleScene extends Phaser.Scene {
       this.outroBuffUntil = now + 10000;
       this.outroBuffLabel = '✦ 弦歌不絕：全傷害 +15%';
     } else {
-      this.livestreamUntil = 0;
+      this.livestreamActive = false;
       this.trapStacks = 0;
       this.soundMgr.playSwordSummon();
       this.spawnGoldenRuneCircle(this.playerX, this.GROUND_Y - 6, 0.9, true, 700);
@@ -1317,13 +1328,14 @@ export class BattleScene extends Phaser.Scene {
     );
   }
 
-  /** 火花結界內強化普攻：《百花齊放，勝者獨享！》 */
-  private performHuohuaEnhancedAttack(_now: number): void {
+  /** 火花結界內強化普攻：《百花齊放，勝者獨享！》（結算全部 20 層並開始 4s S1 冷卻） */
+  private performHuohuaEnhancedAttack(now: number): void {
     this.autoFaceNearestEnemy();
     this.isAttacking = true;
     const stacks = this.trapStacks;
     this.trapStacks = 0;
-    this.livestreamUntil = 0;
+    this.livestreamActive = false;
+    this.s1ReadyAt = now + this.s1CooldownMs;
 
     const encoreMult = this.encoreBuff ? 2 : 1;
     if (this.encoreBuff) this.encoreBuff = false;
@@ -1346,25 +1358,25 @@ export class BattleScene extends Phaser.Scene {
         },
         2: () => {
           this.soundMgr.playBreak();
-          this.cameraZoomPunch(1.09, 110);
-          this.cameras.main.shake(180, 0.012);
+          this.cameraZoomPunch(1.1, 120);
+          this.cameras.main.shake(200, 0.013);
           this.spawnJadeInkSlash(this.playerX + this.facing * 78, this.playerCenterY, 0xfacc15, 1.5, -10);
-          this.checkMeleeHit(250, Math.round(95 * mult), 32, this.facing * 220, -220, 95);
+          this.checkMeleeHit(260, Math.round(95 * mult), 32, this.facing * 220, -220, 95);
 
-          // Launch 2 + stacks bouncing firework rockets
-          const rockets = Math.min(8, 2 + stacks);
+          // 天賦《幕後花手》：2 + trapStacks 次隨機歡愉煙火追擊
+          const rockets = Math.min(18, 2 + stacks);
           for (let i = 0; i < rockets; i++) {
-            this.time.delayedCall(i * 55, () => {
+            this.time.delayedCall(i * 42, () => {
               if (!this.scene.isActive()) return;
               this.spawnFlyingSword(
                 this.playerX + this.facing * 40,
-                this.playerCenterY - 35 + Phaser.Math.Between(-24, 24),
-                this.facing * 680,
+                this.playerCenterY - 35 + Phaser.Math.Between(-28, 28),
+                this.facing * 700,
                 Phaser.Math.Between(-140, 80),
                 true,
                 Math.round(24 * encoreMult),
                 6,
-                16,
+                15,
                 0xffffff,
                 0.26
               );
@@ -1378,14 +1390,12 @@ export class BattleScene extends Phaser.Scene {
     );
   }
 
-  /** 火花戰技一：《尖叫！火星花連線中》／結界內無 CD 連點《互動陷阱》 */
-  private performHuohuaSkill1(now: number): void {
+  /** 火花戰技一：《尖叫！火星花連線中》（無限時蓄力，上限 20 層，長按每 120ms 自動連刷） */
+  private performHuohuaSkill1(_now: number): void {
     this.autoFaceNearestEnemy();
-    const inStream = now < this.livestreamUntil;
 
-    if (!inStream) {
-      this.s1ReadyAt = now + this.s1CooldownMs;
-      this.livestreamUntil = now + 8000;
+    if (!this.livestreamActive) {
+      this.livestreamActive = true;
       this.trapStacks = 1;
       this.isAttacking = true;
       this.game.events.emit('hud:banner', '尖叫！火星花連線中！');
@@ -1401,7 +1411,7 @@ export class BattleScene extends Phaser.Scene {
           2: () => {
             this.spawnRingVfx(this.playerX, this.playerCenterY, 0xfb7185);
             this.checkMeleeHit(220, 48, 18, this.facing * 140, -100, 50);
-            this.punchline = Math.min(20, this.punchline + 3);
+            this.punchline = Math.min(20, this.punchline + 2);
             this.triggerHuohuaTrapEffect();
           },
         },
@@ -1412,14 +1422,17 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
-    // Inside livestream: rapid-tap 互動陷阱 (consumes 1 爆點 or 12 energy, max 10 stacks)
-    if (this.trapStacks >= 10) return;
+    // Inside livestream: rapid-tap or hold 互動陷阱 (prioritizes 1 爆點, else 12 energy, max 20 stacks)
+    if (this.trapStacks >= 20) {
+      this.game.events.emit('hud:banner', '互動滿 20 層！按 百花 結算爆發！');
+      return;
+    }
     if (this.sparkPoint > 0) {
       this.sparkPoint -= 1;
     } else if (this.energy >= 12) {
       this.energy -= 12;
     } else {
-      this.game.events.emit('hud:banner', '爆點 / 能量不足，按 拍手 結算百花齊放！');
+      this.game.events.emit('hud:banner', '爆點 / 能量不足，按 百花 結算！');
       return;
     }
 
@@ -1431,43 +1444,26 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private triggerHuohuaTrapEffect(): void {
-    if (Math.random() < 0.45) {
-      // 【紅紅火火】
+    if (Math.random() < 0.17) {
+      // 【紅紅火火】17%：笑點 +2 ＋ 回復 20 能量
       this.punchline = Math.min(20, this.punchline + 2);
       this.energy = Math.min(this.maxEnergy, this.energy + 20);
-      this.game.events.emit('hud:banner', `互動陷阱・紅紅火火！(疊層 ${this.trapStacks})`);
+      this.game.events.emit('hud:banner', `互動・紅紅火火！(疊層 ${this.trapStacks}/20)`);
+      this.spawnRingVfx(this.playerX, this.playerCenterY - 20, 0xfacc15);
     } else {
-      // 【恍恍惚惚】
+      // 【恍恍惚惚】83%：笑點 +1
       this.punchline = Math.min(20, this.punchline + 1);
-      this.game.events.emit('hud:banner', `互動陷阱・恍恍惚惚！(疊層 ${this.trapStacks})`);
-      for (let i = 0; i < 2; i++) {
-        this.time.delayedCall(i * 75, () => {
-          if (!this.scene.isActive()) return;
-          this.spawnFlyingSword(
-            this.playerX + this.facing * 35,
-            this.playerCenterY - 40 + i * 24,
-            this.facing * 640,
-            -80,
-            true,
-            26,
-            8,
-            18,
-            0xffffff,
-            0.25
-          );
-        });
-      }
+      this.game.events.emit('hud:banner', `互動・恍恍惚惚！(疊層 ${this.trapStacks}/20)`);
     }
   }
 
-  /** 火花技能二（歡愉技）：《訊號溢出：好戲返場！》 */
+  /** 火花技能二（歡愉技）：《訊號溢出：好戲返場！》（20 次高頻彈跳煙火＋穩定產 2 爆點） */
   private performHuohuaSkill2(now: number): void {
     this.autoFaceNearestEnemy();
     this.s2ReadyAt = now + this.s2CooldownMs;
     this.isAttacking = true;
     this.isInvulnerable = true;
 
-    const gainedSpark = Math.min(2, Math.max(1, Math.floor(this.punchline / 10)));
     const encoreMult = this.encoreBuff ? 2 : 1;
     if (this.encoreBuff) this.encoreBuff = false;
 
@@ -1487,24 +1483,26 @@ export class BattleScene extends Phaser.Scene {
         },
         2: () => {
           this.cameraZoomPunch(1.1, 120);
-          this.cameras.main.shake(220, 0.014);
+          this.cameras.main.shake(240, 0.014);
           this.checkMeleeHit(380, Math.round(65 * encoreMult), 28, this.facing * 180, -240, 85);
-          this.sparkPoint = Math.min(4, this.sparkPoint + gainedSpark);
+          this.sparkPoint = Math.min(4, this.sparkPoint + 2);
 
-          for (let i = 0; i < 8; i++) {
-            this.time.delayedCall(i * 48, () => {
+          // 20 rapid high-frequency bouncing firework rockets (15ms bounce hitstop)
+          for (let i = 0; i < 20; i++) {
+            this.time.delayedCall(i * 36, () => {
               if (!this.scene.isActive()) return;
+              if (i % 3 === 0) this.soundMgr.playSlash(3);
               this.spawnFlyingSword(
-                this.playerX + Phaser.Math.Between(-60, 60),
-                this.playerCenterY - Phaser.Math.Between(35, 110),
-                this.facing * 720,
-                Phaser.Math.Between(-120, 120),
+                this.playerX + Phaser.Math.Between(-75, 75),
+                this.playerCenterY - Phaser.Math.Between(30, 125),
+                this.facing * 760,
+                Phaser.Math.Between(-150, 110),
                 true,
-                Math.round(24 * encoreMult),
-                5,
-                14,
+                Math.round(22 * encoreMult),
+                2,
+                15,
                 0xffffff,
-                0.24
+                0.23
               );
             });
           }
@@ -1517,7 +1515,50 @@ export class BattleScene extends Phaser.Scene {
     );
   }
 
-  /** 火花終結技：《萬我狂歡，鏡頭不要停》4 節拍鎖幀演出 */
+  /** 火花大招 Beat 2 彩色滾動直播彈幕特效 */
+  private spawnLivestreamDanmaku(): void {
+    const msgs = [
+      '好活當賞！！',
+      '+999 讚！',
+      '紅紅火火！！',
+      '阿哈時刻降臨！',
+      '火花大人看鏡頭～',
+      '233333333',
+      '百花齊放！勝者獨享！',
+      '前方高能煙火預警！',
+    ];
+    const colors = ['#fef08a', '#fb7185', '#ffffff', '#facc15', '#fda4af'];
+    const w = this.scale.width;
+
+    msgs.forEach((text, i) => {
+      this.time.delayedCall(i * 95, () => {
+        if (!this.scene.isActive()) return;
+        const y = 110 + (i % 4) * 58 + Phaser.Math.Between(-12, 12);
+        const dm = this.add
+          .text(w + 40, y, text, {
+            fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+            fontSize: `${Phaser.Math.Between(20, 28)}px`,
+            fontStyle: 'bold',
+            color: colors[i % colors.length],
+            stroke: '#18181b',
+            strokeThickness: 5,
+          })
+          .setScrollFactor(0)
+          .setDepth(26)
+          .setAlpha(0.92);
+
+        this.tweens.add({
+          targets: dm,
+          x: -260,
+          duration: Phaser.Math.Between(1100, 1500),
+          ease: 'Linear',
+          onComplete: () => dm.destroy(),
+        });
+      });
+    });
+  }
+
+  /** 火花終結技：《萬我狂歡，鏡頭不要停》4 節拍鎖幀＋全屏彩色彈幕＋幕後花手追擊 */
   private performHuohuaUltimate(): void {
     this.autoFaceNearestEnemy();
     const now = this.time.now;
@@ -1526,7 +1567,7 @@ export class BattleScene extends Phaser.Scene {
     this.isAttacking = true;
     this.isInvulnerable = true;
     this.encoreBuff = true;
-    this.punchline = Math.min(20, this.punchline + 4);
+    this.punchline = Math.min(20, this.punchline + 2);
     this.sparkPoint = Math.min(4, this.sparkPoint + 2);
     this.ultHoverUntil = now + 2550;
 
@@ -1570,6 +1611,7 @@ export class BattleScene extends Phaser.Scene {
     this.time.delayedCall(740, () => {
       if (!this.scene.isActive()) return;
       this.setHeroStaticFrame('ult', 1);
+      this.spawnLivestreamDanmaku();
     });
 
     const arrayedRockets: Array<{ obj: Phaser.GameObjects.Image; x: number; y: number }> = [];
@@ -1661,6 +1703,15 @@ export class BattleScene extends Phaser.Scene {
       this.spawnRingVfx(tx, this.GROUND_Y - 36, 0xfb7185);
       const elationMult = 1 + this.punchline * 0.04;
       this.checkMeleeHit(460, Math.round(175 * elationMult), 58, this.facing * 260, -320, 140);
+
+      // 天賦《幕後花手》終結追加煙火追擊
+      for (let b = 0; b < 4; b++) {
+        this.time.delayedCall(b * 65, () => {
+          if (!this.scene.isActive()) return;
+          this.spawnHitSpark(tx + Phaser.Math.Between(-50, 50), this.GROUND_Y - Phaser.Math.Between(30, 90), this.facing, true);
+          this.checkMeleeHit(460, 24, 6, this.facing * 60, -80, 15);
+        });
+      }
     });
 
     this.time.delayedCall(2550, () => {
@@ -2613,7 +2664,7 @@ export class BattleScene extends Phaser.Scene {
       tianQingBuff: this.tianQingBuff,
       punchline: this.punchline,
       sparkPoint: this.sparkPoint,
-      livestreamRemainMs: Math.max(0, this.livestreamUntil - now),
+      livestreamActive: this.livestreamActive,
       trapStacks: this.trapStacks,
       encoreBuff: this.encoreBuff,
       outroBuffText: outroRemain > 0 ? this.outroBuffLabel : '',
