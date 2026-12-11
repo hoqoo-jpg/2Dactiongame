@@ -778,5 +778,19 @@ Standing in a clear side-facing combat stance with limbs and weapon separated fr
     * **Frame 2（蓄力／過渡）**：拉開身姿與兵器軌跡。
     * **Frame 3（爆發極致幀）**：揮斬／結印／騰空釋放的最大視覺張力。
     * **Frame 4（餘韻收勢）**：身體回正、飄帶與武器自然收斂回接近 `idle` 的平衡姿態，確保播完切回待機或銜接下一段連招時順滑不硬切。
+* **殘餘尾格自動清理**：當以 4 幀 Nano Banana 3 條替換較長的舊排（如 5–6 幀 Grok 排）時，`splice_banana_strip.py` 會自動把超出新範圍的尾格清空為透明 `(0,0,0,0)` 並同步更新 `aseprite.json` 的 `frameTags`。
+
+### 6. 清宵實戰總結與「動作幀驅動技能系統（Frame-Driven Skill Timeline）」規範
+完成清宵全套資產與戰鬥驗證後，以下 4 項工程規範定為後續所有新角色（第 2～9 位）的標準範本：
+
+1. **非均勻關鍵幀節奏（`animTimings` 資料驅動）**：
+   * 禁止讓戰鬥 4 幀以均勻高速播完，須於 `src/data/characters.json` 的 `animTimings` 為每招設定不等長停留毫秒（短起手 → 蓄力過渡 → 長爆發定格 → 可取消收勢），讓 4 幀精靈動畫呈現出接近 12 幀的打擊張力。
+2. **幀事件掛鉤（`ANIMATION_UPDATE` Frame Hooks）**：
+   * 普攻與技能的刀光 VFX、法陣展開、飛劍發射與傷害判定統一綁定在 `playHeroAnim(key, 0, frameCallbacks)` 的指定幀（如 `F1` 展開法陣／聚氣、`F2` 爆發揮斬與判定），取代硬寫毫秒 `delayedCall`。若連招被閃避或大招中斷，自動移除舊監聽避免殘留誤觸；進入子彈時間（`timeScale = 0.35`）時動作與特效亦保持 100% 同步。
+3. **大招 4 節拍鎖幀控制（Phase-Locked Ultimate Keyframes）**：
+   * 總長 2.0–2.8 秒的必殺技演出，不採自動連播，改由 `setHeroStaticFrame('ult', idx)` 依演出節拍精準鎖幀：`F0`（Cut-in 起手結印）→ `F1`（升空結陣蓄力）→ `F2`（揮劍下斬與萬劍／巨劍同幀爆發）→ `F3`（凌空收招定格）。
+4. **強化變身視覺與特效節制**：
+   * Phaser 3 的 `setTint()` 為相乘染色無法提亮角色；變身白髮／覺醒形態統一採用 **WebGL `postFX.addColorMatrix()`（`saturate -0.58`、`brightness 1.22`）＋ `addGlow(1.6)` ＋ `ADD` 疊加光暈層（`alpha 0.14 ± 0.05`）**（約 75% 溫潤仙光，不爆白、不蓋掉手繪線條）。
+   * 場上法陣與特效保持克制（僅保留有明確空間語意的出劍口法陣與落點法陣），避免畫面雜亂。
 
 > **合規與開源備註**：本專案角色取自《崩壞：星穹鐵道》與《鳴潮》現有 IP，公開展示或發布時請務必定位為**非營利免費同人二創作品**並遵守官方同人創作指引；若未來計畫商業化上架，只需替換 `/public/assets/` 與 `/src/data/` 即可無痛轉為原創 IP。
