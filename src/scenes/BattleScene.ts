@@ -916,18 +916,18 @@ export class BattleScene extends Phaser.Scene {
       this.setHeroStaticFrame('ult', 1);
     });
 
-    // Beat 2 (1.05s): Spawn behind-head rune array + 12 arrayed Yunlang swords while holding F1
+    // Beat 2 (1.05s): Spawn behind-head rune array (depth 7) + 12 arrayed Yunlang swords (depth 8) strictly BEHIND Qingxiao (depth 10)
     const arrayedSwords: Array<{ obj: Phaser.GameObjects.Image; x: number; y: number; gold: boolean }> = [];
     this.time.delayedCall(1050, () => {
       if (!this.scene.isActive()) return;
-      originX = this.playerX - this.facing * 95;
-      originY = this.playerCenterY - 115;
+      originX = this.playerX - this.facing * 122;
+      originY = this.playerCenterY - 128;
       const tx = getEnemyTargetX();
       const ty = this.GROUND_Y - 36;
 
       this.soundMgr.playSwordSummon();
-      // Sky rune array behind/above Qingxiao where the 12 swords & colossal greatsword emerge
-      this.spawnGoldenRuneCircle(originX, originY, 1.05, false, 1100);
+      // Sky rune array behind Qingxiao (depth 7 < playerSprite depth 10)
+      this.spawnGoldenRuneCircle(originX, originY, 1.0, false, 1100, 7, 0.75);
 
       for (let i = 0; i < 12; i++) {
         const col = (i % 6) - 2.5;
@@ -939,7 +939,7 @@ export class BattleScene extends Phaser.Scene {
         const preview = this.add
           .image(sx, sy, 'vfx_qingxiao_sword')
           .setBlendMode(Phaser.BlendModes.ADD)
-          .setDepth(16)
+          .setDepth(8)
           .setAlpha(0)
           .setScale(0.12);
         if (gold) preview.setTint(0xfef08a);
@@ -1147,13 +1147,16 @@ export class BattleScene extends Phaser.Scene {
     y: number,
     scale = 1.0,
     squashed = true,
-    holdMs = 480
+    holdMs = 480,
+    depth?: number,
+    peakAlpha = 0.9
   ): void {
+    const resolvedDepth = depth ?? (squashed ? 8 : 15);
     const container = this.add
       .container(x, y)
-      .setDepth(squashed ? 14 : 15)
+      .setDepth(resolvedDepth)
       .setScale(0.2 * scale, squashed ? 0.055 * scale : 0.2 * scale)
-      .setAlpha(0.92);
+      .setAlpha(peakAlpha);
 
     const ring = this.add
       .image(0, 0, 'vfx_qingxiao_rune_ring')
