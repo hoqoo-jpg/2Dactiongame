@@ -4,7 +4,16 @@ import { TestDummyEnemy } from '../entities/TestDummyEnemy';
 import { SoundManager } from '../core/SoundManager';
 import charactersData from '../data/characters.json';
 
+export type CharacterId = 'qingxiao' | 'huohua';
+
 export interface HudSnapshot {
+  activeCharId: CharacterId;
+  activeName: string;
+  standbyCharId: CharacterId;
+  standbyName: string;
+  standbyHp: number;
+  standbyMaxHp: number;
+  switchRemainMs: number;
   hp: number;
   maxHp: number;
   energy: number;
@@ -18,6 +27,22 @@ export interface HudSnapshot {
   swordSoul: number;
   heartSwordIntent: number;
   tianQingBuff: boolean;
+  punchline: number;
+  sparkPoint: number;
+  livestreamRemainMs: number;
+  trapStacks: number;
+  encoreBuff: boolean;
+  outroBuffText: string;
+  outroBuffRemainMs: number;
+  hudLabels: {
+    attackLabel: string;
+    dashLabel: string;
+    jumpLabel: string;
+    skill1Label: string;
+    skill2Label: string;
+    skill2ActiveLabel: string;
+    ultLabel: string;
+  };
   combo: number;
 }
 
@@ -36,6 +61,14 @@ type HeroAnimKey =
   | 'ult'
   | 'hurt';
 
+interface PartyMemberState {
+  hp: number;
+  maxHp: number;
+  energy: number;
+  s1ReadyAt: number;
+  s2ReadyAt: number;
+}
+
 interface SpiritProjectile {
   gfx: Phaser.GameObjects.Image;
   vx: number;
@@ -49,7 +82,8 @@ interface SpiritProjectile {
 }
 
 export class BattleScene extends Phaser.Scene {
-  private readonly charCfg = charactersData.qingxiao;
+  private readonly PARTY_ORDER: CharacterId[] = ['qingxiao', 'huohua'];
+  private activeCharId: CharacterId = 'qingxiao';
   private readonly GROUND_Y = 600;
   private readonly BASE_SCALE = 0.65;
   private readonly FEET_ORIGIN_Y = 232 / 256;
@@ -65,17 +99,34 @@ export class BattleScene extends Phaser.Scene {
   private enemy!: TestDummyEnemy;
   private ground!: Phaser.Physics.Arcade.StaticGroup;
 
+  private party: Record<CharacterId, PartyMemberState> = {
+    qingxiao: { hp: 1000, maxHp: 1000, energy: 45, s1ReadyAt: 0, s2ReadyAt: 0 },
+    huohua: { hp: 960, maxHp: 960, energy: 45, s1ReadyAt: 0, s2ReadyAt: 0 },
+  };
+  private switchReadyAt = 0;
+  private readonly switchCooldownMs = 1500;
+  private outroDmgMult = 1;
+  private outroBuffUntil = 0;
+  private outroBuffLabel = '';
+
   private hp = 1000;
-  private readonly maxHp = 1000;
-  private energy = 40;
+  private maxHp = 1000;
+  private energy = 45;
   private readonly maxEnergy = 100;
   private combo = 0;
   private comboResetTimer = 0;
 
-  // Dual resource gauges: 琴心 + 劍韻 + 仙身期間 心劍意
+  // Qingxiao dual resource gauges: 琴心 + 劍韻 + 仙身期間 心劍意
   private qinHeart = 0;
   private swordSoul = 0;
   private heartSwordIntent = 0;
+
+  // Huohua dual resource gauges: 笑點 (0..20) + 爆點 (0..4) + 直播結界 + 互動疊層 + 安可熱度
+  private punchline = 0;
+  private sparkPoint = 0;
+  private livestreamUntil = 0;
+  private trapStacks = 0;
+  private encoreBuff = false;
 
   private facing: 1 | -1 = 1;
   private jumpCount = 0;
@@ -91,11 +142,8 @@ export class BattleScene extends Phaser.Scene {
   private ultHoverUntil = 0;
 
   private s1ReadyAt = 0;
-  private readonly s1CooldownMs = 6000;
   private s2ReadyAt = 0;
-  private readonly s2CooldownMs = 12000;
   private dashReadyAt = 0;
-  private readonly dashCooldownMs = 550;
 
   // 曇體仙身 (8s duration) + 天清 Buff（大招後下一次重擊／弦劍／天鈞蕩煞 +100% 傷害）
   private spiritActiveUntil = 0;
@@ -117,17 +165,36 @@ export class BattleScene extends Phaser.Scene {
     super('BattleScene');
   }
 
+  private get charCfg() {
+    return charactersData[this.activeCharId];
+  }
+
+  private get s1CooldownMs(): number {
+    return this.charCfg.skills.skill1CdMs;
+  }
+
+  private get s2CooldownMs(): number {
+    return this.charCfg.skills.skill2CdMs;
+  }
+
+  private get dashCooldownMs(): number {
+    return this.charCfg.skills.dashCdMs;
+  }
+
   preload(): void {
-    const a = this.charCfg.assets;
-    this.load.aseprite('hero', a.atlasImage, a.atlasJson);
-    this.load.spritesheet('vfx_qingxiao_slash', a.vfxSlash, {
-      frameWidth: 256,
-      frameHeight: 256,
-    });
-    this.load.image('vfx_qingxiao_sword', a.vfxSword);
-    this.load.image('vfx_qingxiao_giant_sword', a.vfxGiantSword);
-    this.load.image('vfx_qingxiao_rune_ring', a.vfxRuneRing);
-    this.load.image('cutin_qingxiao_ult', a.cutin);
+    for (const id of this.PARTY_ORDER) {
+      const a = charactersData[id].assets;
+      this.load.aseprite(`hero_${id}`, a.atlasImage, a.atlasJson);
+      this.load.json(`ase_${id}`, a.atlasJson);
+      this.load.spritesheet(`vfx_${id}_slash`, a.vfxSlash, {
+        frameWidth: 256,
+        frameHeight: 256,
+      });
+      this.load.image(`vfx_${id}_sword`, a.vfxSword);
+      this.load.image(`vfx_${id}_giant_sword`, a.vfxGiantSword);
+      this.load.image(`vfx_${id}_rune_ring`, a.vfxRuneRing);
+      this.load.image(`cutin_${id}_ult`, a.cutin);
+    }
   }
 
   create(): void {
@@ -140,15 +207,17 @@ export class BattleScene extends Phaser.Scene {
     this.createParallaxBackground();
     this.createGround();
 
-    this.anims.createFromAseprite('hero');
-    this.applyAnimTimings();
-    if (!this.anims.exists('vfx_qingxiao_slash_anim')) {
-      this.anims.create({
-        key: 'vfx_qingxiao_slash_anim',
-        frames: this.anims.generateFrameNumbers('vfx_qingxiao_slash', { start: 0, end: 3 }),
-        frameRate: 22,
-        repeat: 0,
-      });
+    for (const id of this.PARTY_ORDER) {
+      this.registerCharacterAnims(id);
+      const slashAnimKey = `vfx_${id}_slash_anim`;
+      if (!this.anims.exists(slashAnimKey)) {
+        this.anims.create({
+          key: slashAnimKey,
+          frames: this.anims.generateFrameNumbers(`vfx_${id}_slash`, { start: 0, end: 3 }),
+          frameRate: 22,
+          repeat: 0,
+        });
+      }
     }
 
     // Fixed-size invisible physics collider (56x116)
@@ -161,14 +230,14 @@ export class BattleScene extends Phaser.Scene {
 
     // Visual sprite anchored at exact feet line
     this.playerSprite = this.add
-      .sprite(420, this.GROUND_Y, 'hero')
+      .sprite(420, this.GROUND_Y, `hero_${this.activeCharId}`)
       .setOrigin(0.5, this.FEET_ORIGIN_Y)
       .setScale(this.BASE_SCALE)
       .setDepth(10);
 
-    // Additive silver-white luminous overlay for 白髮曇體仙身 mode (works on WebGL & Canvas)
+    // Additive luminous overlay for 白髮曇體仙身 / 直播熱度 mode (works on WebGL & Canvas)
     this.immortalAuraSprite = this.add
-      .sprite(420, this.GROUND_Y, 'hero')
+      .sprite(420, this.GROUND_Y, `hero_${this.activeCharId}`)
       .setOrigin(0.5, this.FEET_ORIGIN_Y)
       .setScale(this.BASE_SCALE * 1.03)
       .setBlendMode(Phaser.BlendModes.ADD)
@@ -177,7 +246,7 @@ export class BattleScene extends Phaser.Scene {
       .setDepth(11)
       .setVisible(false);
 
-    // Hand-painted Yunlang sword beneath feet for 御劍飛行
+    // Hand-painted Yunlang sword beneath feet for Qingxiao 御劍飛行
     this.surfSword = this.add
       .image(420, this.GROUND_Y, 'vfx_qingxiao_sword')
       .setScale(0.32)
@@ -314,17 +383,19 @@ export class BattleScene extends Phaser.Scene {
 
     const moveX = this.inputManager.getMoveX();
     const speed = this.charCfg.baseStats.moveSpeed;
+    const runKey = `${this.activeCharId}_run`;
+    const idleKey = `${this.activeCharId}_idle`;
 
     if (moveX !== 0) {
       this.playerBody.setVelocityX(moveX * speed);
       this.facing = moveX > 0 ? 1 : -1;
       this.playerSprite.setFlipX(this.facing < 0);
-      if (onFloor && this.playerSprite.anims.currentAnim?.key !== 'run') {
+      if (onFloor && this.playerSprite.anims.currentAnim?.key !== runKey) {
         this.playHeroAnim('run', -1);
       }
     } else {
       this.playerBody.setVelocityX(0);
-      if (onFloor && this.playerSprite.anims.currentAnim?.key !== 'idle') {
+      if (onFloor && this.playerSprite.anims.currentAnim?.key !== idleKey) {
         this.playHeroAnim('idle', -1);
       }
     }
@@ -333,40 +404,70 @@ export class BattleScene extends Phaser.Scene {
   private handleActions(now: number, onFloor: boolean): void {
     if (this.isHurt) return;
 
-    // Ultimate: 天光雲影滄瀾興
-    if (this.energy >= this.maxEnergy && this.inputManager.consumeAction('ult', now)) {
-      this.performUltimate();
+    // Tag-Team Switch (Q / E / HUD switch button)
+    if (
+      now >= this.switchReadyAt &&
+      now >= this.ultHoverUntil &&
+      this.inputManager.consumeAction('switch', now)
+    ) {
+      this.performTagSwitch(now);
       return;
     }
 
-    // Dash: 御劍疾行 (cancels attack recovery)
+    // Ultimate
+    if (this.energy >= this.maxEnergy && this.inputManager.consumeAction('ult', now)) {
+      if (this.activeCharId === 'huohua') {
+        this.performHuohuaUltimate();
+      } else {
+        this.performUltimate();
+      }
+      return;
+    }
+
+    // Dash (cancels attack recovery)
     if (now >= this.dashReadyAt && this.inputManager.consumeAction('dash', now)) {
       this.performDash(now);
       return;
     }
 
-    // Jump: 御劍躍起 (double jump)
+    // Jump (double jump)
     if (this.jumpCount < 2 && this.inputManager.consumeAction('jump', now)) {
       this.isAttacking = false;
       this.playerBody.setVelocityY(-this.charCfg.baseStats.jumpForce);
       this.jumpCount += 1;
       this.playHeroAnim('jump', 0);
       this.soundMgr.playDash();
-      this.spawnRingVfx(this.playerX, this.playerBody.bottom - 10, 0x5eead4);
+      this.spawnRingVfx(
+        this.playerX,
+        this.playerBody.bottom - 10,
+        this.activeCharId === 'huohua' ? 0xfb7185 : 0x5eead4
+      );
       if (onFloor) {
         this.spawnGroundDust(this.playerX, this.GROUND_Y, 5, 42);
       }
       return;
     }
 
-    // Skill 1: 浮聲一剎（行罰／凌霄）
-    if (now >= this.s1ReadyAt && this.inputManager.consumeAction('skill1', now)) {
+    // Skill 1
+    if (this.activeCharId === 'huohua') {
+      const inStream = now < this.livestreamUntil;
+      if ((inStream || now >= this.s1ReadyAt) && this.inputManager.consumeAction('skill1', now)) {
+        this.performHuohuaSkill1(now);
+        return;
+      }
+    } else if (now >= this.s1ReadyAt && this.inputManager.consumeAction('skill1', now)) {
       this.performSkill1(now, onFloor);
       return;
     }
 
-    // Skill 2: 曇體仙身 (unlocked by dual gauges OR dev CD ready) / while active -> 天鈞蕩煞
+    // Skill 2
     if (this.inputManager.consumeAction('skill2', now)) {
+      if (this.activeCharId === 'huohua') {
+        if (this.punchline >= 10 || now >= this.s2ReadyAt) {
+          this.performHuohuaSkill2(now);
+        }
+        return;
+      }
       if (now < this.spiritActiveUntil) {
         this.performTianJunFinisher();
         return;
@@ -378,22 +479,34 @@ export class BattleScene extends Phaser.Scene {
       }
     }
 
-    // Hold Attack -> if 曇體仙身 active: 天鈞蕩煞; if 琴心+劍韻 full: 重擊·弦劍變身; else 踏劍升空 / 凌空墜劍
+    // Hold Attack (0.35s)
     if (!this.isAttacking && this.inputManager.isHeavyAttackTriggered(now)) {
-      if (now < this.spiritActiveUntil) {
-        this.performTianJunFinisher();
-      } else if (this.qinHeart >= 100 && this.swordSoul >= 100) {
-        this.performSkill2(now);
-      } else {
-        this.performHeavyAttack(onFloor);
+      if (this.activeCharId === 'qingxiao') {
+        if (now < this.spiritActiveUntil) {
+          this.performTianJunFinisher();
+          return;
+        }
+        if (this.qinHeart >= 100 && this.swordSoul >= 100) {
+          this.performSkill2(now);
+          return;
+        }
       }
+      this.performHeavyAttack(onFloor);
       return;
     }
 
-    // Normal Attack -> Perfect Dodge Counter / Aerial 1-3 / Ground 1-4
+    // Normal Attack -> Perfect Dodge Counter / Aerial / Ground
     if (!this.isAttacking && this.inputManager.consumeAction('attack', now)) {
       if (this.bulletTimeUntil > now) {
         this.performDodgeCounter(now);
+      } else if (this.activeCharId === 'huohua') {
+        if (now < this.livestreamUntil) {
+          this.performHuohuaEnhancedAttack(now);
+        } else if (!onFloor) {
+          this.performAerialAttack(now);
+        } else {
+          this.performHuohuaNormalAttack(now);
+        }
       } else if (!onFloor) {
         this.performAerialAttack(now);
       } else {
@@ -1039,9 +1152,528 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
+  // ==================== 雙人切人系統（Tag-Team: 清宵 ⇄ 火花） ====================
+  private performTagSwitch(now: number): void {
+    this.switchReadyAt = now + this.switchCooldownMs;
+    const outgoingId = this.activeCharId;
+    const incomingId: CharacterId = outgoingId === 'qingxiao' ? 'huohua' : 'qingxiao';
+
+    // 1) Save outgoing state
+    this.party[outgoingId] = {
+      hp: this.hp,
+      maxHp: this.maxHp,
+      energy: this.energy,
+      s1ReadyAt: this.s1ReadyAt,
+      s2ReadyAt: this.s2ReadyAt,
+    };
+
+    // 2) Fire Outgoing Outro Skill (延奏退場)
+    if (outgoingId === 'qingxiao') {
+      this.triggerOutroSkill();
+      this.outroDmgMult = 1.15;
+      this.outroBuffUntil = now + 10000;
+      this.outroBuffLabel = '✦ 弦歌不絕：全傷害 +15%';
+    } else {
+      this.livestreamUntil = 0;
+      this.trapStacks = 0;
+      this.soundMgr.playSwordSummon();
+      this.spawnGoldenRuneCircle(this.playerX, this.GROUND_Y - 6, 0.9, true, 700);
+      this.spawnRingVfx(this.playerX, this.playerCenterY, 0xfb7185);
+      this.outroDmgMult = 1.3;
+      this.outroBuffUntil = now + 8000;
+      this.outroBuffLabel = '✦ 下播通知：暴傷＋穿透 +30%';
+    }
+
+    // 3) Swap active character & textures cleanly
+    this.activeCharId = incomingId;
+    const next = this.party[incomingId];
+    this.hp = next.hp;
+    this.maxHp = next.maxHp;
+    this.energy = next.energy;
+    this.s1ReadyAt = next.s1ReadyAt;
+    this.s2ReadyAt = next.s2ReadyAt;
+
+    this.isAttacking = false;
+    this.isDashing = false;
+    this.isHurt = false;
+    this.attackComboStep = 0;
+    this.airComboStep = 0;
+    this.playerSprite.setTexture(`hero_${incomingId}`);
+    this.immortalAuraSprite.setTexture(`hero_${incomingId}`).setVisible(false);
+    if (this.immortalFxActive) {
+      this.playerSprite.postFX?.clear();
+      this.immortalFxActive = false;
+    }
+
+    // 4) Fire Incoming Intro Skill (變奏入場)
+    this.spawnGroundDust(this.playerX, this.GROUND_Y, 8, 70);
+    this.cameras.main.flash(140, incomingId === 'huohua' ? 255 : 180, incomingId === 'huohua' ? 140 : 245, 220);
+    if (incomingId === 'qingxiao') {
+      this.triggerIntroSkill();
+    } else {
+      this.triggerHuohuaIntroSkill();
+    }
+  }
+
+  private triggerHuohuaIntroSkill(): void {
+    this.autoFaceNearestEnemy();
+    this.playHeroAnim('skill1', 0);
+    this.soundMgr.playSwordSummon();
+    this.game.events.emit('hud:banner', '變奏・流量變現！');
+    this.spawnJadeInkSlash(this.playerX + this.facing * 70, this.playerCenterY, 0xfb7185, 1.35, -12);
+    this.spawnRingVfx(this.playerX + this.facing * 60, this.playerCenterY, 0xfacc15);
+    this.checkMeleeHit(210, 68, 22, this.facing * 150, -220, 65);
+    this.punchline = Math.min(20, this.punchline + 2);
+    this.energy = Math.min(this.maxEnergy, this.energy + 20);
+  }
+
+  // ==================== 火花（huohua）專屬戰鬥狀態機 ====================
+  /** 火花常態 4 段：《啞火了嗎》 */
+  private performHuohuaNormalAttack(now: number): void {
+    this.autoFaceNearestEnemy();
+    this.isAttacking = true;
+
+    if (now > this.attackComboWindowUntil) {
+      this.attackComboStep = 0;
+    }
+    this.attackComboStep = (this.attackComboStep % 4) + 1;
+    this.attackComboWindowUntil = now + 820;
+
+    const step = this.attackComboStep;
+    const isFinisher = step === 4;
+    if (step === 1) {
+      this.playerBody.setVelocityX(this.facing * 50);
+    } else if (step === 2) {
+      this.playerBody.setVelocityX(this.facing * 280);
+    } else if (step === 3) {
+      this.playerBody.setVelocity(this.facing * 160, -180);
+    } else {
+      this.playerBody.setVelocityX(-this.facing * 150);
+    }
+
+    const animKey = `atk${step}` as HeroAnimKey;
+    const dmg = step === 1 ? 32 : step === 2 ? 38 : step === 3 ? 44 : 54;
+    const tough = isFinisher ? 20 : 11;
+
+    this.playHeroAnim(
+      animKey,
+      0,
+      {
+        1: () => this.soundMgr.playSlash(step),
+        2: () => {
+          if (step === 1) {
+            this.spawnRingVfx(this.playerX + this.facing * 55, this.playerCenterY - 6, 0xfb7185);
+            this.spawnFlyingSword(
+              this.playerX + this.facing * 38,
+              this.playerCenterY - 10,
+              this.facing * 720,
+              0,
+              false,
+              26,
+              8,
+              25,
+              0xffffff,
+              0.24
+            );
+          } else if (step === 2) {
+            this.spawnJadeInkSlash(this.playerX + this.facing * 68, this.playerCenterY, 0xfb7185, 1.12, -16);
+          } else if (step === 3) {
+            this.spawnJadeInkSlash(this.playerX + this.facing * 70, this.playerCenterY - 4, 0xfb7185, 1.18, -22);
+            this.spawnJadeInkSlash(this.playerX + this.facing * 70, this.playerCenterY + 6, 0xfacc15, 1.18, 22);
+          } else {
+            this.spawnRingVfx(this.playerX + this.facing * 65, this.playerCenterY - 4, 0xfacc15);
+            for (const a of [-0.31, 0, 0.31]) {
+              this.spawnFlyingSword(
+                this.playerX + this.facing * 45,
+                this.playerCenterY - 8,
+                Math.cos(a) * this.facing * 760,
+                Math.sin(a) * 420,
+                false,
+                30,
+                8,
+                22,
+                0xffffff,
+                0.26
+              );
+            }
+          }
+
+          const hit = this.checkMeleeHit(
+            165,
+            dmg,
+            tough,
+            this.facing * (isFinisher ? 200 : 100),
+            step === 2 ? -130 : isFinisher ? -150 : -40,
+            isFinisher ? 70 : 30
+          );
+          if (hit) {
+            this.punchline = Math.min(20, this.punchline + (isFinisher ? 2 : 1));
+          }
+        },
+      },
+      () => {
+        this.isAttacking = false;
+      }
+    );
+  }
+
+  /** 火花結界內強化普攻：《百花齊放，勝者獨享！》 */
+  private performHuohuaEnhancedAttack(_now: number): void {
+    this.autoFaceNearestEnemy();
+    this.isAttacking = true;
+    const stacks = this.trapStacks;
+    this.trapStacks = 0;
+    this.livestreamUntil = 0;
+
+    const encoreMult = this.encoreBuff ? 2 : 1;
+    if (this.encoreBuff) this.encoreBuff = false;
+    const mult = (1 + stacks * 0.2) * encoreMult;
+
+    this.game.events.emit(
+      'hud:banner',
+      encoreMult > 1
+        ? `安可熱度 ×200%・百花齊放 (${stacks}層)！`
+        : `百花齊放，勝者獨享！(${stacks}層)`
+    );
+
+    this.playHeroAnim(
+      'atk4',
+      0,
+      {
+        1: () => {
+          this.soundMgr.playSwordSummon();
+          this.spawnGoldenRuneCircle(this.playerX + this.facing * 58, this.playerCenterY - 12, 0.55, false, 400);
+        },
+        2: () => {
+          this.soundMgr.playBreak();
+          this.cameraZoomPunch(1.09, 110);
+          this.cameras.main.shake(180, 0.012);
+          this.spawnJadeInkSlash(this.playerX + this.facing * 78, this.playerCenterY, 0xfacc15, 1.5, -10);
+          this.checkMeleeHit(250, Math.round(95 * mult), 32, this.facing * 220, -220, 95);
+
+          // Launch 2 + stacks bouncing firework rockets
+          const rockets = Math.min(8, 2 + stacks);
+          for (let i = 0; i < rockets; i++) {
+            this.time.delayedCall(i * 55, () => {
+              if (!this.scene.isActive()) return;
+              this.spawnFlyingSword(
+                this.playerX + this.facing * 40,
+                this.playerCenterY - 35 + Phaser.Math.Between(-24, 24),
+                this.facing * 680,
+                Phaser.Math.Between(-140, 80),
+                true,
+                Math.round(24 * encoreMult),
+                6,
+                16,
+                0xffffff,
+                0.26
+              );
+            });
+          }
+        },
+      },
+      () => {
+        this.isAttacking = false;
+      }
+    );
+  }
+
+  /** 火花戰技一：《尖叫！火星花連線中》／結界內無 CD 連點《互動陷阱》 */
+  private performHuohuaSkill1(now: number): void {
+    this.autoFaceNearestEnemy();
+    const inStream = now < this.livestreamUntil;
+
+    if (!inStream) {
+      this.s1ReadyAt = now + this.s1CooldownMs;
+      this.livestreamUntil = now + 8000;
+      this.trapStacks = 1;
+      this.isAttacking = true;
+      this.game.events.emit('hud:banner', '尖叫！火星花連線中！');
+
+      this.playHeroAnim(
+        'skill1',
+        0,
+        {
+          1: () => {
+            this.soundMgr.playSwordSummon();
+            this.spawnGoldenRuneCircle(this.playerX + this.facing * 54, this.playerCenterY - 18, 0.56, false, 520);
+          },
+          2: () => {
+            this.spawnRingVfx(this.playerX, this.playerCenterY, 0xfb7185);
+            this.checkMeleeHit(220, 48, 18, this.facing * 140, -100, 50);
+            this.punchline = Math.min(20, this.punchline + 3);
+            this.triggerHuohuaTrapEffect();
+          },
+        },
+        () => {
+          this.isAttacking = false;
+        }
+      );
+      return;
+    }
+
+    // Inside livestream: rapid-tap 互動陷阱 (consumes 1 爆點 or 12 energy, max 10 stacks)
+    if (this.trapStacks >= 10) return;
+    if (this.sparkPoint > 0) {
+      this.sparkPoint -= 1;
+    } else if (this.energy >= 12) {
+      this.energy -= 12;
+    } else {
+      this.game.events.emit('hud:banner', '爆點 / 能量不足，按 拍手 結算百花齊放！');
+      return;
+    }
+
+    this.trapStacks += 1;
+    this.playHeroAnim('skill1', 0);
+    this.soundMgr.playSlash(2);
+    this.spawnRingVfx(this.playerX + this.facing * 40, this.playerCenterY - 24, 0xfacc15);
+    this.triggerHuohuaTrapEffect();
+  }
+
+  private triggerHuohuaTrapEffect(): void {
+    if (Math.random() < 0.45) {
+      // 【紅紅火火】
+      this.punchline = Math.min(20, this.punchline + 2);
+      this.energy = Math.min(this.maxEnergy, this.energy + 20);
+      this.game.events.emit('hud:banner', `互動陷阱・紅紅火火！(疊層 ${this.trapStacks})`);
+    } else {
+      // 【恍恍惚惚】
+      this.punchline = Math.min(20, this.punchline + 1);
+      this.game.events.emit('hud:banner', `互動陷阱・恍恍惚惚！(疊層 ${this.trapStacks})`);
+      for (let i = 0; i < 2; i++) {
+        this.time.delayedCall(i * 75, () => {
+          if (!this.scene.isActive()) return;
+          this.spawnFlyingSword(
+            this.playerX + this.facing * 35,
+            this.playerCenterY - 40 + i * 24,
+            this.facing * 640,
+            -80,
+            true,
+            26,
+            8,
+            18,
+            0xffffff,
+            0.25
+          );
+        });
+      }
+    }
+  }
+
+  /** 火花技能二（歡愉技）：《訊號溢出：好戲返場！》 */
+  private performHuohuaSkill2(now: number): void {
+    this.autoFaceNearestEnemy();
+    this.s2ReadyAt = now + this.s2CooldownMs;
+    this.isAttacking = true;
+    this.isInvulnerable = true;
+
+    const gainedSpark = Math.min(2, Math.max(1, Math.floor(this.punchline / 10)));
+    const encoreMult = this.encoreBuff ? 2 : 1;
+    if (this.encoreBuff) this.encoreBuff = false;
+
+    this.game.events.emit(
+      'hud:banner',
+      encoreMult > 1 ? '安可熱度 ×200%・訊號溢出：好戲返場！' : '訊號溢出：好戲返場！'
+    );
+
+    this.playHeroAnim(
+      'skill2',
+      0,
+      {
+        1: () => {
+          this.soundMgr.playUltimate();
+          this.cameras.main.flash(180, 255, 120, 160);
+          this.spawnGoldenRuneCircle(this.playerX, this.playerCenterY, 0.75, false, 480, 7, 0.8);
+        },
+        2: () => {
+          this.cameraZoomPunch(1.1, 120);
+          this.cameras.main.shake(220, 0.014);
+          this.checkMeleeHit(380, Math.round(65 * encoreMult), 28, this.facing * 180, -240, 85);
+          this.sparkPoint = Math.min(4, this.sparkPoint + gainedSpark);
+
+          for (let i = 0; i < 8; i++) {
+            this.time.delayedCall(i * 48, () => {
+              if (!this.scene.isActive()) return;
+              this.spawnFlyingSword(
+                this.playerX + Phaser.Math.Between(-60, 60),
+                this.playerCenterY - Phaser.Math.Between(35, 110),
+                this.facing * 720,
+                Phaser.Math.Between(-120, 120),
+                true,
+                Math.round(24 * encoreMult),
+                5,
+                14,
+                0xffffff,
+                0.24
+              );
+            });
+          }
+        },
+      },
+      () => {
+        this.isAttacking = false;
+        this.isInvulnerable = false;
+      }
+    );
+  }
+
+  /** 火花終結技：《萬我狂歡，鏡頭不要停》4 節拍鎖幀演出 */
+  private performHuohuaUltimate(): void {
+    this.autoFaceNearestEnemy();
+    const now = this.time.now;
+    this.energy = 0;
+    this.isDashing = false;
+    this.isAttacking = true;
+    this.isInvulnerable = true;
+    this.encoreBuff = true;
+    this.punchline = Math.min(20, this.punchline + 4);
+    this.sparkPoint = Math.min(4, this.sparkPoint + 2);
+    this.ultHoverUntil = now + 2550;
+
+    // Beat 1: Cut-in locked on F0
+    this.setHeroStaticFrame('ult', 0);
+    this.soundMgr.playUltimate();
+    this.game.events.emit(
+      'hud:cutin',
+      '萬我狂歡，鏡頭不要停',
+      '花花世界迷人眼，今天也要像火花一樣耀眼哦～',
+      'cutin_huohua_ult'
+    );
+    this.triggerHitstop(720);
+    this.cameras.main.flash(300, 255, 140, 180);
+
+    const stageVeil = this.add
+      .rectangle(
+        this.cameras.main.scrollX + this.scale.width / 2,
+        this.cameras.main.scrollY + this.scale.height / 2,
+        this.scale.width + 600,
+        this.scale.height + 400,
+        0x2a0818,
+        0.58
+      )
+      .setDepth(5)
+      .setScrollFactor(0);
+    this.tweens.add({
+      targets: stageVeil,
+      alpha: 0,
+      delay: 2450,
+      duration: 500,
+      onComplete: () => stageVeil.destroy(),
+    });
+
+    const getEnemyTargetX = () =>
+      this.enemy.state !== 'dead' ? this.enemy.sprite.x : this.playerX + this.facing * 280;
+
+    let originX = this.playerX - this.facing * 122;
+    let originY = this.GROUND_Y - 295;
+
+    this.time.delayedCall(740, () => {
+      if (!this.scene.isActive()) return;
+      this.setHeroStaticFrame('ult', 1);
+    });
+
+    const arrayedRockets: Array<{ obj: Phaser.GameObjects.Image; x: number; y: number }> = [];
+    this.time.delayedCall(1050, () => {
+      if (!this.scene.isActive()) return;
+      originX = this.playerX - this.facing * 122;
+      originY = this.playerCenterY - 128;
+      const tx = getEnemyTargetX();
+      const ty = this.GROUND_Y - 36;
+
+      this.soundMgr.playSwordSummon();
+      this.spawnGoldenRuneCircle(originX, originY, 1.0, false, 1100, 7, 0.78);
+
+      for (let i = 0; i < 12; i++) {
+        const col = (i % 6) - 2.5;
+        const row = Math.floor(i / 6);
+        const sx = originX + col * 26 - this.facing * row * 28;
+        const sy = originY + (row - 0.5) * 34 + Math.abs(col) * 5;
+
+        const preview = this.add
+          .image(sx, sy, 'vfx_huohua_sword')
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setDepth(8)
+          .setAlpha(0)
+          .setScale(0.12);
+
+        preview.setRotation(Math.atan2(ty - sy, tx - sx));
+        this.tweens.add({
+          targets: preview,
+          alpha: 1,
+          scale: 0.28,
+          delay: i * 28,
+          duration: 180,
+          ease: 'Back.easeOut',
+        });
+        arrayedRockets.push({ obj: preview, x: sx, y: sy });
+      }
+    });
+
+    this.time.delayedCall(1650, () => {
+      if (!this.scene.isActive()) return;
+      this.setHeroStaticFrame('ult', 2);
+      const tx = getEnemyTargetX();
+      const ty = this.GROUND_Y - 36;
+      arrayedRockets.forEach((entry, idx) => {
+        this.time.delayedCall(idx * 26, () => {
+          entry.obj.destroy();
+          if (!this.scene.isActive()) return;
+          if (idx % 2 === 0) this.soundMgr.playSlash(3);
+          const dx = tx + Phaser.Math.Between(-45, 45) - entry.x;
+          const dy = ty - entry.y;
+          const len = Math.hypot(dx, dy) || 1;
+          this.spawnFlyingSword(
+            entry.x,
+            entry.y,
+            (dx / len) * 1040,
+            (dy / len) * 1040,
+            false,
+            32,
+            8,
+            16,
+            0xffffff,
+            0.28
+          );
+        });
+      });
+    });
+
+    this.time.delayedCall(2000, () => {
+      if (!this.scene.isActive()) return;
+      this.spawnColossalUltimateSword(originX - this.facing * 20, originY - 15, getEnemyTargetX());
+    });
+
+    this.time.delayedCall(2280, () => {
+      if (!this.scene.isActive()) return;
+      this.setHeroStaticFrame('ult', 3);
+    });
+
+    this.time.delayedCall(2180, () => {
+      if (!this.scene.isActive()) return;
+      const tx = getEnemyTargetX();
+      this.soundMgr.playBreak();
+      this.cameras.main.flash(260, 255, 190, 200);
+      this.cameras.main.shake(340, 0.022);
+      this.cameraZoomPunch(1.14, 160);
+      this.spawnGoldenRuneCircle(tx, this.GROUND_Y - 6, 1.35);
+      this.spawnGiantSwordQiAura(tx + this.facing * 18, this.GROUND_Y, 920);
+      this.spawnGroundDust(tx, this.GROUND_Y, 12, 115);
+      this.spawnRingVfx(tx, this.GROUND_Y - 36, 0xfb7185);
+      const elationMult = 1 + this.punchline * 0.04;
+      this.checkMeleeHit(460, Math.round(175 * elationMult), 58, this.facing * 260, -320, 140);
+    });
+
+    this.time.delayedCall(2550, () => {
+      this.isAttacking = false;
+      this.isInvulnerable = false;
+    });
+  }
+
   private updateSurfSword(now: number, onFloor: boolean): void {
+    const isQingxiao = this.activeCharId === 'qingxiao';
     const active =
-      !onFloor || this.isDashing || now < this.spiritActiveUntil || now < this.ultHoverUntil;
+      isQingxiao &&
+      (!onFloor || this.isDashing || now < this.spiritActiveUntil || now < this.ultHoverUntil);
     this.surfSword.setVisible(active);
     if (!active) return;
 
@@ -1111,13 +1743,13 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  /** Hand-painted diagonal colossal jade greatsword plunging from the exact behind-head origin */
+  /** Hand-painted diagonal colossal ultimate weapon plunging from the exact behind-head origin */
   private spawnColossalUltimateSword(startX: number, startY: number, targetX: number): void {
     const endX = targetX + this.facing * 18;
     const endY = this.GROUND_Y + 14;
 
     const sword = this.add
-      .image(startX, startY, 'vfx_qingxiao_giant_sword')
+      .image(startX, startY, `vfx_${this.activeCharId}_giant_sword`)
       .setOrigin(0.5, 1.0)
       .setScale(0.9)
       .setBlendMode(Phaser.BlendModes.ADD)
@@ -1158,7 +1790,7 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  /** Hand-painted golden Taoist Bagua rune ring (true horizontal perspective spin via squashed container) */
+  /** Hand-painted magic rune circle (true horizontal perspective spin via squashed container) */
   private spawnGoldenRuneCircle(
     x: number,
     y: number,
@@ -1176,7 +1808,7 @@ export class BattleScene extends Phaser.Scene {
       .setAlpha(peakAlpha);
 
     const ring = this.add
-      .image(0, 0, 'vfx_qingxiao_rune_ring')
+      .image(0, 0, `vfx_${this.activeCharId}_rune_ring`)
       .setBlendMode(Phaser.BlendModes.ADD);
     container.add(ring);
 
@@ -1371,7 +2003,7 @@ export class BattleScene extends Phaser.Scene {
     this.checkMeleeHit(220, 85, 24, this.facing * 120, -100, 65);
   }
 
-  /** Hand-painted Yunlang flying spirit sword projectile */
+  /** Hand-painted flying projectile (Yunlang sword for Qingxiao / Clapper rocket for Huohua) */
   private spawnFlyingSword(
     x: number,
     y: number,
@@ -1385,7 +2017,7 @@ export class BattleScene extends Phaser.Scene {
     scale: number
   ): void {
     const sprite = this.add
-      .image(x, y, 'vfx_qingxiao_sword')
+      .image(x, y, `vfx_${this.activeCharId}_sword`)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(16)
       .setScale(scale)
@@ -1489,9 +2121,11 @@ export class BattleScene extends Phaser.Scene {
     kbY: number,
     hitstopMs: number
   ): void {
+    const teamMult = this.time.now < this.outroBuffUntil ? this.outroDmgMult : 1;
+    const boosted = Math.round(damage * teamMult);
     const isParry = this.enemy.isParryable();
     const result = this.enemy.takeHit(
-      isParry ? Math.round(damage * 1.6) : damage,
+      isParry ? Math.round(boosted * 1.6) : boosted,
       isParry ? 50 : toughnessDamage,
       kbX,
       kbY,
@@ -1771,19 +2405,20 @@ export class BattleScene extends Phaser.Scene {
     scale: number,
     angleDeg = 0
   ): void {
+    const slashKey = `vfx_${this.activeCharId}_slash`;
     const vfx = this.add
-      .sprite(x, y, 'vfx_qingxiao_slash', 0)
+      .sprite(x, y, slashKey, 0)
       .setDepth(16)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setFlipX(this.facing < 0)
       .setScale(0.95 * scale)
       .setAngle(this.facing * angleDeg);
 
-    if (color === 0xfef08a) {
+    if (this.activeCharId === 'qingxiao' && color === 0xfef08a) {
       vfx.setTint(0xfff3b0);
     }
 
-    vfx.play('vfx_qingxiao_slash_anim');
+    vfx.play(`${slashKey}_anim`);
     vfx.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
       vfx.destroy();
     });
@@ -1809,13 +2444,13 @@ export class BattleScene extends Phaser.Scene {
       .sprite(
         this.playerSprite.x,
         this.playerSprite.y,
-        'hero',
+        `hero_${this.activeCharId}`,
         this.playerSprite.frame.name
       )
       .setOrigin(0.5, this.FEET_ORIGIN_Y)
       .setScale(this.playerSprite.scaleX, this.playerSprite.scaleY)
       .setFlipX(this.playerSprite.flipX)
-      .setTint(0x5eead4)
+      .setTint(this.activeCharId === 'huohua' ? 0xfb7185 : 0x5eead4)
       .setAlpha(0.45)
       .setDepth(8);
 
@@ -1857,16 +2492,39 @@ export class BattleScene extends Phaser.Scene {
     this.ground.add(groundRect);
   }
 
-  /** Apply data-driven non-uniform keyframe durations from characters.json */
-  private applyAnimTimings(): void {
-    const timingsMap = this.charCfg.animTimings as Record<string, number[]> | undefined;
-    if (!timingsMap) return;
-    for (const [key, durations] of Object.entries(timingsMap)) {
-      const anim = this.anims.get(key);
-      if (!anim) continue;
-      for (let i = 0; i < Math.min(anim.frames.length, durations.length); i++) {
-        anim.frames[i].duration = durations[i];
+  /** Register namespaced animations (${charId}_${tag}) from Aseprite JSON + per-character animTimings */
+  private registerCharacterAnims(charId: CharacterId): void {
+    const texKey = `hero_${charId}`;
+    const ase = this.cache.json.get(`ase_${charId}`) as {
+      frames: Array<{ filename: string; duration: number }>;
+      meta: { frameTags: Array<{ name: string; from: number; to: number }> };
+    };
+    if (!ase || !ase.meta?.frameTags) return;
+
+    const timingsMap = charactersData[charId].animTimings as Record<string, number[]> | undefined;
+
+    for (const tag of ase.meta.frameTags) {
+      const animKey = `${charId}_${tag.name}`;
+      if (this.anims.exists(animKey)) continue;
+      const customDurations = timingsMap?.[tag.name];
+      const frames: Phaser.Types.Animations.AnimationFrame[] = [];
+      for (let i = tag.from; i <= tag.to; i++) {
+        const entry = ase.frames[i];
+        if (!entry) continue;
+        const localIdx = i - tag.from;
+        frames.push({
+          key: texKey,
+          frame: entry.filename,
+          duration: customDurations?.[localIdx] ?? entry.duration ?? 90,
+        });
       }
+      if (frames.length === 0) continue;
+      this.anims.create({
+        key: animKey,
+        frames,
+        frameRate: 10,
+        repeat: tag.name === 'idle' || tag.name === 'run' ? -1 : 0,
+      });
     }
   }
 
@@ -1876,7 +2534,8 @@ export class BattleScene extends Phaser.Scene {
     this.playerSprite.off(Phaser.Animations.Events.ANIMATION_COMPLETE);
     this.playerSprite.anims.stop();
     this.playerSprite.setScale(this.BASE_SCALE);
-    const anim = this.anims.get(key);
+    const animKey = `${this.activeCharId}_${key}`;
+    const anim = this.anims.get(animKey);
     if (!anim || anim.frames.length === 0) return;
     const clamped = Phaser.Math.Clamp(frameIdx, 0, anim.frames.length - 1);
     this.playerSprite.setFrame(anim.frames[clamped].textureFrame);
@@ -1889,7 +2548,9 @@ export class BattleScene extends Phaser.Scene {
     frameHooks?: Record<number, () => void>,
     onComplete?: () => void
   ): void {
-    const resolved = this.anims.exists(key) ? key : 'idle';
+    const namespaced = `${this.activeCharId}_${key}`;
+    const fallback = `${this.activeCharId}_idle`;
+    const resolved = this.anims.exists(namespaced) ? namespaced : fallback;
     this.playerSprite.off(Phaser.Animations.Events.ANIMATION_UPDATE);
     this.playerSprite.off(Phaser.Animations.Events.ANIMATION_COMPLETE);
     this.playerSprite.setScale(this.BASE_SCALE);
@@ -1925,7 +2586,18 @@ export class BattleScene extends Phaser.Scene {
 
   private emitHudSnapshot(): void {
     const now = this.time.now;
+    const standbyId: CharacterId = this.activeCharId === 'qingxiao' ? 'huohua' : 'qingxiao';
+    const standby = this.party[standbyId];
+    const outroRemain = Math.max(0, this.outroBuffUntil - now);
+
     const snapshot: HudSnapshot = {
+      activeCharId: this.activeCharId,
+      activeName: this.charCfg.name,
+      standbyCharId: standbyId,
+      standbyName: charactersData[standbyId].name,
+      standbyHp: standby.hp,
+      standbyMaxHp: standby.maxHp,
+      switchRemainMs: Math.max(0, this.switchReadyAt - now),
       hp: this.hp,
       maxHp: this.maxHp,
       energy: this.energy,
@@ -1939,6 +2611,22 @@ export class BattleScene extends Phaser.Scene {
       swordSoul: this.swordSoul,
       heartSwordIntent: this.heartSwordIntent,
       tianQingBuff: this.tianQingBuff,
+      punchline: this.punchline,
+      sparkPoint: this.sparkPoint,
+      livestreamRemainMs: Math.max(0, this.livestreamUntil - now),
+      trapStacks: this.trapStacks,
+      encoreBuff: this.encoreBuff,
+      outroBuffText: outroRemain > 0 ? this.outroBuffLabel : '',
+      outroBuffRemainMs: outroRemain,
+      hudLabels: {
+        attackLabel: this.charCfg.hud.attackLabel,
+        dashLabel: this.charCfg.hud.dashLabel,
+        jumpLabel: this.charCfg.hud.jumpLabel,
+        skill1Label: this.charCfg.hud.skill1Label,
+        skill2Label: this.charCfg.hud.skill2Label,
+        skill2ActiveLabel: this.charCfg.hud.skill2ActiveLabel,
+        ultLabel: this.charCfg.hud.ultLabel,
+      },
       combo: this.combo,
     };
     this.game.events.emit('hud:update', snapshot);

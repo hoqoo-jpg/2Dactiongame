@@ -34,6 +34,11 @@ export class HUDScene extends Phaser.Scene {
   private intentFill!: Phaser.GameObjects.Rectangle;
   private intentText!: Phaser.GameObjects.Text;
   private tianQingBadge!: Phaser.GameObjects.Text;
+  private outroBadge!: Phaser.GameObjects.Text;
+
+  private switchBtnBg!: Phaser.GameObjects.Rectangle;
+  private switchBtnLabel!: Phaser.GameObjects.Text;
+  private switchBtnSub!: Phaser.GameObjects.Text;
 
   private comboText!: Phaser.GameObjects.Text;
   private controlsHint!: Phaser.GameObjects.Text;
@@ -119,6 +124,44 @@ export class HUDScene extends Phaser.Scene {
       })
       .setVisible(false);
 
+    this.outroBadge = this.add
+      .text(0, 0, '', {
+        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#fef08a',
+        backgroundColor: '#2d1424',
+        padding: { x: 6, y: 2 },
+      })
+      .setVisible(false);
+
+    // Interactive Tag-Team Switch Pill (touchable on iPhone + Q/E on PC)
+    this.switchBtnBg = this.add
+      .rectangle(0, 0, 128, 44, 0x161b2e, 0.88)
+      .setStrokeStyle(2.5, 0xfb7185, 0.95)
+      .setInteractive({ useHandCursor: true });
+    this.switchBtnLabel = this.add
+      .text(0, 0, '⇄ 切換 火花', {
+        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+      })
+      .setOrigin(0.5);
+    this.switchBtnSub = this.add
+      .text(0, 0, 'Q 變奏切人', {
+        fontFamily: 'monospace',
+        fontSize: '10px',
+        color: '#fda4af',
+      })
+      .setOrigin(0.5);
+    this.switchBtnBg.on('pointerdown', () => {
+      this.switchBtnBg.setScale(0.93);
+      this.game.events.emit('hud:action', 'switch');
+    });
+    this.switchBtnBg.on('pointerup', () => this.switchBtnBg.setScale(1));
+    this.switchBtnBg.on('pointerout', () => this.switchBtnBg.setScale(1));
+
     // Top-center Banner
     this.bannerText = this.add
       .text(640, 110, '', {
@@ -148,7 +191,7 @@ export class HUDScene extends Phaser.Scene {
       .text(
         1240,
         74,
-        'PC: A/D移動 | Space御劍 | J化弦為劍(長按重擊) | K疾行(時停反擊) | U浮聲 | I仙身/蕩煞 | O滄瀾',
+        'PC: A/D移動 | Space跳 | J攻(長按重擊) | K閃避 | U技1 | I技2 | O大招 | Q切人',
         {
           fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
           fontSize: '12px',
@@ -169,8 +212,10 @@ export class HUDScene extends Phaser.Scene {
 
     this.game.events.on('hud:update', (snap: HudSnapshot) => this.applySnapshot(snap));
     this.game.events.on('hud:banner', (msg: string) => this.showBanner(msg));
-    this.game.events.on('hud:cutin', (title: string, subtitle: string) =>
-      this.showUltCutIn(title, subtitle)
+    this.game.events.on(
+      'hud:cutin',
+      (title: string, subtitle: string, textureKey?: string) =>
+        this.showUltCutIn(title, subtitle, textureKey)
     );
   }
 
@@ -211,6 +256,13 @@ export class HUDScene extends Phaser.Scene {
     this.intentFill.setPosition(safe.left + 2, resY);
     this.intentText.setPosition(safe.left + 4, resY + 9);
     this.tianQingBadge.setPosition(safe.left + 2, resY + 26);
+    this.outroBadge.setPosition(safe.left + 2, resY + 46);
+
+    const swX = safe.left + 382;
+    const swY = safe.top + 32;
+    this.switchBtnBg.setPosition(swX, swY);
+    this.switchBtnLabel.setPosition(swX, swY - 6);
+    this.switchBtnSub.setPosition(swX, swY + 11);
 
     this.bannerText.setPosition(width / 2, safe.top + 88);
     this.comboText.setPosition(width - safe.right, safe.top + 10);
@@ -352,40 +404,75 @@ export class HUDScene extends Phaser.Scene {
   }
 
   private applySnapshot(snap: HudSnapshot): void {
+    const isHuohua = snap.activeCharId === 'huohua';
     const hpRatio = Phaser.Math.Clamp(snap.hp / snap.maxHp, 0, 1);
     this.hpFill.setSize(296 * hpRatio, 12);
-    this.hpText.setText(`清宵  HP ${snap.hp} / ${snap.maxHp}`);
+    this.hpFill.setFillStyle(isHuohua ? 0xfb7185 : 0x06d6a0);
+    this.hpText.setText(`${snap.activeName}  HP ${snap.hp} / ${snap.maxHp}`);
 
     const enRatio = Phaser.Math.Clamp(snap.energy / snap.maxEnergy, 0, 1);
     this.energyFill.setSize(256 * enRatio, 8);
     this.energyText.setText(
       snap.energy >= snap.maxEnergy
-        ? '天光雲影滄瀾興 READY! (O)'
+        ? isHuohua
+          ? '萬我狂歡 READY! (O)'
+          : '天光雲影滄瀾興 READY! (O)'
         : `共鳴能量 ${snap.energy} / ${snap.maxEnergy}`
     );
 
-    const inImmortal = snap.spiritRemainMs > 0;
-    this.qinBg.setVisible(!inImmortal);
-    this.qinFill.setVisible(!inImmortal);
-    this.qinText.setVisible(!inImmortal);
-    this.soulBg.setVisible(!inImmortal);
-    this.soulFill.setVisible(!inImmortal);
-    this.soulText.setVisible(!inImmortal);
+    // Tag-Team switch button state
+    const switchReady = snap.switchRemainMs <= 0;
+    this.switchBtnBg
+      .setAlpha(switchReady ? 0.92 : 0.5)
+      .setStrokeStyle(2.5, snap.standbyCharId === 'huohua' ? 0xfb7185 : 0x5eead4, 0.95);
+    this.switchBtnLabel.setText(`⇄ ${snap.standbyName}`);
+    this.switchBtnSub.setText(
+      switchReady
+        ? `HP ${snap.standbyHp} (Q)`
+        : `${(snap.switchRemainMs / 1000).toFixed(1)}s`
+    );
 
-    this.intentBg.setVisible(inImmortal);
-    this.intentFill.setVisible(inImmortal);
-    this.intentText.setVisible(inImmortal);
+    const inImmortal = !isHuohua && snap.spiritRemainMs > 0;
+    const inStream = isHuohua && snap.livestreamRemainMs > 0;
+    const showSpecialBar = inImmortal || inStream;
+
+    this.qinBg.setVisible(!showSpecialBar);
+    this.qinFill.setVisible(!showSpecialBar);
+    this.qinText.setVisible(!showSpecialBar);
+    this.soulBg.setVisible(!showSpecialBar);
+    this.soulFill.setVisible(!showSpecialBar);
+    this.soulText.setVisible(!showSpecialBar);
+
+    this.intentBg.setVisible(showSpecialBar);
+    this.intentFill.setVisible(showSpecialBar);
+    this.intentText.setVisible(showSpecialBar);
 
     if (inImmortal) {
+      this.intentFill.setFillStyle(0x38bdf8);
       this.intentFill.setSize(256 * Phaser.Math.Clamp(snap.heartSwordIntent / 100, 0, 1), 8);
       this.intentText.setText(
         snap.heartSwordIntent >= 100
           ? '心劍意滿！按 蕩煞 / 長按斬 施放天鈞蕩煞'
           : `曇體仙身 ${(snap.spiritRemainMs / 1000).toFixed(1)}s  |  心劍意 ${snap.heartSwordIntent}/100`
       );
+    } else if (inStream) {
+      this.intentFill.setFillStyle(0xfb7185);
+      this.intentFill.setSize(256 * Phaser.Math.Clamp(snap.trapStacks / 10, 0, 1), 8);
+      this.intentText.setText(
+        `火星花連線 ${(snap.livestreamRemainMs / 1000).toFixed(1)}s  |  互動 ${snap.trapStacks}/10  爆點 ${snap.sparkPoint}`
+      );
+    } else if (isHuohua) {
+      this.qinFill.setFillStyle(0xfb7185);
+      this.qinFill.setSize(120 * Phaser.Math.Clamp(snap.punchline / 20, 0, 1), 6);
+      this.qinText.setText(`笑點 ${snap.punchline}/20`);
+      this.soulFill.setFillStyle(0xfacc15);
+      this.soulFill.setSize(120 * Phaser.Math.Clamp(snap.sparkPoint / 4, 0, 1), 6);
+      this.soulText.setText(`爆點 ${snap.sparkPoint}/4`);
     } else {
+      this.qinFill.setFillStyle(0xfef08a);
       this.qinFill.setSize(120 * Phaser.Math.Clamp(snap.qinHeart / 100, 0, 1), 6);
       this.qinText.setText(`琴心 ${snap.qinHeart}`);
+      this.soulFill.setFillStyle(0x5eead4);
       this.soulFill.setSize(120 * Phaser.Math.Clamp(snap.swordSoul / 100, 0, 1), 6);
       this.soulText.setText(
         snap.qinHeart >= 100 && snap.swordSoul >= 100
@@ -394,24 +481,59 @@ export class HUDScene extends Phaser.Scene {
       );
     }
 
-    this.tianQingBadge.setVisible(snap.tianQingBuff);
+    if (isHuohua && snap.encoreBuff) {
+      this.tianQingBadge.setText('✦ 安可熱度：下次百花齊放 / 好戲返場 +100%').setVisible(true);
+    } else if (!isHuohua && snap.tianQingBuff) {
+      this.tianQingBadge.setText('✦ 天清：下次重擊 / 弦劍 / 天鈞蕩煞 +100%').setVisible(true);
+    } else {
+      this.tianQingBadge.setVisible(false);
+    }
+
+    if (snap.outroBuffRemainMs > 0 && snap.outroBuffText) {
+      this.outroBadge
+        .setText(`${snap.outroBuffText} (${(snap.outroBuffRemainMs / 1000).toFixed(1)}s)`)
+        .setVisible(true);
+    } else {
+      this.outroBadge.setVisible(false);
+    }
+
     this.comboText.setText(snap.combo > 0 ? `${snap.combo} HIT` : '');
 
     for (const b of this.buttons) {
-      if (b.action === 'skill1') {
+      if (b.action === 'attack') {
+        b.label.setText(inStream ? '百花' : snap.hudLabels.attackLabel);
+      } else if (b.action === 'dash') {
+        b.label.setText(snap.hudLabels.dashLabel);
+      } else if (b.action === 'jump') {
+        b.label.setText(snap.hudLabels.jumpLabel);
+      } else if (b.action === 'skill1') {
+        b.label.setText(inStream ? '互動' : snap.hudLabels.skill1Label);
+        b.circle.setStrokeStyle(inStream ? 4 : 3, inStream ? 0xfacc15 : b.baseColor, 0.95);
         b.subLabel.setText(
-          snap.s1RemainMs > 0 ? `${(snap.s1RemainMs / 1000).toFixed(1)}s` : ''
+          inStream
+            ? `${snap.trapStacks}/10`
+            : snap.s1RemainMs > 0
+              ? `${(snap.s1RemainMs / 1000).toFixed(1)}s`
+              : ''
         );
       } else if (b.action === 'skill2') {
-        if (inImmortal) {
-          b.label.setText('蕩煞');
+        if (isHuohua) {
+          b.label.setText(snap.hudLabels.skill2Label);
+          const ready = snap.punchline >= 10 || snap.s2RemainMs <= 0;
+          b.circle.setStrokeStyle(snap.punchline >= 10 ? 4 : 3, snap.punchline >= 10 ? 0xfacc15 : b.baseColor, 0.95);
+          b.circle.setAlpha(ready ? 1 : 0.55);
+          b.subLabel.setText(
+            snap.punchline >= 10 ? '返場!' : snap.s2RemainMs > 0 ? `${(snap.s2RemainMs / 1000).toFixed(1)}s` : ''
+          );
+        } else if (inImmortal) {
+          b.label.setText(snap.hudLabels.skill2ActiveLabel);
           b.subLabel.setText(
             snap.heartSwordIntent >= 100 ? 'READY' : `${(snap.spiritRemainMs / 1000).toFixed(0)}s`
           );
           b.circle.setStrokeStyle(4, 0xfef08a, 1);
           b.circle.setAlpha(1);
         } else {
-          b.label.setText('仙身');
+          b.label.setText(snap.hudLabels.skill2Label);
           const dualReady = snap.qinHeart >= 100 && snap.swordSoul >= 100;
           const cdReady = snap.s2RemainMs <= 0;
           const canActivate = dualReady || cdReady;
@@ -422,6 +544,7 @@ export class HUDScene extends Phaser.Scene {
           );
         }
       } else if (b.action === 'ult') {
+        b.label.setText(snap.hudLabels.ultLabel);
         const ready = snap.energy >= snap.maxEnergy;
         b.circle.setAlpha(ready ? 1 : 0.45);
         b.label.setAlpha(ready ? 1 : 0.6);
@@ -441,7 +564,7 @@ export class HUDScene extends Phaser.Scene {
     });
   }
 
-  private showUltCutIn(title: string, subtitle: string): void {
+  private showUltCutIn(title: string, subtitle: string, textureKey = 'cutin_qingxiao_ult'): void {
     const w = this.scale.width;
     const h = this.scale.height;
     const cy = h * 0.44;
@@ -453,8 +576,8 @@ export class HUDScene extends Phaser.Scene {
     const items: Phaser.GameObjects.GameObject[] = [bg];
 
     let maskGfx: Phaser.GameObjects.Graphics | null = null;
-    if (this.textures.exists('cutin_qingxiao_ult')) {
-      const art = this.add.image(w / 2, cy, 'cutin_qingxiao_ult');
+    if (this.textures.exists(textureKey)) {
+      const art = this.add.image(w / 2, cy, textureKey);
       const scale = Math.max(w / 1280, bandH / 360);
       art.setScale(scale);
       maskGfx = this.make.graphics({});

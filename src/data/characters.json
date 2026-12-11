@@ -54,5 +54,61 @@
       "airAttackFallSpeed": 45,
       "maxFallSpeed": 480
     }
+  },
+  "huohua": {
+    "id": "huohua",
+    "name": "火花",
+    "faction": "HSR",
+    "element": "Fire",
+    "weapon": "拍手器自拍手杖",
+    "baseStats": {
+      "maxHp": 960,
+      "atk": 140,
+      "moveSpeed": 375,
+      "jumpForce": 640,
+      "maxEnergy": 100
+    },
+    "assets": {
+      "atlasImage": "assets/characters/huohua/sprite-sheet-alpha.png",
+      "atlasJson": "assets/characters/huohua/aseprite.json",
+      "cutin": "assets/cutins/huohua_ult.png",
+      "vfxSlash": "assets/vfx/huohua_slash.png",
+      "vfxSword": "assets/vfx/huohua_projectile.png",
+      "vfxGiantSword": "assets/vfx/huohua_giant_firework.png",
+      "vfxRuneRing": "assets/vfx/huohua_stream_ring.png"
+    },
+    "hud": {
+      "attackLabel": "拍手",
+      "dashLabel": "閃現",
+      "jumpLabel": "跳躍",
+      "skill1Label": "連線",
+      "skill2Label": "返場",
+      "skill2ActiveLabel": "返場",
+      "ultLabel": "狂歡",
+      "ultTitle": "萬我狂歡，鏡頭不要停",
+      "ultSubtitle": "花花世界迷人眼，今天也要像火花一樣耀眼哦～"
+    },
+    "skills": {
+      "skill1CdMs": 8000,
+      "skill2CdMs": 10000,
+      "immortalDurationMs": 8000,
+      "dashCdMs": 500
+    },
+    "animTimings": {
+      "atk1": [45, 55, 105, 120],
+      "atk2": [45, 55, 105, 120],
+      "atk3": [50, 60, 115, 130],
+      "atk4": [60, 75, 140, 160],
+      "skill1": [65, 90, 150, 110],
+      "skill2": [85, 140, 210, 135],
+      "hurt": [60, 80, 60, 50]
+    },
+    "airPhysics": {
+      "airGravityScale": 0.92,
+      "airAttackGravityScale": 0.42,
+      "immortalGravityScale": 0.28,
+      "airAttackFallSpeed": 65,
+      "maxFallSpeed": 560
+    }
   }
 }

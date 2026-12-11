@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 
-export type ActionName = 'attack' | 'jump' | 'dash' | 'skill1' | 'skill2' | 'ult';
+export type ActionName = 'attack' | 'jump' | 'dash' | 'skill1' | 'skill2' | 'ult' | 'switch';
 
 interface BufferedAction {
   action: ActionName;
@@ -17,6 +17,7 @@ export class InputManager {
     skill1: Phaser.Input.Keyboard.Key[];
     skill2: Phaser.Input.Keyboard.Key[];
     ult: Phaser.Input.Keyboard.Key[];
+    switch: Phaser.Input.Keyboard.Key[];
   };
 
   private virtualMoveX = 0;
@@ -54,6 +55,10 @@ export class InputManager {
       skill1: [kb.addKey(Phaser.Input.Keyboard.KeyCodes.U)],
       skill2: [kb.addKey(Phaser.Input.Keyboard.KeyCodes.I)],
       ult: [kb.addKey(Phaser.Input.Keyboard.KeyCodes.O)],
+      switch: [
+        kb.addKey(Phaser.Input.Keyboard.KeyCodes.Q),
+        kb.addKey(Phaser.Input.Keyboard.KeyCodes.E),
+      ],
     };
   }
 
@@ -76,6 +81,7 @@ export class InputManager {
     checkJustDown(this.keys.skill1, 'skill1');
     checkJustDown(this.keys.skill2, 'skill2');
     checkJustDown(this.keys.ult, 'ult');
+    checkJustDown(this.keys.switch, 'switch');
 
     // Prune expired buffered inputs
     this.buffer = this.buffer.filter((b) => b.expiresAt >= now);
