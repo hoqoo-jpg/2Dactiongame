@@ -43,6 +43,8 @@ export class HUDScene extends Phaser.Scene {
   private comboText!: Phaser.GameObjects.Text;
   private controlsHint!: Phaser.GameObjects.Text;
   private bannerText!: Phaser.GameObjects.Text;
+  private liveBorder!: Phaser.GameObjects.Rectangle;
+  private livePill!: Phaser.GameObjects.Text;
 
   private joyBase!: Phaser.GameObjects.Arc;
   private joyThumb!: Phaser.GameObjects.Arc;
@@ -162,6 +164,33 @@ export class HUDScene extends Phaser.Scene {
     this.switchBtnBg.on('pointerup', () => this.switchBtnBg.setScale(1));
     this.switchBtnBg.on('pointerout', () => this.switchBtnBg.setScale(1));
 
+    // Full-screen neon livestream border frame (Huohua S1 火星花連線)
+    this.liveBorder = this.add
+      .rectangle(640, 360, 1272, 712, 0x000000, 0)
+      .setStrokeStyle(6, 0xfb7185, 0.92)
+      .setDepth(1)
+      .setVisible(false);
+    this.livePill = this.add
+      .text(640, 18, '● LIVE  火星花連線中', {
+        fontFamily: 'system-ui, -apple-system, "Noto Sans TC", sans-serif',
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+        backgroundColor: '#e11d48',
+        padding: { x: 12, y: 4 },
+      })
+      .setOrigin(0.5, 0)
+      .setDepth(5)
+      .setVisible(false);
+    this.tweens.add({
+      targets: this.livePill,
+      alpha: { from: 1, to: 0.65 },
+      duration: 550,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+
     // Top-center Banner
     this.bannerText = this.add
       .text(640, 110, '', {
@@ -263,6 +292,11 @@ export class HUDScene extends Phaser.Scene {
     this.switchBtnBg.setPosition(swX, swY);
     this.switchBtnLabel.setPosition(swX, swY - 6);
     this.switchBtnSub.setPosition(swX, swY + 11);
+
+    this.liveBorder
+      .setPosition(width / 2, height / 2)
+      .setSize(Math.max(40, width - 8), Math.max(40, height - 8));
+    this.livePill.setPosition(width / 2, safe.top + 4);
 
     this.bannerText.setPosition(width / 2, safe.top + 88);
     this.comboText.setPosition(width - safe.right, safe.top + 10);
@@ -438,6 +472,9 @@ export class HUDScene extends Phaser.Scene {
     const inStream = isHuohua && snap.livestreamActive;
     const showSpecialBar = inImmortal || inStream;
 
+    this.liveBorder.setVisible(inStream);
+    this.livePill.setVisible(inStream);
+
     this.qinBg.setVisible(!showSpecialBar);
     this.qinFill.setVisible(!showSpecialBar);
     this.qinText.setVisible(!showSpecialBar);
@@ -483,10 +520,16 @@ export class HUDScene extends Phaser.Scene {
       );
     }
 
-    if (isHuohua && snap.encoreBuff) {
-      this.tianQingBadge.setText('✦ 安可熱度：下次百花齊放 / 好戲返場 +100%').setVisible(true);
+    if (isHuohua && snap.certifiedBanger) {
+      this.tianQingBadge
+        .setStyle({ color: '#fde047', backgroundColor: '#3b0724' })
+        .setText('✦ 好活當賞：百花齊放＆大招追加幕後花手煙火')
+        .setVisible(true);
     } else if (!isHuohua && snap.tianQingBuff) {
-      this.tianQingBadge.setText('✦ 天清：下次重擊 / 弦劍 / 天鈞蕩煞 +100%').setVisible(true);
+      this.tianQingBadge
+        .setStyle({ color: '#7dd3fc', backgroundColor: '#0c233a' })
+        .setText('✦ 天清：下次重擊 / 弦劍 / 天鈞蕩煞 +100%')
+        .setVisible(true);
     } else {
       this.tianQingBadge.setVisible(false);
     }

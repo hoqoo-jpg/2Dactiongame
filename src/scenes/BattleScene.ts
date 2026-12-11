@@ -31,7 +31,7 @@ export interface HudSnapshot {
   sparkPoint: number;
   livestreamActive: boolean;
   trapStacks: number;
-  encoreBuff: boolean;
+  certifiedBanger: boolean;
   outroBuffText: string;
   outroBuffRemainMs: number;
   hudLabels: {
@@ -121,13 +121,13 @@ export class BattleScene extends Phaser.Scene {
   private swordSoul = 0;
   private heartSwordIntent = 0;
 
-  // Huohua dual resource gauges: 笑點 (0..20) + 爆點 (0..4) + 無限時直播蓄力 + 互動疊層 (0..20) + 安可熱度
+  // Huohua dual resource gauges: 笑點 (0..20) + 爆點 (0..4) + 無限時直播蓄力 + 互動疊層 (0..20) + 天賦好活當賞
   private punchline = 0;
   private sparkPoint = 0;
   private livestreamActive = false;
   private nextAutoTrapAt = 0;
   private trapStacks = 0;
-  private encoreBuff = false;
+  private certifiedBanger = false;
 
   private facing: 1 | -1 = 1;
   private jumpCount = 0;
@@ -1328,7 +1328,7 @@ export class BattleScene extends Phaser.Scene {
     );
   }
 
-  /** 火花結界內強化普攻：《百花齊放，勝者獨享！》（結算全部 20 層並開始 4s S1 冷卻） */
+  /** 火花結界內強化普攻：《百花齊放，勝者獨享！》（結算全部 20 層＋滿屏彈跳煙火與五彩紙屑） */
   private performHuohuaEnhancedAttack(now: number): void {
     this.autoFaceNearestEnemy();
     this.isAttacking = true;
@@ -1337,16 +1337,8 @@ export class BattleScene extends Phaser.Scene {
     this.livestreamActive = false;
     this.s1ReadyAt = now + this.s1CooldownMs;
 
-    const encoreMult = this.encoreBuff ? 2 : 1;
-    if (this.encoreBuff) this.encoreBuff = false;
-    const mult = (1 + stacks * 0.2) * encoreMult;
-
-    this.game.events.emit(
-      'hud:banner',
-      encoreMult > 1
-        ? `安可熱度 ×200%・百花齊放 (${stacks}層)！`
-        : `百花齊放，勝者獨享！(${stacks}層)`
-    );
+    const mult = 1 + stacks * 0.2;
+    this.game.events.emit('hud:banner', `百花齊放，勝者獨享！(${stacks}層結算)`);
 
     this.playHeroAnim(
       'atk4',
@@ -1354,31 +1346,26 @@ export class BattleScene extends Phaser.Scene {
       {
         1: () => {
           this.soundMgr.playSwordSummon();
-          this.spawnGoldenRuneCircle(this.playerX + this.facing * 58, this.playerCenterY - 12, 0.55, false, 400);
+          this.spawnConfettiBurst(this.playerX, this.playerCenterY - 25, 14);
         },
         2: () => {
           this.soundMgr.playBreak();
           this.cameraZoomPunch(1.1, 120);
           this.cameras.main.shake(200, 0.013);
           this.spawnJadeInkSlash(this.playerX + this.facing * 78, this.playerCenterY, 0xfacc15, 1.5, -10);
+          this.spawnConfettiBurst(this.playerX + this.facing * 90, this.playerCenterY - 20, 22);
           this.checkMeleeHit(260, Math.round(95 * mult), 32, this.facing * 220, -220, 95);
 
-          // 天賦《幕後花手》：2 + trapStacks 次隨機歡愉煙火追擊
-          const rockets = Math.min(18, 2 + stacks);
-          for (let i = 0; i < rockets; i++) {
+          // 天賦《幕後花手》：持有好活當賞時，追加 2 + trapStacks 次拋物線彈跳煙火！
+          const bounces = this.certifiedBanger ? Math.min(20, 2 + stacks) : 2;
+          for (let i = 0; i < bounces; i++) {
             this.time.delayedCall(i * 42, () => {
               if (!this.scene.isActive()) return;
-              this.spawnFlyingSword(
-                this.playerX + this.facing * 40,
-                this.playerCenterY - 35 + Phaser.Math.Between(-28, 28),
-                this.facing * 700,
-                Phaser.Math.Between(-140, 80),
-                true,
-                Math.round(24 * encoreMult),
-                6,
-                15,
-                0xffffff,
-                0.26
+              this.spawnBouncingFirework(
+                this.playerX + this.facing * 32,
+                this.playerCenterY - 35,
+                24,
+                6
               );
             });
           }
@@ -1390,15 +1377,16 @@ export class BattleScene extends Phaser.Scene {
     );
   }
 
-  /** 火花戰技一：《尖叫！火星花連線中》（無限時蓄力，上限 20 層，長按每 120ms 自動連刷） */
+  /** 火花戰技一：《尖叫！火星花連線中》（全屏直播框＋五彩紙屑＋無限時 20 層連刷《互動陷阱》） */
   private performHuohuaSkill1(_now: number): void {
     this.autoFaceNearestEnemy();
 
     if (!this.livestreamActive) {
       this.livestreamActive = true;
+      this.certifiedBanger = true;
       this.trapStacks = 1;
       this.isAttacking = true;
-      this.game.events.emit('hud:banner', '尖叫！火星花連線中！');
+      this.game.events.emit('hud:banner', '● LIVE 尖叫！火星花連線中！');
 
       this.playHeroAnim(
         'skill1',
@@ -1406,7 +1394,7 @@ export class BattleScene extends Phaser.Scene {
         {
           1: () => {
             this.soundMgr.playSwordSummon();
-            this.spawnGoldenRuneCircle(this.playerX + this.facing * 54, this.playerCenterY - 18, 0.56, false, 520);
+            this.spawnConfettiBurst(this.playerX, this.playerCenterY - 36, 16);
           },
           2: () => {
             this.spawnRingVfx(this.playerX, this.playerCenterY, 0xfb7185);
@@ -1439,38 +1427,30 @@ export class BattleScene extends Phaser.Scene {
     this.trapStacks += 1;
     this.playHeroAnim('skill1', 0);
     this.soundMgr.playSlash(2);
-    this.spawnRingVfx(this.playerX + this.facing * 40, this.playerCenterY - 24, 0xfacc15);
+    this.spawnConfettiBurst(this.playerX, this.playerCenterY - 45, 8);
     this.triggerHuohuaTrapEffect();
   }
 
   private triggerHuohuaTrapEffect(): void {
-    if (Math.random() < 0.17) {
-      // 【紅紅火火】17%：笑點 +2 ＋ 回復 20 能量
+    const isRedHot = Math.random() < 0.17;
+    if (isRedHot) {
       this.punchline = Math.min(20, this.punchline + 2);
       this.energy = Math.min(this.maxEnergy, this.energy + 20);
-      this.game.events.emit('hud:banner', `互動・紅紅火火！(疊層 ${this.trapStacks}/20)`);
-      this.spawnRingVfx(this.playerX, this.playerCenterY - 20, 0xfacc15);
+      this.spawnPopTag(this.playerX, this.playerCenterY - 95, '👑 紅紅火火 +20能!', '#facc15');
     } else {
-      // 【恍恍惚惚】83%：笑點 +1
       this.punchline = Math.min(20, this.punchline + 1);
-      this.game.events.emit('hud:banner', `互動・恍恍惚惚！(疊層 ${this.trapStacks}/20)`);
+      this.spawnPopTag(this.playerX, this.playerCenterY - 95, `🐰 恍恍惚惚 (${this.trapStacks}/20)`, '#fb7185');
     }
   }
 
-  /** 火花技能二（歡愉技）：《訊號溢出：好戲返場！》（20 次高頻彈跳煙火＋穩定產 2 爆點） */
+  /** 火花技能二（歡愉技）：《訊號溢出：好戲返場！》（全屏 Glitch 故障藝術＋20 發拋物線彈跳煙火＋穩定 2 爆點） */
   private performHuohuaSkill2(now: number): void {
     this.autoFaceNearestEnemy();
     this.s2ReadyAt = now + this.s2CooldownMs;
     this.isAttacking = true;
     this.isInvulnerable = true;
 
-    const encoreMult = this.encoreBuff ? 2 : 1;
-    if (this.encoreBuff) this.encoreBuff = false;
-
-    this.game.events.emit(
-      'hud:banner',
-      encoreMult > 1 ? '安可熱度 ×200%・訊號溢出：好戲返場！' : '訊號溢出：好戲返場！'
-    );
+    this.game.events.emit('hud:banner', '訊號溢出：好戲返場！！');
 
     this.playHeroAnim(
       'skill2',
@@ -1478,31 +1458,27 @@ export class BattleScene extends Phaser.Scene {
       {
         1: () => {
           this.soundMgr.playUltimate();
-          this.cameras.main.flash(180, 255, 120, 160);
-          this.spawnGoldenRuneCircle(this.playerX, this.playerCenterY, 0.75, false, 480, 7, 0.8);
+          this.spawnGlitchEffect();
+          this.cameras.main.flash(180, 255, 110, 160);
         },
         2: () => {
           this.cameraZoomPunch(1.1, 120);
-          this.cameras.main.shake(240, 0.014);
-          this.checkMeleeHit(380, Math.round(65 * encoreMult), 28, this.facing * 180, -240, 85);
+          this.cameras.main.shake(240, 0.015);
+          this.spawnConfettiBurst(this.playerX, this.playerCenterY - 30, 24);
+          this.checkMeleeHit(380, 65, 28, this.facing * 180, -240, 85);
           this.sparkPoint = Math.min(4, this.sparkPoint + 2);
 
-          // 20 rapid high-frequency bouncing firework rockets (15ms bounce hitstop)
+          // 20 rapid chaotic bouncing parabolic firework bombs (15ms bounce hitstop)
           for (let i = 0; i < 20; i++) {
-            this.time.delayedCall(i * 36, () => {
+            this.time.delayedCall(i * 38, () => {
               if (!this.scene.isActive()) return;
               if (i % 3 === 0) this.soundMgr.playSlash(3);
-              this.spawnFlyingSword(
-                this.playerX + Phaser.Math.Between(-75, 75),
-                this.playerCenterY - Phaser.Math.Between(30, 125),
-                this.facing * 760,
-                Phaser.Math.Between(-150, 110),
-                true,
-                Math.round(22 * encoreMult),
-                2,
-                15,
-                0xffffff,
-                0.23
+              if (i % 6 === 0) this.spawnGlitchEffect();
+              this.spawnBouncingFirework(
+                this.playerX + Phaser.Math.Between(-90, 90),
+                this.playerCenterY - Phaser.Math.Between(35, 130),
+                22,
+                2
               );
             });
           }
@@ -1558,7 +1534,171 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  /** 火花終結技：《萬我狂歡，鏡頭不要停》4 節拍鎖幀＋全屏彩色彈幕＋幕後花手追擊 */
+  /** 火花專屬：五彩紙屑（Confetti）爆發 */
+  private spawnConfettiBurst(x: number, y: number, count = 16): void {
+    const colors = [0xef4444, 0xfb7185, 0xfacc15, 0xffffff, 0x38bdf8];
+    for (let i = 0; i < count; i++) {
+      const c = this.add
+        .rectangle(
+          x + Phaser.Math.Between(-24, 24),
+          y + Phaser.Math.Between(-16, 16),
+          Phaser.Math.Between(6, 11),
+          Phaser.Math.Between(4, 7),
+          colors[i % colors.length],
+          0.95
+        )
+        .setDepth(24);
+      const angle = Phaser.Math.FloatBetween(-Math.PI, 0);
+      const dist = Phaser.Math.Between(65, 190);
+      this.tweens.add({
+        targets: c,
+        x: c.x + Math.cos(angle) * dist,
+        y: c.y + Math.sin(angle) * dist + Phaser.Math.Between(40, 130),
+        angle: Phaser.Math.Between(-360, 360),
+        alpha: 0,
+        duration: Phaser.Math.Between(520, 880),
+        ease: 'Cubic.easeOut',
+        onComplete: () => c.destroy(),
+      });
+    }
+  }
+
+  /** 火花專屬：霓虹故障藝術掃描線（Glitch Bars） */
+  private spawnGlitchEffect(): void {
+    const w = this.scale.width;
+    const h = this.scale.height;
+    const colors = [0xfb7185, 0xfacc15, 0x22d3ee, 0xef4444];
+    for (let i = 0; i < 6; i++) {
+      const bar = this.add
+        .rectangle(
+          Phaser.Math.Between(0, w),
+          Phaser.Math.Between(60, h - 60),
+          Phaser.Math.Between(140, 420),
+          Phaser.Math.Between(3, 10),
+          colors[i % colors.length],
+          0.65
+        )
+        .setScrollFactor(0)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setDepth(27);
+      this.tweens.add({
+        targets: bar,
+        x: bar.x + Phaser.Math.Between(-120, 120),
+        alpha: 0,
+        duration: Phaser.Math.Between(90, 180),
+        onComplete: () => bar.destroy(),
+      });
+    }
+  }
+
+  /** 火花專屬：頭頂快閃禮物標籤 */
+  private spawnPopTag(x: number, y: number, text: string, color: string): void {
+    const tag = this.add
+      .text(x, y, text, {
+        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontSize: '16px',
+        fontStyle: 'bold',
+        color,
+        stroke: '#18181b',
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5)
+      .setDepth(28);
+    this.tweens.add({
+      targets: tag,
+      y: y - 48,
+      alpha: 0,
+      duration: 650,
+      ease: 'Cubic.easeOut',
+      onComplete: () => tag.destroy(),
+    });
+  }
+
+  /** 火花專屬：拋物線彈跳煙火炸彈（弧線升空→撞敵／撞地彈跳爆開彩紙） */
+  private spawnBouncingFirework(startX: number, startY: number, damage: number, breakDmg: number): void {
+    const tx =
+      this.enemy.state !== 'dead'
+        ? this.enemy.sprite.x + Phaser.Math.Between(-60, 60)
+        : this.playerX + this.facing * Phaser.Math.Between(140, 320);
+    const ty = this.GROUND_Y - Phaser.Math.Between(24, 72);
+
+    const bomb = this.add
+      .image(startX, startY, 'vfx_huohua_sword')
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setScale(0.22)
+      .setDepth(17);
+
+    const midX = (startX + tx) / 2;
+    const peakY = Math.min(startY, ty) - Phaser.Math.Between(110, 210);
+    const dur = Phaser.Math.Between(260, 380);
+
+    // Parabolic X + Y arc via tween counter
+    this.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: dur,
+      onUpdate: (tw) => {
+        if (!bomb.active) return;
+        const t = tw.getValue() ?? 0;
+        const inv = 1 - t;
+        const nx = inv * inv * startX + 2 * inv * t * midX + t * t * tx;
+        const ny = inv * inv * startY + 2 * inv * t * peakY + t * t * ty;
+        bomb.setRotation(Math.atan2(ny - bomb.y, nx - bomb.x));
+        bomb.setPosition(nx, ny);
+      },
+      onComplete: () => {
+        if (!bomb.active) return;
+        bomb.destroy();
+        if (!this.scene.isActive()) return;
+        this.spawnHitSpark(tx, ty, this.facing, false);
+        this.spawnRingVfx(tx, ty, Math.random() > 0.5 ? 0xfb7185 : 0xfacc15);
+        this.spawnConfettiBurst(tx, ty, 5);
+        if (this.enemy.state !== 'dead' && Math.abs(this.enemy.sprite.x - tx) <= 135) {
+          this.applyHitToEnemy(damage, breakDmg, this.facing * 45, -75, 15);
+        }
+      },
+    });
+  }
+
+  /** 火花專屬：正上方垂直重拍砸地的巨型黑白兔頭拍手煙火柱（與清宵斜劈巨劍徹底區隔） */
+  private spawnVerticalHuohuaHammer(targetX: number): void {
+    const pillar = this.add
+      .image(targetX, -40, 'vfx_huohua_giant_sword')
+      .setOrigin(0.5, 1.0)
+      .setScale(0.86)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(18);
+
+    this.tweens.add({
+      targets: pillar,
+      y: this.GROUND_Y + 14,
+      duration: 180,
+      ease: 'Expo.easeIn',
+      onComplete: () => {
+        this.tweens.add({
+          targets: pillar,
+          scaleX: 0.96,
+          scaleY: 0.82,
+          yoyo: true,
+          duration: 130,
+          repeat: 2,
+          onComplete: () => {
+            this.tweens.add({
+              targets: pillar,
+              alpha: 0,
+              scaleX: 1.18,
+              delay: 280,
+              duration: 520,
+              ease: 'Cubic.easeOut',
+              onComplete: () => pillar.destroy(),
+            });
+          },
+        });
+      },
+    });
+  }
+
+  /** 火花終結技：《萬我狂歡，鏡頭不要停》— 雙側舞台聚光燈＋彩色彈幕＋四面八方彈跳煙火＋正上方巨型兔頭重拍＋彩紙雨 */
   private performHuohuaUltimate(): void {
     this.autoFaceNearestEnemy();
     const now = this.time.now;
@@ -1566,7 +1706,6 @@ export class BattleScene extends Phaser.Scene {
     this.isDashing = false;
     this.isAttacking = true;
     this.isInvulnerable = true;
-    this.encoreBuff = true;
     this.punchline = Math.min(20, this.punchline + 2);
     this.sparkPoint = Math.min(4, this.sparkPoint + 2);
     this.ultHoverUntil = now + 2550;
@@ -1583,111 +1722,84 @@ export class BattleScene extends Phaser.Scene {
     this.triggerHitstop(720);
     this.cameras.main.flash(300, 255, 140, 180);
 
+    // Carnival crimson stage backdrop + sweeping dual neon spotlights
     const stageVeil = this.add
       .rectangle(
         this.cameras.main.scrollX + this.scale.width / 2,
         this.cameras.main.scrollY + this.scale.height / 2,
         this.scale.width + 600,
         this.scale.height + 400,
-        0x2a0818,
-        0.58
+        0x260616,
+        0.6
       )
       .setDepth(5)
       .setScrollFactor(0);
+
+    const leftSpot = this.add
+      .triangle(0, 0, 0, 0, 260, 780, -40, 780, 0xfb7185, 0.22)
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(6);
+    const rightSpot = this.add
+      .triangle(this.scale.width, 0, 0, 0, 40, 780, -260, 780, 0xfacc15, 0.22)
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(6);
+
+    this.tweens.add({ targets: leftSpot, angle: -24, yoyo: true, repeat: 2, duration: 550 });
+    this.tweens.add({ targets: rightSpot, angle: 24, yoyo: true, repeat: 2, duration: 550 });
     this.tweens.add({
-      targets: stageVeil,
+      targets: [stageVeil, leftSpot, rightSpot],
       alpha: 0,
-      delay: 2450,
-      duration: 500,
-      onComplete: () => stageVeil.destroy(),
+      delay: 2400,
+      duration: 480,
+      onComplete: () => {
+        stageVeil.destroy();
+        leftSpot.destroy();
+        rightSpot.destroy();
+      },
     });
 
     const getEnemyTargetX = () =>
-      this.enemy.state !== 'dead' ? this.enemy.sprite.x : this.playerX + this.facing * 280;
+      this.enemy.state !== 'dead' ? this.enemy.sprite.x : this.playerX + this.facing * 260;
 
-    let originX = this.playerX - this.facing * 122;
-    let originY = this.GROUND_Y - 295;
-
+    // Beat 2 (0.74s): F1 Livestream host + Danmaku flood + chaotic multi-angle bouncing firework carnival!
     this.time.delayedCall(740, () => {
       if (!this.scene.isActive()) return;
       this.setHeroStaticFrame('ult', 1);
       this.spawnLivestreamDanmaku();
+      this.spawnGlitchEffect();
+      this.spawnConfettiBurst(this.playerX, this.playerCenterY - 60, 24);
     });
 
-    const arrayedRockets: Array<{ obj: Phaser.GameObjects.Image; x: number; y: number }> = [];
     this.time.delayedCall(1050, () => {
       if (!this.scene.isActive()) return;
-      originX = this.playerX - this.facing * 122;
-      originY = this.playerCenterY - 128;
-      const tx = getEnemyTargetX();
-      const ty = this.GROUND_Y - 36;
-
       this.soundMgr.playSwordSummon();
-      this.spawnGoldenRuneCircle(originX, originY, 1.0, false, 1100, 7, 0.78);
-
+      const tx = getEnemyTargetX();
+      // Chaotic bouncing fireworks raining from left, top, and right around the enemy (NOT a neat sword row!)
       for (let i = 0; i < 12; i++) {
-        const col = (i % 6) - 2.5;
-        const row = Math.floor(i / 6);
-        const sx = originX + col * 26 - this.facing * row * 28;
-        const sy = originY + (row - 0.5) * 34 + Math.abs(col) * 5;
-
-        const preview = this.add
-          .image(sx, sy, 'vfx_huohua_sword')
-          .setBlendMode(Phaser.BlendModes.ADD)
-          .setDepth(8)
-          .setAlpha(0)
-          .setScale(0.12);
-
-        preview.setRotation(Math.atan2(ty - sy, tx - sx));
-        this.tweens.add({
-          targets: preview,
-          alpha: 1,
-          scale: 0.28,
-          delay: i * 28,
-          duration: 180,
-          ease: 'Back.easeOut',
+        this.time.delayedCall(i * 55, () => {
+          if (!this.scene.isActive()) return;
+          if (i % 3 === 0) this.soundMgr.playSlash(3);
+          const launchX = tx + Phaser.Math.Between(-320, 320);
+          const launchY = this.GROUND_Y - Phaser.Math.Between(240, 380);
+          this.spawnBouncingFirework(launchX, launchY, 30, 7);
         });
-        arrayedRockets.push({ obj: preview, x: sx, y: sy });
       }
     });
 
+    // Beat 3 (1.65s): F2 Climax downward smash + vertical colossal Bunny-Clapper Firework Pillar slam!
     this.time.delayedCall(1650, () => {
       if (!this.scene.isActive()) return;
       this.setHeroStaticFrame('ult', 2);
-      const tx = getEnemyTargetX();
-      const ty = this.GROUND_Y - 36;
-      arrayedRockets.forEach((entry, idx) => {
-        this.time.delayedCall(idx * 26, () => {
-          entry.obj.destroy();
-          if (!this.scene.isActive()) return;
-          if (idx % 2 === 0) this.soundMgr.playSlash(3);
-          const dx = tx + Phaser.Math.Between(-45, 45) - entry.x;
-          const dy = ty - entry.y;
-          const len = Math.hypot(dx, dy) || 1;
-          this.spawnFlyingSword(
-            entry.x,
-            entry.y,
-            (dx / len) * 1040,
-            (dy / len) * 1040,
-            false,
-            32,
-            8,
-            16,
-            0xffffff,
-            0.28
-          );
-        });
-      });
+      this.spawnGlitchEffect();
     });
 
     this.time.delayedCall(2000, () => {
       if (!this.scene.isActive()) return;
-      this.spawnColossalUltimateSword(originX - this.facing * 20, originY - 15, getEnemyTargetX());
-    });
-
-    this.time.delayedCall(2280, () => {
-      if (!this.scene.isActive()) return;
-      this.setHeroStaticFrame('ult', 3);
+      this.spawnVerticalHuohuaHammer(getEnemyTargetX());
     });
 
     this.time.delayedCall(2180, () => {
@@ -1698,20 +1810,30 @@ export class BattleScene extends Phaser.Scene {
       this.cameras.main.shake(340, 0.022);
       this.cameraZoomPunch(1.14, 160);
       this.spawnGoldenRuneCircle(tx, this.GROUND_Y - 6, 1.35);
-      this.spawnGiantSwordQiAura(tx + this.facing * 18, this.GROUND_Y, 920);
+      this.spawnGiantSwordQiAura(tx, this.GROUND_Y, 920);
       this.spawnGroundDust(tx, this.GROUND_Y, 12, 115);
-      this.spawnRingVfx(tx, this.GROUND_Y - 36, 0xfb7185);
+      this.spawnConfettiBurst(tx, this.GROUND_Y - 60, 34);
       const elationMult = 1 + this.punchline * 0.04;
       this.checkMeleeHit(460, Math.round(175 * elationMult), 58, this.facing * 260, -320, 140);
 
-      // 天賦《幕後花手》終結追加煙火追擊
-      for (let b = 0; b < 4; b++) {
-        this.time.delayedCall(b * 65, () => {
-          if (!this.scene.isActive()) return;
-          this.spawnHitSpark(tx + Phaser.Math.Between(-50, 50), this.GROUND_Y - Phaser.Math.Between(30, 90), this.facing, true);
-          this.checkMeleeHit(460, 24, 6, this.facing * 60, -80, 15);
-        });
+      // 天賦《幕後花手》：持有好活當賞時追加全屏歡愉煙火追擊
+      if (this.certifiedBanger) {
+        for (let b = 0; b < 5; b++) {
+          this.time.delayedCall(b * 60, () => {
+            if (!this.scene.isActive()) return;
+            this.spawnHitSpark(tx + Phaser.Math.Between(-65, 65), this.GROUND_Y - Phaser.Math.Between(30, 100), this.facing, true);
+            this.spawnConfettiBurst(tx + Phaser.Math.Between(-50, 50), this.GROUND_Y - 70, 6);
+            this.checkMeleeHit(460, 24, 6, this.facing * 60, -80, 15);
+          });
+        }
       }
+    });
+
+    // Beat 4 (2.28s): F3 V-sign curtain call
+    this.time.delayedCall(2280, () => {
+      if (!this.scene.isActive()) return;
+      this.setHeroStaticFrame('ult', 3);
+      this.spawnConfettiBurst(this.playerX, this.playerCenterY - 40, 16);
     });
 
     this.time.delayedCall(2550, () => {
@@ -2666,7 +2788,7 @@ export class BattleScene extends Phaser.Scene {
       sparkPoint: this.sparkPoint,
       livestreamActive: this.livestreamActive,
       trapStacks: this.trapStacks,
-      encoreBuff: this.encoreBuff,
+      certifiedBanger: this.certifiedBanger,
       outroBuffText: outroRemain > 0 ? this.outroBuffLabel : '',
       outroBuffRemainMs: outroRemain,
       hudLabels: {
