@@ -793,4 +793,14 @@ Standing in a clear side-facing combat stance with limbs and weapon separated fr
    * Phaser 3 的 `setTint()` 為相乘染色無法提亮角色；變身白髮／覺醒形態統一採用 **WebGL `postFX.addColorMatrix()`（`saturate -0.58`、`brightness 1.22`）＋ `addGlow(1.6)` ＋ `ADD` 疊加光暈層（`alpha 0.14 ± 0.05`）**（約 75% 溫潤仙光，不爆白、不蓋掉手繪線條）。
    * 場上法陣與特效保持克制（僅保留有明確空間語意的出劍口法陣與落點法陣），避免畫面雜亂。
 
+### 7. 商業 2D 動作遊戲「手繪圖集 ＋ 程式／Canvas／WebGL 後製」黃金分工標準
+參考市面上高質感 2D 動作遊戲（《朧村正》、《奧丁領域》、《蒼翼：混沌效應》、《Dead Cells》），單靠精靈圖集不夠立體、全靠 Canvas 繪圖又缺乏油畫筆觸；最佳實踐是**「3 層手繪資產 ＋ 1 層程式／WebGL 動態後製（Juice）」**：
+
+| 層級 | 負責內容 | 實作方式 | 目前進度 |
+| --- | --- | --- | --- |
+| **第 1 層：人物動作圖集** | 角色姿勢、神態、衣褶與手勢 | Nano Banana 3（`384×256`）＋ 幀驅動時間軸 | ✅ 清宵已完稿 |
+| **第 2 層：獨立物件／武器 VFX 圖集** | 飛劍、巨劍、八卦法陣、專屬投射物 | Nano Banana 3 純黑底單張 `ADD` 疊加 | ✅ 清宵已完稿 |
+| **第 3 層：攻擊刀光 VFX 圖集** | 揮斬弧光、水墨劍氣、命中爆花 | Nano Banana 3 `4×1` 純黑底 `ADD` 疊加 | ✅ 已有刀光（建議補 **通用命中火花 Hit-Spark**） |
+| **第 4 層：程式／Canvas／WebGL 動態後製（Juice）** | **打擊感與空間張力**：<br>• 命中頓幀（Hitstop）＋ 鏡頭震動／微縮放（Camera Zoom Punch）<br>• 敵人受擊閃白 2 幀 ＋ **受擊方向飛濺粒子／飄浮暴擊傷害數字**<br>• 角色衝刺／空中連段殘影（Ghost Trail）<br>• 動態幾何特效（琴弦光絲、衝擊擴散環、地面揚塵）<br>• WebGL `postFX`（變身 ColorMatrix／Glow、大招瞬間微模糊／暗角 Vignette） | Phaser 3 Graphics / ParticleEmitter / Tweens / WebGL `postFX`（零額外貼圖成本，跨角色全通用） | 🟡 已實裝一半（建議下一步補齊 **鏡頭微縮放、通用命中火花＋受擊火花粒子、傷害跳字強化、地面揚塵**） |
+
 > **合規與開源備註**：本專案角色取自《崩壞：星穹鐵道》與《鳴潮》現有 IP，公開展示或發布時請務必定位為**非營利免費同人二創作品**並遵守官方同人創作指引；若未來計畫商業化上架，只需替換 `/public/assets/` 與 `/src/data/` 即可無痛轉為原創 IP。

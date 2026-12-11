@@ -152,32 +152,33 @@
 
 ---
 
-## 三、 必殺技《天光雲影滄瀾興》3 節拍程式演出時間軸
+## 三、 必殺技《天光雲影滄瀾興》4 節拍鎖幀程式演出時間軸
 
-滿 `100` 共鳴能量按 `滄瀾` / `O` 觸發，播放 `ult`（`6` 幀），總時長 **`2.35s`**（期間清宵全程無敵）：
+滿 `100` 共鳴能量按 `滄瀾` / `O` 觸發（可取消普攻後搖，施放後獲得 **【天清】狀態：下一次重擊／重擊・弦劍／天鈞蕩煞傷害 +100%**），由 `setHeroStaticFrame('ult', idx)` 依 4 個演出節拍鎖幀同步，總時長 **`2.55s`**（期間清宵全程無敵）：
 
-| 節拍 | 時間區間 | 程式邏輯與畫面演出 | 判定與傷害 | 音效觸發 |
-| :--- | :--- | :--- | :--- | :--- |
-| **Beat 1：心鏡映劍** | `0.00s – 0.72s` | 觸發全場時停 `0.72s`；全屏滑入 `qingxiao_ult.png` 橫幅 Cut-in（主標「天光雲影滄瀾興」、副標「寒光，渡盡寰塵」）；戰場背景疊加深青水墨雲海遮罩 | 無（演出無敵幀） | 古琴五聲音階清越琶音 |
-| **Beat 2：御劍列陣** | `0.72s – 1.42s` | 時停解除；清宵**腳踏雲琅御劍騰空懸浮於半空**；於清宵**身後、略高於頭頂處**依序浮現 **`12` 柄青金雲琅飛劍**整齊列陣，劍尖直線斜角齊指地面敵人蓄勢 | 鎖定場上敵人地面座標 | 玉磬召劍和弦 |
-| **Beat 3：滄瀾劍雨** | `1.42s – 2.35s` | • `1.42s – 1.80s`：身後列陣的 `12` 柄飛劍沿直線斜角高速齊射貫穿地面敵人<br>• `1.82s`：於**身後同一處高空位置**凝聚召喚**超巨型青玉琉璃靈劍**，沿同一斜角直線俯衝貫穿敵人<br>• `1.98s`：巨劍轟然貫地並插地脈動停留 `0.85s`，炸開金色道家八卦符文陣＋雙層青金氣浪＋強震屏 | • 劍雨：`34 × 12`（破韌 `9 × 12`）<br>• 巨劍墜地：`165`（破韌 `56`） | 連續劍氣破空 → 破韌重低音轟鳴 |
+| 節拍 | 時間區間 | 鎖定精靈幀 | 程式邏輯與畫面演出 | 判定與傷害 | 音效觸發 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Beat 1：心鏡映劍** | `0.00s – 0.72s` | **`ult F0`（起手結印）** | 觸發全場時停 `0.72s`；全屏滑入 `qingxiao_ult.png` 橫幅 Cut-in（主標「天光雲影滄瀾興」、副標「寒光，渡盡寰塵」）；戰場背景疊加深青水墨雲海遮罩 | 無（演出無敵幀） | 古琴五聲音階清越琶音 |
+| **Beat 2：御劍列陣** | `0.74s – 1.65s` | **`ult F1`（騰空結陣蓄力）** | 時停解除；清宵**腳踏雲琅御劍騰空懸浮於半空**；`1.05s` 於清宵**身後、略高於頭頂處**展開豎立八卦大法陣並依序浮現 **`12` 柄青金雲琅飛劍**整齊列陣，劍尖直線斜角齊指地面敵人蓄勢 | 鎖定場上敵人地面座標 | 玉磬召劍和弦 |
+| **Beat 3：滄瀾劍雨** | `1.65s – 2.28s` | **`ult F2`（揮劍下斬爆發定格）** | • `1.65s`：身後列陣的 `12` 柄飛劍沿直線斜角高速齊射貫穿地面敵人<br>• `2.00s`：於**身後同一處高空位置**凝聚召喚**超巨型青玉琉璃靈劍**，沿同一斜角直線俯衝貫穿敵人<br>• `2.18s`：巨劍轟然貫地並插地脈動停留 `0.85s`，炸開敵方腳下金色道家八卦符文陣＋青金氣浪＋強震屏 | • 劍雨：`34 × 12`（破韌 `9 × 12`）<br>• 巨劍墜地：`165 × 心識鎖定倍率`（破韌 `56`） | 連續劍氣破空 → 破韌重低音轟鳴 |
+| **Beat 4：凌空收劍** | `2.28s – 2.55s` | **`ult F3`（凌空收招定格）** | 巨劍餘韻消散、水墨背景淡出，清宵收劍落地銜接後續「天清」增幅重擊 | 保留【天清】+100% 狀態 | 餘韻淡出 |
 
 ---
 
-## 四、 美術與 VFX 資產管線規格（精靈圖替換清單）
+## 四、 美術與 VFX 資產管線規格（精靈圖資產總表）
 
-### 4.1 現有與待生成資產總表
+### 4.1 已定稿資產總表
 
 | 資產項目 | 目標檔案路徑 | 規格與混合模式 | 目前狀態與製作標準 |
 | :--- | :--- | :--- | :--- |
-| **角色本體 8 動作圖集** | `public/assets/characters/qingxiao/sprite-sheet-alpha.png` | `384×256` × 38 幀（`aseprite.json`） | ✅ 已定稿（置中對齊、身高 `196–208px`） |
-| **執劍式新月刀光** | `public/assets/vfx/qingxiao_slash.png` | `1024×256`（`4×1` 幀，純黑底 `ADD`） | ✅ 已定稿（22 FPS 手繪水墨刀光） |
-| **必殺技 Cut-in 橫幅** | `public/assets/cutins/qingxiao_ult.png` | `1280×360` 橫幅插畫 | ✅ 已定稿 |
-| **雲琅飛劍／御劍精靈圖** | `public/assets/vfx/qingxiao_sword.png` | `512×128`（單張或 `2×1` 流光循環，**純黑底 `#000000` + `ADD` 疊加**，劍尖朝右 `0°`） | ⬜ **待生成**：用於腳下御劍、普攻 4 段劍氣、技能一追蹤飛劍及大招 `12` 柄列陣劍（程式透過 `setTint` 切換青藍／青金） |
-| **天鈞／滄瀾巨劍精靈圖** | `public/assets/vfx/qingxiao_giant_sword.png` | `512×1024`（直立高解析單張，**純黑底 `#000000` + `ADD` 疊加**，劍尖朝下，原點設於劍尖 `(0.5, 1.0)`） | ⬜ **待生成**：替換 `spawnVerticalTianJunSword()` 與 `spawnColossalUltimateSword()` 的程式向量圖形 |
-| **金色符文與水墨氣浪環** | `public/assets/vfx/qingxiao_rune_ring.png` | `512×512`（俯視正圓透視壓扁使用，**純黑底 `#000000` + `ADD` 疊加**） | ⬜ **待生成**：用於巨劍觸地展開的道家八卦符文陣與擴散氣浪 |
+| **角色本體 11 動作圖集** | `public/assets/characters/qingxiao/sprite-sheet-alpha.png` | `384×256` 黃金 11 排（`aseprite.json`） | ✅ **已定稿**：`idle`/`run`（Banana 3 無縫循環）＋ `atk1`/`atk3`/`atk4`/`skill1`/`skill2`/`ult`（Banana 3 4 幀起承轉合），已清空所有未引用尾格 |
+| **執劍式新月刀光** | `public/assets/vfx/qingxiao_slash.png` | `1024×256`（`4×1` 幀，純黑底 `ADD`） | ✅ **已定稿**（22 FPS 手繪水墨刀光） |
+| **必殺技 Cut-in 橫幅** | `public/assets/cutins/qingxiao_ult.png` | `1280×360` 橫幅插畫 | ✅ **已定稿** |
+| **雲琅飛劍／御劍精靈圖** | `public/assets/vfx/qingxiao_sword.png` | `512×155`（純黑底 `#000000` + `ADD`） | ✅ **已定稿**（腳下御劍、護體繞身飛劍、追蹤飛劍與大招 12 列陣劍） |
+| **天鈞／滄瀾巨劍精靈圖** | `public/assets/vfx/qingxiao_giant_sword.png` | `447×1024`（純黑底 `#000000` + `ADD`） | ✅ **已定稿**（原點設於劍尖 `(0.5, 1.0)`，落地脈動停留 `0.85s`） |
+| **金色符文與水墨氣浪環** | `public/assets/vfx/qingxiao_rune_ring.png` | `510×512`（純黑底 `#000000` + `ADD`） | ✅ **已定稿**（支援 `squashed` 透視平鋪與豎立展開兩種模式） |
 
-### 4.2 待補齊 VFX 資產 Nano Banana 生成提示詞（直接複製使用）
+### 4.2 參考 VFX 資產 Nano Banana 生成提示詞（供新角色仿造改寫）
 
 1. **雲琅飛劍精靈圖（`qingxiao_sword.png`）**：
    > `2D anime game VFX sprite asset isolated on a pure solid pitch-black background (#000000), horizontal orientation pointing strictly right. A slender, luminous jade-cyan and silver-white spirit sword with an ornate golden cloud-pattern crossguard, surrounded by sharp emerald-teal wind energy trails and subtle ink-wash wisps. High contrast glowing edges designed for additive blending (ADD mode), crisp vector-like anime linework, centered, no text, no floor, no background scenery.`
