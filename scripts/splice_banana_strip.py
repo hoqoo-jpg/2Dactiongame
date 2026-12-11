@@ -215,8 +215,13 @@ def splice_strip(
         atlas_img.paste(cell, (dfr["x"], dfr["y"]))
         print(f"[{state_name}] frame #{k} -> slot f{dst_start + k}: {pose.width}x{pose.height} -> {nw}x{nh} at ({ox},{oy})")
 
-    # Update aseprite.json frameTag range if Banana strip has fewer frames than original slot count
+    # Clear unused trailing cells & update aseprite.json frameTag range if Banana strip has fewer frames
     if num_frames < dst_max_count:
+        for k in range(num_frames, dst_max_count):
+            dfr = frames[dst_start + k]["frame"]
+            blank = Image.new("RGBA", (dfr["w"], dfr["h"]), (0, 0, 0, 0))
+            atlas_img.paste(blank, (dfr["x"], dfr["y"]))
+            print(f"[{state_name}] cleared unused trailing slot f{dst_start + k}")
         tag["to"] = dst_start + num_frames - 1
         print(f"Updated aseprite.json tag '{state_name}' range to {tag['from']}..{tag['to']}")
 
