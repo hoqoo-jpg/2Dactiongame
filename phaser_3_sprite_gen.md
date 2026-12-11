@@ -798,9 +798,9 @@ Standing in a clear side-facing combat stance with limbs and weapon separated fr
 
 | 層級 | 負責內容 | 實作方式 | 目前進度 |
 | --- | --- | --- | --- |
-| **第 1 層：人物動作圖集** | 角色姿勢、神態、衣褶與手勢 | Nano Banana 3（`384×256`）＋ 幀驅動時間軸 | ✅ 清宵已完稿 |
-| **第 2 層：獨立物件／武器 VFX 圖集** | 飛劍、巨劍、八卦法陣、專屬投射物 | Nano Banana 3 純黑底單張 `ADD` 疊加 | ✅ 清宵已完稿 |
-| **第 3 層：攻擊刀光 VFX 圖集** | 揮斬弧光、水墨劍氣、命中爆花 | Nano Banana 3 `4×1` 純黑底 `ADD` 疊加 | ✅ 已有刀光（建議補 **通用命中火花 Hit-Spark**） |
-| **第 4 層：程式／Canvas／WebGL 動態後製（Juice）** | **打擊感與空間張力**：<br>• 命中頓幀（Hitstop）＋ 鏡頭震動／微縮放（Camera Zoom Punch）<br>• 敵人受擊閃白 2 幀 ＋ **受擊方向飛濺粒子／飄浮暴擊傷害數字**<br>• 角色衝刺／空中連段殘影（Ghost Trail）<br>• 動態幾何特效（琴弦光絲、衝擊擴散環、地面揚塵）<br>• WebGL `postFX`（變身 ColorMatrix／Glow、大招瞬間微模糊／暗角 Vignette） | Phaser 3 Graphics / ParticleEmitter / Tweens / WebGL `postFX`（零額外貼圖成本，跨角色全通用） | 🟡 已實裝一半（建議下一步補齊 **鏡頭微縮放、通用命中火花＋受擊火花粒子、傷害跳字強化、地面揚塵**） |
+| **第 1 層：人物動作圖集** | 角色姿勢、神態、衣褶與手勢（含 `hurt` 受擊硬直、後續補 `death` 倒地） | Nano Banana 3（`384×256`）＋ 幀驅動時間軸 | ✅ 清宵已完稿（含 `hurt`） |
+| **第 2 層：獨立物件／武器 VFX 圖集** | **純淨高對比兵器／法陣本體**（外圍流動劍氣與火焰交由第 4 層動態生成，避免靜態貼圖感） | Nano Banana 3 純黑底單張 `ADD` 疊加 | ✅ 清宵已完稿 |
+| **第 3 層：攻擊刀光 VFX 圖集** | 揮斬弧光、水墨劍氣、命中爆花 | Nano Banana 3 `4×1` 純黑底 `ADD` 疊加 | ✅ 已有刀光 |
+| **第 4 層：程式／Canvas／WebGL 動態後製（Juice）** | **打擊感與動態氣場（跨角色通用）**：<br>• 命中頓幀（Hitstop）＋ 鏡頭震動／**衝擊微縮放（Camera Zoom Punch）**<br>• 敵人受擊閃白 2 幀 ＋ **受擊方向飛濺火花＋通用十字 Hit-Spark**<br>• **分級暴擊傷害跳字**（一般白字、增幅／暴擊金紅大字彈跳）<br>• **武器外圍動態氣場**（如巨劍落地時螺旋上升劍氣流與迸發火星）<br>• **地面揚塵與碎石**（起跳、落地、衝刺急停、巨劍砸地）<br>• 角色衝刺殘影（Ghost Trail）＋ WebGL `postFX`（變身 ColorMatrix／Glow） | Phaser 3 Graphics / Tweens / WebGL `postFX`（零額外貼圖成本，跨角色全通用） | ✅ 已全面實裝（通用底層） |
 
 > **合規與開源備註**：本專案角色取自《崩壞：星穹鐵道》與《鳴潮》現有 IP，公開展示或發布時請務必定位為**非營利免費同人二創作品**並遵守官方同人創作指引；若未來計畫商業化上架，只需替換 `/public/assets/` 與 `/src/data/` 即可無痛轉為原創 IP。

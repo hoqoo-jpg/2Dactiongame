@@ -33,7 +33,8 @@ type HeroAnimKey =
   | 'atk4'
   | 'skill1'
   | 'skill2'
-  | 'ult';
+  | 'ult'
+  | 'hurt';
 
 interface SpiritProjectile {
   gfx: Phaser.GameObjects.Image;
@@ -71,15 +72,17 @@ export class BattleScene extends Phaser.Scene {
   private combo = 0;
   private comboResetTimer = 0;
 
-  // Dual resource gauges: 琴心 + 劍魄 + 仙身期間 心劍意
+  // Dual resource gauges: 琴心 + 劍韻 + 仙身期間 心劍意
   private qinHeart = 0;
   private swordSoul = 0;
   private heartSwordIntent = 0;
 
   private facing: 1 | -1 = 1;
   private jumpCount = 0;
+  private wasOnFloor = true;
   private isDashing = false;
   private isAttacking = false;
+  private isHurt = false;
   private isInvulnerable = false;
   private attackComboStep = 0;
   private airComboStep = 0;
@@ -235,9 +238,13 @@ export class BattleScene extends Phaser.Scene {
 
     const onFloor = this.playerBody.blocked.down || this.playerBody.touching.down;
     if (onFloor) {
+      if (!this.wasOnFloor) {
+        this.spawnGroundDust(this.playerX, this.GROUND_Y, 6, 48);
+      }
       this.jumpCount = 0;
       this.airComboStep = 0;
     }
+    this.wasOnFloor = onFloor;
 
     // Hold mid-air sword-surfing levitation during ULT Beat 2 & Beat 3
     if (now < this.ultHoverUntil) {
@@ -290,7 +297,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private handleMovement(onFloor: boolean): void {
-    if (this.isDashing || this.isAttacking) return;
+    if (this.isDashing || this.isAttacking || this.isHurt) return;
 
     const moveX = this.inputManager.getMoveX();
     const speed = this.charCfg.baseStats.moveSpeed;
@@ -311,6 +318,8 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private handleActions(now: number, onFloor: boolean): void {
+    if (this.isHurt) return;
+
     // Ultimate: 天光雲影滄瀾興
     if (this.energy >= this.maxEnergy && this.inputManager.consumeAction('ult', now)) {
       this.performUltimate();
@@ -331,6 +340,9 @@ export class BattleScene extends Phaser.Scene {
       this.playHeroAnim('jump', 0);
       this.soundMgr.playDash();
       this.spawnRingVfx(this.playerX, this.playerBody.bottom - 10, 0x5eead4);
+      if (onFloor) {
+        this.spawnGroundDust(this.playerX, this.GROUND_Y, 5, 42);
+      }
       return;
     }
 
@@ -829,11 +841,14 @@ export class BattleScene extends Phaser.Scene {
           this.spawnVerticalTianJunSword(targetX);
         },
         2: () => {
-          // Frame 2 (猛然揮劍下劈): Ground impact + ground Bagua array + amplified hit
+          // Frame 2 (猛然揮劍下劈): Ground impact + dynamic rising sword-qi aura + ground Bagua array + zoom punch
           this.soundMgr.playBreak();
           this.cameras.main.flash(220, 190, 255, 240);
           this.cameras.main.shake(260, 0.016);
+          this.cameraZoomPunch(1.07, 110);
           this.spawnGoldenRuneCircle(targetX, this.GROUND_Y - 6, 1.1, true, 560);
+          this.spawnGiantSwordQiAura(targetX, this.GROUND_Y, 820);
+          this.spawnGroundDust(targetX, this.GROUND_Y, 10, 95);
           this.spawnRingVfx(targetX, this.GROUND_Y - 30, 0x5eead4);
           const amplified = Math.round(165 * this.enemy.getMindLockMultiplier() * tqMult);
           this.checkMeleeHit(320, amplified, 58, this.facing * 180, -340, 120);
@@ -989,7 +1004,10 @@ export class BattleScene extends Phaser.Scene {
       this.soundMgr.playBreak();
       this.cameras.main.flash(260, 210, 250, 255);
       this.cameras.main.shake(340, 0.022);
+      this.cameraZoomPunch(1.08, 130);
       this.spawnGoldenRuneCircle(tx, this.GROUND_Y - 6, 1.35);
+      this.spawnGiantSwordQiAura(tx + this.facing * 18, this.GROUND_Y, 920);
+      this.spawnGroundDust(tx, this.GROUND_Y, 12, 115);
       this.spawnRingVfx(tx, this.GROUND_Y - 36, 0x7dd3fc);
       const ultDmg = Math.round(165 * this.enemy.getMindLockMultiplier());
       this.checkMeleeHit(460, ultDmg, 56, this.facing * 260, -320, 140);
@@ -1455,20 +1473,29 @@ export class BattleScene extends Phaser.Scene {
     this.comboResetTimer = 3200;
     this.energy = Math.min(this.maxEnergy, this.energy + (isParry ? 25 : 7));
 
+    const hitDir = Math.sign(kbX || this.facing) || 1;
+    const isHeavy = isParry || result.broke || hitstopMs >= 65;
+    this.spawnHitSpark(this.enemy.sprite.x, this.enemy.sprite.y - 14, hitDir, isHeavy);
+
     if (isParry) {
       this.soundMgr.playParry();
       this.triggerHitstop(140);
       this.cameras.main.shake(180, 0.014);
+      this.cameraZoomPunch(1.07, 100);
       this.game.events.emit('hud:banner', '彈刀成功！PARRY!');
     } else if (result.broke) {
       this.soundMgr.playBreak();
       this.triggerHitstop(140);
       this.cameras.main.shake(200, 0.015);
+      this.cameraZoomPunch(1.07, 100);
       this.game.events.emit('hud:banner', '韌性擊破！BREAK!');
     } else {
       this.soundMgr.playHit(hitstopMs >= 65);
       if (hitstopMs > 0) this.triggerHitstop(hitstopMs);
       this.cameras.main.shake(65, 0.004);
+      if (hitstopMs >= 70) {
+        this.cameraZoomPunch(1.03, 70);
+      }
     }
   }
 
@@ -1487,8 +1514,166 @@ export class BattleScene extends Phaser.Scene {
       this.soundMgr.playHit(!hasSwordShield);
       this.playerSprite.setTintFill(hasSwordShield ? 0x5eead4 : 0xff4d6d);
       this.cameras.main.shake(hasSwordShield ? 60 : 120, hasSwordShield ? 0.005 : 0.01);
+      const pushDir = this.playerX >= this.enemy.sprite.x ? 1 : -1;
+      this.spawnHitSpark(this.playerX, this.playerCenterY - 12, pushDir, !hasSwordShield);
+
       this.time.delayedCall(90, () => {
         if (this.playerSprite.active) this.playerSprite.clearTint();
+      });
+
+      // Super armor during 曇體仙身 護體劍光: no hurt-stun interruption!
+      if (!hasSwordShield) {
+        this.isHurt = true;
+        this.isAttacking = false;
+        this.isDashing = false;
+        this.playerBody.setVelocity(pushDir * 220, -140);
+        this.spawnGroundDust(this.playerX, this.GROUND_Y, 5, 40);
+        this.playHeroAnim('hurt', 0, undefined, () => {
+          this.isHurt = false;
+        });
+      }
+    }
+  }
+
+  /** Layer 4 Combat Juice: subtle camera zoom punch (1.0 -> peakZoom -> 1.0) */
+  private cameraZoomPunch(peakZoom = 1.06, holdMs = 90): void {
+    const cam = this.cameras.main;
+    this.tweens.killTweensOf(cam);
+    this.tweens.add({
+      targets: cam,
+      zoom: peakZoom,
+      duration: 65,
+      ease: 'Cubic.easeOut',
+      onComplete: () => {
+        this.tweens.add({
+          targets: cam,
+          zoom: 1,
+          delay: holdMs,
+          duration: 190,
+          ease: 'Cubic.easeInOut',
+        });
+      },
+    });
+  }
+
+  /** Layer 4 Combat Juice: directional impact sparks + crisp 4-point additive cross-flare */
+  private spawnHitSpark(x: number, y: number, dirX: number, heavy = false): void {
+    const flare = this.add.graphics({ x, y }).setDepth(22).setBlendMode(Phaser.BlendModes.ADD);
+    const r = heavy ? 34 : 22;
+    flare.lineStyle(heavy ? 3.5 : 2.2, heavy ? 0xfef08a : 0xe0f2fe, 0.95);
+    flare.beginPath();
+    flare.moveTo(-r, 0);
+    flare.lineTo(r, 0);
+    flare.moveTo(0, -r * 0.85);
+    flare.lineTo(0, r * 0.85);
+    flare.strokePath();
+    flare.setAngle(Phaser.Math.Between(-25, 25));
+
+    this.tweens.add({
+      targets: flare,
+      scaleX: 1.45,
+      scaleY: 0.35,
+      alpha: 0,
+      duration: heavy ? 170 : 120,
+      ease: 'Cubic.easeOut',
+      onComplete: () => flare.destroy(),
+    });
+
+    const count = heavy ? 9 : 5;
+    for (let i = 0; i < count; i++) {
+      const angle = (dirX > 0 ? 0 : Math.PI) + Phaser.Math.FloatBetween(-0.85, 0.85);
+      const dist = Phaser.Math.Between(heavy ? 48 : 30, heavy ? 118 : 74);
+      const color = i % 2 === 0 ? 0xfef08a : 0x5eead4;
+      const spark = this.add
+        .rectangle(x, y, heavy ? 14 : 9, heavy ? 3 : 2, color, 0.95)
+        .setRotation(angle)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setDepth(22);
+
+      this.tweens.add({
+        targets: spark,
+        x: x + Math.cos(angle) * dist,
+        y: y + Math.sin(angle) * dist,
+        scaleX: 0.2,
+        alpha: 0,
+        duration: Phaser.Math.Between(140, 240),
+        ease: 'Cubic.easeOut',
+        onComplete: () => spark.destroy(),
+      });
+    }
+  }
+
+  /** Layer 4 Combat Juice: ink-mist ground dust puffs for takeoff, landing, and heavy ground slams */
+  private spawnGroundDust(x: number, y: number, count = 5, spread = 50): void {
+    for (let i = 0; i < count; i++) {
+      const side = i % 2 === 0 ? 1 : -1;
+      const puff = this.add
+        .circle(
+          x + Phaser.Math.Between(-16, 16),
+          y - Phaser.Math.Between(2, 8),
+          Phaser.Math.Between(5, 11),
+          0xcbd5e1,
+          0.32
+        )
+        .setDepth(13);
+
+      this.tweens.add({
+        targets: puff,
+        x: puff.x + side * Phaser.Math.Between(18, spread),
+        y: puff.y - Phaser.Math.Between(10, 32),
+        scale: Phaser.Math.FloatBetween(1.4, 2.2),
+        alpha: 0,
+        duration: Phaser.Math.Between(240, 420),
+        ease: 'Cubic.easeOut',
+        onComplete: () => puff.destroy(),
+      });
+    }
+  }
+
+  /** Layer 4 Combat Juice: dynamic roaring outer sword-qi streams & sparks around embedded giant sword */
+  private spawnGiantSwordQiAura(x: number, groundY: number, durationMs = 880): void {
+    const waves = Math.max(3, Math.floor(durationMs / 130));
+    for (let w = 0; w < waves; w++) {
+      this.time.delayedCall(w * 125, () => {
+        if (!this.scene.isActive()) return;
+        // 3 rising spiral wind-qi streaks wrapping upward along the giant blade
+        for (let i = 0; i < 3; i++) {
+          const xOff = Phaser.Math.Between(-56, 56);
+          const color = i === 0 ? 0xfef08a : 0x5eead4;
+          const streak = this.add
+            .rectangle(x + xOff, groundY - 12, Phaser.Math.Between(3, 5), Phaser.Math.Between(34, 68), color, 0.85)
+            .setBlendMode(Phaser.BlendModes.ADD)
+            .setDepth(19);
+
+          this.tweens.add({
+            targets: streak,
+            x: x - xOff * 0.55,
+            y: groundY - Phaser.Math.Between(210, 360),
+            scaleY: 1.45,
+            alpha: 0,
+            duration: Phaser.Math.Between(320, 460),
+            ease: 'Cubic.easeOut',
+            onComplete: () => streak.destroy(),
+          });
+        }
+
+        // Expanding elliptical wind-pressure ring climbing up the blade
+        const windRing = this.add
+          .ellipse(x, groundY - 16, 120, 26, 0x5eead4, 0)
+          .setStrokeStyle(2.5, w % 2 === 0 ? 0x5eead4 : 0xfef08a, 0.8)
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setDepth(19);
+
+        this.tweens.add({
+          targets: windRing,
+          y: groundY - Phaser.Math.Between(160, 250),
+          scaleX: 1.75,
+          scaleY: 1.25,
+          alpha: 0,
+          duration: 380,
+          ease: 'Cubic.easeOut',
+          onComplete: () => windRing.destroy(),
+        });
       });
     }
   }

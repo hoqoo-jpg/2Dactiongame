@@ -219,11 +219,29 @@ export class TestDummyEnemy {
       }
     });
 
+    const isBigHit = finalDamage >= 110 || isParry || broke;
+    const textColor = isParry
+      ? '#ffd166'
+      : broke
+        ? '#ff9f1c'
+        : finalDamage >= 180
+          ? '#ff6b6b'
+          : finalDamage >= 110
+            ? '#fef08a'
+            : '#ffffff';
+
     this.spawnFloatingText(
-      this.sprite.x + Phaser.Math.Between(-18, 18),
-      this.sprite.y - 50,
-      isParry ? `PARRY! -${finalDamage}` : broke ? `BREAK! -${finalDamage}` : `-${finalDamage}`,
-      isParry ? '#ffd166' : broke ? '#ff9f1c' : '#ffffff'
+      this.sprite.x + Phaser.Math.Between(-22, 22),
+      this.sprite.y - 52,
+      isParry
+        ? `PARRY! -${finalDamage}`
+        : broke
+          ? `BREAK! -${finalDamage}`
+          : finalDamage >= 180
+            ? `✦ -${finalDamage}!`
+            : `-${finalDamage}`,
+      textColor,
+      isBigHit
     );
 
     if (this.hp <= 0) {
@@ -279,24 +297,39 @@ export class TestDummyEnemy {
     this.telegraphCross.strokeCircle(x, y, 12);
   }
 
-  private spawnFloatingText(x: number, y: number, text: string, color: string): void {
+  private spawnFloatingText(
+    x: number,
+    y: number,
+    text: string,
+    color: string,
+    isBigHit = false
+  ): void {
     const label = this.scene.add
       .text(x, y, text, {
         fontFamily: 'system-ui, -apple-system, sans-serif',
-        fontSize: '20px',
+        fontSize: isBigHit ? '28px' : '20px',
         fontStyle: 'bold',
         color,
         stroke: '#000000',
-        strokeThickness: 4,
+        strokeThickness: isBigHit ? 5 : 4,
       })
       .setOrigin(0.5)
-      .setDepth(30);
+      .setDepth(30)
+      .setScale(isBigHit ? 1.55 : 1.15);
 
     this.scene.tweens.add({
       targets: label,
-      y: y - 42,
+      scale: 1,
+      duration: 140,
+      ease: 'Back.easeOut',
+    });
+
+    this.scene.tweens.add({
+      targets: label,
+      y: y - (isBigHit ? 62 : 44),
       alpha: 0,
-      duration: 650,
+      delay: isBigHit ? 140 : 60,
+      duration: isBigHit ? 640 : 580,
       ease: 'Cubic.easeOut',
       onComplete: () => label.destroy(),
     });

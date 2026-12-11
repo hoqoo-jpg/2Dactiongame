@@ -164,11 +164,40 @@ def splice_strip(
     tags = {t["name"]: t for t in ase["meta"]["frameTags"]}
 
     if state_name not in tags:
-        raise SystemExit(f"State '{state_name}' not found in {ase_path}")
+        # Append a new 256px-tall row to the bottom of the atlas & register frames/tag in aseprite.json
+        cw, ch = frames[0]["frame"]["w"], frames[0]["frame"]["h"]
+        new_y = atlas_img.height
+        expanded = Image.new("RGBA", (atlas_img.width, atlas_img.height + ch), (0, 0, 0, 0))
+        expanded.paste(atlas_img, (0, 0))
+        atlas_img = expanded
+        ase["meta"]["size"]["h"] = atlas_img.height
 
-    tag = tags[state_name]
-    dst_start = tag["from"]
-    dst_max_count = tag["to"] - tag["from"] + 1
+        dst_start = len(frames)
+        for k in range(num_frames):
+            idx = dst_start + k
+            frames.append({
+                "filename": str(idx),
+                "frame": {"x": k * cw, "y": new_y, "w": cw, "h": ch},
+                "rotated": False,
+                "trimmed": False,
+                "spriteSourceSize": {"x": 0, "y": 0, "w": cw, "h": ch},
+                "sourceSize": {"w": cw, "h": ch},
+                "duration": 80,
+            })
+        tag = {
+            "name": state_name,
+            "from": dst_start,
+            "to": dst_start + num_frames - 1,
+            "direction": "forward",
+        }
+        ase["meta"]["frameTags"].append(tag)
+        tags[state_name] = tag
+        dst_max_count = num_frames
+        print(f"Appended new row for '{state_name}' at y={new_y} (slots {dst_start}..{dst_start + num_frames - 1})")
+    else:
+        tag = tags[state_name]
+        dst_start = tag["from"]
+        dst_max_count = tag["to"] - tag["from"] + 1
 
     # Measure idle target center_x
     target_cx = 198.0
