@@ -661,6 +661,9 @@ export class BattleScene extends Phaser.Scene {
     this.playHeroAnim('dash', 0);
     this.soundMgr.playDash();
     this.playerBody.setVelocity(this.facing * 720, 0);
+    if (this.playerBody.blocked.down || this.playerBody.touching.down) {
+      this.spawnGroundDust(this.playerX, this.GROUND_Y, 6, 56);
+    }
 
     const dist = Phaser.Math.Distance.Between(
       this.playerX,
@@ -845,7 +848,7 @@ export class BattleScene extends Phaser.Scene {
           this.soundMgr.playBreak();
           this.cameras.main.flash(220, 190, 255, 240);
           this.cameras.main.shake(260, 0.016);
-          this.cameraZoomPunch(1.07, 110);
+          this.cameraZoomPunch(1.12, 140);
           this.spawnGoldenRuneCircle(targetX, this.GROUND_Y - 6, 1.1, true, 560);
           this.spawnGiantSwordQiAura(targetX, this.GROUND_Y, 820);
           this.spawnGroundDust(targetX, this.GROUND_Y, 10, 95);
@@ -1004,7 +1007,7 @@ export class BattleScene extends Phaser.Scene {
       this.soundMgr.playBreak();
       this.cameras.main.flash(260, 210, 250, 255);
       this.cameras.main.shake(340, 0.022);
-      this.cameraZoomPunch(1.08, 130);
+      this.cameraZoomPunch(1.14, 160);
       this.spawnGoldenRuneCircle(tx, this.GROUND_Y - 6, 1.35);
       this.spawnGiantSwordQiAura(tx + this.facing * 18, this.GROUND_Y, 920);
       this.spawnGroundDust(tx, this.GROUND_Y, 12, 115);
@@ -1481,20 +1484,20 @@ export class BattleScene extends Phaser.Scene {
       this.soundMgr.playParry();
       this.triggerHitstop(140);
       this.cameras.main.shake(180, 0.014);
-      this.cameraZoomPunch(1.07, 100);
+      this.cameraZoomPunch(1.12, 130);
       this.game.events.emit('hud:banner', '彈刀成功！PARRY!');
     } else if (result.broke) {
       this.soundMgr.playBreak();
       this.triggerHitstop(140);
       this.cameras.main.shake(200, 0.015);
-      this.cameraZoomPunch(1.07, 100);
+      this.cameraZoomPunch(1.12, 130);
       this.game.events.emit('hud:banner', '韌性擊破！BREAK!');
     } else {
       this.soundMgr.playHit(hitstopMs >= 65);
       if (hitstopMs > 0) this.triggerHitstop(hitstopMs);
       this.cameras.main.shake(65, 0.004);
-      if (hitstopMs >= 70) {
-        this.cameraZoomPunch(1.03, 70);
+      if (hitstopMs >= 60) {
+        this.cameraZoomPunch(1.06, 95);
       }
     }
   }
@@ -1527,7 +1530,7 @@ export class BattleScene extends Phaser.Scene {
         this.isAttacking = false;
         this.isDashing = false;
         this.playerBody.setVelocity(pushDir * 220, -140);
-        this.spawnGroundDust(this.playerX, this.GROUND_Y, 5, 40);
+        this.spawnGroundDust(this.playerX, this.GROUND_Y, 7, 56);
         this.playHeroAnim('hurt', 0, undefined, () => {
           this.isHurt = false;
         });
@@ -1535,32 +1538,46 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  /** Layer 4 Combat Juice: subtle camera zoom punch (1.0 -> peakZoom -> 1.0) */
-  private cameraZoomPunch(peakZoom = 1.06, holdMs = 90): void {
+  /** Layer 4 Combat Juice: crisp camera zoom punch (1.0 -> peakZoom -> 1.0) */
+  private cameraZoomPunch(peakZoom = 1.08, holdMs = 130): void {
     const cam = this.cameras.main;
     this.tweens.killTweensOf(cam);
     this.tweens.add({
       targets: cam,
       zoom: peakZoom,
-      duration: 65,
+      duration: 75,
       ease: 'Cubic.easeOut',
       onComplete: () => {
         this.tweens.add({
           targets: cam,
           zoom: 1,
           delay: holdMs,
-          duration: 190,
+          duration: 240,
           ease: 'Cubic.easeInOut',
         });
       },
     });
   }
 
-  /** Layer 4 Combat Juice: directional impact sparks + crisp 4-point additive cross-flare */
+  /** Layer 4 Combat Juice: high-visibility directional impact sparks + additive cross-flare */
   private spawnHitSpark(x: number, y: number, dirX: number, heavy = false): void {
-    const flare = this.add.graphics({ x, y }).setDepth(22).setBlendMode(Phaser.BlendModes.ADD);
-    const r = heavy ? 34 : 22;
-    flare.lineStyle(heavy ? 3.5 : 2.2, heavy ? 0xfef08a : 0xe0f2fe, 0.95);
+    // Bright impact core flash
+    const core = this.add
+      .circle(x, y, heavy ? 22 : 13, heavy ? 0xfef08a : 0xffffff, 0.9)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(23);
+    this.tweens.add({
+      targets: core,
+      scale: 2.1,
+      alpha: 0,
+      duration: heavy ? 170 : 120,
+      ease: 'Cubic.easeOut',
+      onComplete: () => core.destroy(),
+    });
+
+    const flare = this.add.graphics({ x, y }).setDepth(23).setBlendMode(Phaser.BlendModes.ADD);
+    const r = heavy ? 58 : 38;
+    flare.lineStyle(heavy ? 5 : 3.2, heavy ? 0xfef08a : 0xe0f2fe, 1);
     flare.beginPath();
     flare.moveTo(-r, 0);
     flare.lineTo(r, 0);
@@ -1571,106 +1588,113 @@ export class BattleScene extends Phaser.Scene {
 
     this.tweens.add({
       targets: flare,
-      scaleX: 1.45,
+      scaleX: 1.55,
       scaleY: 0.35,
       alpha: 0,
-      duration: heavy ? 170 : 120,
+      duration: heavy ? 220 : 160,
       ease: 'Cubic.easeOut',
       onComplete: () => flare.destroy(),
     });
 
-    const count = heavy ? 9 : 5;
+    const count = heavy ? 14 : 8;
     for (let i = 0; i < count; i++) {
-      const angle = (dirX > 0 ? 0 : Math.PI) + Phaser.Math.FloatBetween(-0.85, 0.85);
-      const dist = Phaser.Math.Between(heavy ? 48 : 30, heavy ? 118 : 74);
+      const angle = (dirX > 0 ? 0 : Math.PI) + Phaser.Math.FloatBetween(-0.95, 0.95);
+      const dist = Phaser.Math.Between(heavy ? 70 : 44, heavy ? 165 : 105);
       const color = i % 2 === 0 ? 0xfef08a : 0x5eead4;
       const spark = this.add
-        .rectangle(x, y, heavy ? 14 : 9, heavy ? 3 : 2, color, 0.95)
+        .rectangle(x, y, heavy ? 24 : 16, heavy ? 4.5 : 3, color, 1)
         .setRotation(angle)
         .setBlendMode(Phaser.BlendModes.ADD)
-        .setDepth(22);
+        .setDepth(23);
 
       this.tweens.add({
         targets: spark,
         x: x + Math.cos(angle) * dist,
         y: y + Math.sin(angle) * dist,
-        scaleX: 0.2,
+        scaleX: 0.15,
         alpha: 0,
-        duration: Phaser.Math.Between(140, 240),
+        duration: Phaser.Math.Between(200, 320),
         ease: 'Cubic.easeOut',
         onComplete: () => spark.destroy(),
       });
     }
   }
 
-  /** Layer 4 Combat Juice: ink-mist ground dust puffs for takeoff, landing, and heavy ground slams */
-  private spawnGroundDust(x: number, y: number, count = 5, spread = 50): void {
+  /** Layer 4 Combat Juice: clear ink-mist ground dust puffs for takeoff, landing, dash, and slams */
+  private spawnGroundDust(x: number, y: number, count = 7, spread = 68): void {
     for (let i = 0; i < count; i++) {
       const side = i % 2 === 0 ? 1 : -1;
       const puff = this.add
         .circle(
-          x + Phaser.Math.Between(-16, 16),
-          y - Phaser.Math.Between(2, 8),
-          Phaser.Math.Between(5, 11),
-          0xcbd5e1,
-          0.32
+          x + Phaser.Math.Between(-20, 20),
+          y - Phaser.Math.Between(4, 12),
+          Phaser.Math.Between(9, 17),
+          0xe2e8f0,
+          0.58
         )
-        .setDepth(13);
+        .setDepth(14);
 
       this.tweens.add({
         targets: puff,
-        x: puff.x + side * Phaser.Math.Between(18, spread),
-        y: puff.y - Phaser.Math.Between(10, 32),
-        scale: Phaser.Math.FloatBetween(1.4, 2.2),
+        x: puff.x + side * Phaser.Math.Between(26, spread),
+        y: puff.y - Phaser.Math.Between(16, 44),
+        scale: Phaser.Math.FloatBetween(1.5, 2.3),
         alpha: 0,
-        duration: Phaser.Math.Between(240, 420),
+        duration: Phaser.Math.Between(300, 480),
         ease: 'Cubic.easeOut',
         onComplete: () => puff.destroy(),
       });
     }
   }
 
-  /** Layer 4 Combat Juice: dynamic roaring outer sword-qi streams & sparks around embedded giant sword */
-  private spawnGiantSwordQiAura(x: number, groundY: number, durationMs = 880): void {
-    const waves = Math.max(3, Math.floor(durationMs / 130));
+  /** Layer 4 Combat Juice: bold roaring outer sword-qi ribbons & wind rings around embedded giant sword */
+  private spawnGiantSwordQiAura(x: number, groundY: number, durationMs = 900): void {
+    const waves = Math.max(4, Math.floor(durationMs / 120));
     for (let w = 0; w < waves; w++) {
-      this.time.delayedCall(w * 125, () => {
+      this.time.delayedCall(w * 115, () => {
         if (!this.scene.isActive()) return;
-        // 3 rising spiral wind-qi streaks wrapping upward along the giant blade
-        for (let i = 0; i < 3; i++) {
-          const xOff = Phaser.Math.Between(-56, 56);
-          const color = i === 0 ? 0xfef08a : 0x5eead4;
+        // 4 bold rising spiral sword-qi ribbons wrapping upward along the giant blade
+        for (let i = 0; i < 4; i++) {
+          const xOff = Phaser.Math.Between(-78, 78);
+          const color = i % 2 === 0 ? 0xfef08a : 0x5eead4;
           const streak = this.add
-            .rectangle(x + xOff, groundY - 12, Phaser.Math.Between(3, 5), Phaser.Math.Between(34, 68), color, 0.85)
+            .rectangle(
+              x + xOff,
+              groundY - 16,
+              Phaser.Math.Between(7, 13),
+              Phaser.Math.Between(65, 115),
+              color,
+              0.92
+            )
             .setBlendMode(Phaser.BlendModes.ADD)
-            .setDepth(19);
+            .setDepth(20);
 
           this.tweens.add({
             targets: streak,
-            x: x - xOff * 0.55,
-            y: groundY - Phaser.Math.Between(210, 360),
-            scaleY: 1.45,
+            x: x - xOff * 0.65,
+            y: groundY - Phaser.Math.Between(260, 420),
+            scaleY: 1.5,
             alpha: 0,
-            duration: Phaser.Math.Between(320, 460),
+            duration: Phaser.Math.Between(360, 500),
             ease: 'Cubic.easeOut',
             onComplete: () => streak.destroy(),
           });
         }
 
-        // Expanding elliptical wind-pressure ring climbing up the blade
+        // Bold expanding wind-pressure ring climbing up the blade
         const windRing = this.add
-          .ellipse(x, groundY - 16, 120, 26, 0x5eead4, 0)
-          .setStrokeStyle(2.5, w % 2 === 0 ? 0x5eead4 : 0xfef08a, 0.8)
+          .ellipse(x, groundY - 20, 170, 38, 0x5eead4, 0)
+          .setStrokeStyle(4, w % 2 === 0 ? 0x5eead4 : 0xfef08a, 0.92)
           .setBlendMode(Phaser.BlendModes.ADD)
-          .setDepth(19);
+          .setDepth(20);
 
         this.tweens.add({
           targets: windRing,
-          y: groundY - Phaser.Math.Between(160, 250),
-          scaleX: 1.75,
-          scaleY: 1.25,
+          y: groundY - Phaser.Math.Between(200, 310),
+          scaleX: 1.85,
+          scaleY: 1.35,
           alpha: 0,
-          duration: 380,
+          duration: 420,
           ease: 'Cubic.easeOut',
           onComplete: () => windRing.destroy(),
         });
