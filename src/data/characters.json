@@ -46,6 +46,13 @@
       "skill1": [70, 95, 160, 115],
       "skill2": [90, 150, 220, 140],
       "hurt": [65, 85, 65, 55]
+    },
+    "airPhysics": {
+      "airGravityScale": 0.78,
+      "airAttackGravityScale": 0.38,
+      "immortalGravityScale": 0.25,
+      "airAttackFallSpeed": 45,
+      "maxFallSpeed": 480
     }
   }
 }

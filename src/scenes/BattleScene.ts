@@ -254,9 +254,22 @@ export class BattleScene extends Phaser.Scene {
       this.playerBody.setVelocityY((hoverTargetY - this.playerBody.center.y) * 6);
     } else {
       this.playerBody.setAllowGravity(true);
-      // Low-gravity 御劍滯空 (25% effective gravity during aerial attacks or 曇體仙身)
-      const wantLowGravity = !onFloor && (now < this.lowGravityUntil || now < this.spiritActiveUntil);
-      this.playerBody.setGravityY(wantLowGravity ? -1400 * 0.75 : 0);
+      const air = this.charCfg.airPhysics;
+      let gravScale = 1.0;
+      if (!onFloor) {
+        if (now < this.spiritActiveUntil) {
+          gravScale = air.immortalGravityScale;
+        } else if (now < this.lowGravityUntil) {
+          gravScale = air.airAttackGravityScale;
+        } else {
+          gravScale = air.airGravityScale;
+        }
+      }
+      // World base gravity is 1400; offset body gravityY to achieve exact gravScale
+      this.playerBody.setGravityY(-1400 * (1 - gravScale));
+      if (!onFloor && this.playerBody.velocity.y > air.maxFallSpeed) {
+        this.playerBody.setVelocityY(air.maxFallSpeed);
+      }
     }
 
     if (this.combo > 0) {
@@ -521,12 +534,16 @@ export class BattleScene extends Phaser.Scene {
   private performAerialAttack(now: number): void {
     this.autoFaceNearestEnemy();
     this.isAttacking = true;
-    this.lowGravityUntil = now + 480;
-    this.playerBody.setVelocityY(-40);
+    this.lowGravityUntil = now + 460;
+    const inImmortal = now < this.spiritActiveUntil;
+    const targetFall = inImmortal
+      ? Math.round(this.charCfg.airPhysics.airAttackFallSpeed * 0.45)
+      : this.charCfg.airPhysics.airAttackFallSpeed;
+    // Gently slow falling into a graceful descent (never lifting upward infinitely)
+    this.playerBody.setVelocityY(Math.max(this.playerBody.velocity.y * 0.25, targetFall));
 
     this.airComboStep = (this.airComboStep % 3) + 1;
     const step = this.airComboStep;
-    const inImmortal = now < this.spiritActiveUntil;
 
     const animKey = `atk${step}` as HeroAnimKey;
     const dmg = step === 1 ? 36 : step === 2 ? 42 : 54;
