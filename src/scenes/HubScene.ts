@@ -12,6 +12,8 @@ import {
   getRosterEntry,
 } from '../data/rosterCatalog';
 import { CombatManualModal } from '../ui/CombatManualModal';
+import { CharactersRegistry } from '../characters/types';
+import rawCharactersData from '../data/characters.json';
 import {
   FUSION_COLORS,
   createFusionButton,
@@ -22,6 +24,8 @@ import {
   drawSharedDualPedestal,
 } from '../ui/FusionUI';
 import { FONT_DISPLAY, FONT_MONO, FONT_TITLE, FONT_UI } from '../ui/fonts';
+
+const charactersData = rawCharactersData as unknown as CharactersRegistry;
 
 type HubTab = 'stages' | 'roster' | 'prep' | 'manual';
 type EmbeddedManualTab = 'basics' | 'party' | 'enemies';
@@ -240,14 +244,18 @@ export class HubScene extends Phaser.Scene {
     const idleTag = ase?.meta?.frameTags?.find((t) => t.name === 'idle');
     if (!ase || !idleTag) return null;
 
+    const idleTimingCfg = (
+      charactersData as unknown as Record<string, { animTimings?: Record<string, number[]> } | undefined>
+    )[charId]?.animTimings?.idle;
     const frames: Phaser.Types.Animations.AnimationFrame[] = [];
     for (let i = idleTag.from; i <= idleTag.to; i++) {
       const entry = ase.frames[i];
       if (!entry) continue;
+      const localIdx = i - idleTag.from;
       frames.push({
         key: texKey,
         frame: entry.filename,
-        duration: entry.duration ?? 110,
+        duration: idleTimingCfg?.[localIdx] ?? entry.duration ?? 260,
       });
     }
     if (frames.length === 0) return null;
@@ -257,6 +265,7 @@ export class HubScene extends Phaser.Scene {
       frames,
       frameRate: 10,
       repeat: -1,
+      yoyo: true,
     });
     return animKey;
   }

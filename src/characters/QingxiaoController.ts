@@ -22,7 +22,6 @@ export class QingxiaoController implements CharacterController {
   private spiritRingBack: Phaser.GameObjects.Image | null = null;
   private spiritBlades: Phaser.GameObjects.Image[] = [];
   private spiritBobPhase = 0;
-  private immortalFxActive = false;
   private immortalMoteTimer = 0;
   private playingTianJunFinisher = false;
   private pendingImmortalTransform = false;
@@ -41,11 +40,11 @@ export class QingxiaoController implements CharacterController {
     this.immortalAuraSprite = ctx.scene.add
       .sprite(ctx.playerX, ctx.groundY, 'hero_qingxiao')
       .setOrigin(0.5, ctx.feetOriginY)
-      .setScale(ctx.baseScale * 1.03)
+      .setScale(ctx.baseScale * 1.055)
       .setBlendMode(Phaser.BlendModes.ADD)
-      .setTint(0xe0f2fe)
-      .setAlpha(0.28)
-      .setDepth(11)
+      .setTint(0x5eead4)
+      .setAlpha(0.18)
+      .setDepth(9.5)
       .setVisible(false);
 
     this.ensureUprightGiantSwordTexture(ctx);
@@ -69,10 +68,6 @@ export class QingxiaoController implements CharacterController {
     ctx.setHeroForm('base');
     this.surfSword?.setVisible(false);
     this.immortalAuraSprite?.setVisible(false);
-    if (this.immortalFxActive) {
-      ctx.playerSprite.postFX?.clear();
-      this.immortalFxActive = false;
-    }
     this.cleanupSpiritOrb();
   }
 
@@ -682,7 +677,7 @@ export class QingxiaoController implements CharacterController {
       this.attackComboStep = 0;
     }
     this.attackComboStep = (this.attackComboStep % 4) + 1;
-    this.attackComboWindowUntil = now + 800;
+    this.attackComboWindowUntil = now + 950;
 
     const step = this.attackComboStep;
     const isHiddenSword = step === 1 || step === 4;
@@ -766,7 +761,7 @@ export class QingxiaoController implements CharacterController {
             toughDmg,
             ctx.facing * (isFinisher ? 200 : 95),
             step === 2 ? -120 : isFinisher ? -150 : -35,
-            isFinisher ? 75 : 35,
+            isFinisher ? 90 : 50,
             isFinisher ? (enemy) => enemy.addMindLock(1) : undefined
           );
 
@@ -786,6 +781,9 @@ export class QingxiaoController implements CharacterController {
           if (inImmortal) {
             this.fireSpiritCompanionSword(ctx);
           }
+        },
+        3: () => {
+          ctx.setAttackCancelable(true);
         },
       },
       () => {
@@ -830,7 +828,7 @@ export class QingxiaoController implements CharacterController {
               false,
               dmg,
               tough,
-              30,
+              42,
               0x7dd3fc,
               0.28,
               () => {
@@ -846,7 +844,7 @@ export class QingxiaoController implements CharacterController {
               this.spawnJadeInkSlash(ctx, ctx.playerX + ctx.facing * 64, ctx.playerCenterY, 0x5eead4, 1.2, -25);
               this.spawnJadeInkSlash(ctx, ctx.playerX + ctx.facing * 64, ctx.playerCenterY, 0xfef08a, 1.2, 25);
             }
-            const hit = ctx.checkMeleeHit(160, dmg, tough, ctx.facing * 80, -140, 35);
+            const hit = ctx.checkMeleeHit(160, dmg, tough, ctx.facing * 80, -140, 48);
             if (hit) {
               if (inImmortal) {
                 this.heartSwordIntent = Math.min(100, this.heartSwordIntent + 20);
@@ -858,6 +856,9 @@ export class QingxiaoController implements CharacterController {
           if (inImmortal) {
             this.fireSpiritCompanionSword(ctx);
           }
+        },
+        3: () => {
+          ctx.setAttackCancelable(true);
         },
       },
       () => {
@@ -911,7 +912,7 @@ export class QingxiaoController implements CharacterController {
       this.spiritActiveUntil = ctx.scene.time.now + immortalMs;
       ctx.setHeroForm('alt');
       ctx.setHeroStaticFrame('skill2', 2);
-      ctx.scene.cameras.main.flash(140, 200, 250, 255);
+      ctx.scene.cameras.main.flash(110, 140, 235, 225);
       ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY, 0xfef08a, 1.45);
       ctx.scene.cameras.main.shake(120, 0.006);
       ctx.checkMeleeHit(230, Math.round(75 * tqMult), 28, ctx.facing * 150, -240, 65, (enemy) =>
@@ -1099,10 +1100,10 @@ export class QingxiaoController implements CharacterController {
     this.spiritRingBack = ctx.scene.add
       .image(ctx.playerX, ctx.playerCenterY, 'vfx_qingxiao_rune_ring')
       .setScale(0.32)
-      .setAlpha(0.45)
-      .setTint(0x99f6e4)
+      .setAlpha(0.3)
+      .setTint(0x5eead4)
       .setBlendMode(Phaser.BlendModes.ADD)
-      .setDepth(9);
+      .setDepth(8.8);
 
     const container = ctx.scene.add.container(ctx.playerX, ctx.playerCenterY);
     container.setDepth(12);
@@ -1143,10 +1144,6 @@ export class QingxiaoController implements CharacterController {
       if (this.immortalAuraSprite?.visible) {
         this.immortalAuraSprite.setVisible(false);
       }
-      if (this.immortalFxActive) {
-        ctx.playerSprite.postFX?.clear();
-        this.immortalFxActive = false;
-      }
       return;
     }
 
@@ -1157,11 +1154,6 @@ export class QingxiaoController implements CharacterController {
     this.ensureSpiritOrb(ctx);
     if (!this.spiritOrb) return;
 
-    if (ctx.playerSprite.postFX && !this.immortalFxActive) {
-      ctx.playerSprite.postFX.addGlow(0xe0f2fe, 1.35, 0, false, 0.1, 8);
-      this.immortalFxActive = true;
-    }
-
     this.spiritBobPhase += delta * 0.0045;
 
     if (this.immortalAuraSprite) {
@@ -1170,18 +1162,25 @@ export class QingxiaoController implements CharacterController {
         .setPosition(ctx.playerSprite.x, ctx.playerSprite.y)
         .setFlipX(ctx.playerSprite.flipX)
         .setTexture(ctx.playerSprite.texture.key, ctx.playerSprite.frame.name)
-        .setAlpha(0.12 + Math.sin(this.spiritBobPhase * 1.6) * 0.04);
+        .setAlpha(0.15 + Math.sin(this.spiritBobPhase * 1.5) * 0.045);
     }
 
     this.immortalMoteTimer -= delta;
     if (this.immortalMoteTimer <= 0) {
-      this.immortalMoteTimer = 130;
-      const mx = ctx.playerX + Phaser.Math.Between(-36, 36);
+      this.immortalMoteTimer = 175;
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const mx = ctx.playerX + side * Phaser.Math.Between(18, 46);
       const my = ctx.playerBottomY - Phaser.Math.Between(12, 110);
       const mote = ctx.scene.add
-        .circle(mx, my, Phaser.Math.Between(2, 4), Math.random() > 0.35 ? 0xf8fafc : 0xbae6fd, 0.65)
+        .circle(
+          mx,
+          my,
+          Phaser.Math.FloatBetween(1.6, 3.0),
+          Math.random() > 0.35 ? 0x5eead4 : 0xfef08a,
+          0.52
+        )
         .setBlendMode(Phaser.BlendModes.ADD)
-        .setDepth(12);
+        .setDepth(9.6);
       ctx.scene.tweens.add({
         targets: mote,
         y: my - Phaser.Math.Between(36, 68),
@@ -1198,7 +1197,7 @@ export class QingxiaoController implements CharacterController {
       this.spiritRingBack
         .setPosition(ctx.playerX, ctx.playerCenterY - 4)
         .setAngle(this.spiritRingBack.angle + delta * 0.055)
-        .setAlpha(0.38 + Math.sin(this.spiritBobPhase * 1.4) * 0.08);
+        .setAlpha(0.28 + Math.sin(this.spiritBobPhase * 1.4) * 0.06);
     }
 
     this.spiritOrb.setPosition(ctx.playerX, ctx.playerCenterY - 6);

@@ -674,7 +674,7 @@ export class HuohuaController implements CharacterController {
       this.attackComboStep = 0;
     }
     this.attackComboStep = (this.attackComboStep % 4) + 1;
-    this.attackComboWindowUntil = now + 820;
+    this.attackComboWindowUntil = now + 950;
 
     const step = this.attackComboStep;
     const animKey = `atk${step}` as HeroAnimKey;
@@ -709,7 +709,7 @@ export class HuohuaController implements CharacterController {
           if (step === 1) {
             this.spawnClapWaveVfx(ctx, ctx.playerX + ctx.facing * 74, ctx.playerCenterY - 6, 1.08);
             ctx.spawnRingVfx(ctx.playerX + ctx.facing * 64, ctx.playerCenterY - 4, 0xfb7185);
-            if (ctx.checkMeleeHit(185, 34, 11, ctx.facing * 175, -30, 32)) {
+            if (ctx.checkMeleeHit(185, 34, 11, ctx.facing * 175, -30, 46)) {
               this.punchline = Math.min(20, this.punchline + 1);
             }
           } else if (step === 2) {
@@ -783,7 +783,7 @@ export class HuohuaController implements CharacterController {
             this.spawnClapWaveVfx(ctx, ctx.playerX + ctx.facing * 68, ctx.groundY - 40, 1.3);
             this.spawnHuohuaFireworkBlast(ctx, ctx.playerX + ctx.facing * 64, ctx.groundY - 46, 1.2);
             this.spawnConfettiBurst(ctx, ctx.playerX + ctx.facing * 56, ctx.playerCenterY - 10, 18);
-            if (ctx.checkMeleeHit(220, 58, 22, ctx.facing * 180, -240, 72)) {
+            if (ctx.checkMeleeHit(220, 58, 22, ctx.facing * 180, -240, 86)) {
               this.punchline = Math.min(20, this.punchline + 2);
             }
 
@@ -815,6 +815,9 @@ export class HuohuaController implements CharacterController {
               });
             });
           }
+        },
+        3: () => {
+          ctx.setAttackCancelable(true);
         },
       },
       () => {

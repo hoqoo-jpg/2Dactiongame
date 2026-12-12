@@ -85,6 +85,7 @@ export class BattleScene extends Phaser.Scene {
   private wasOnFloor = true;
   private isDashing = false;
   private isAttacking = false;
+  private canCancelAttack = false;
   private isHurt = false;
   private isInvulnerable = false;
   private hurtInvulUntil = 0;
@@ -148,6 +149,7 @@ export class BattleScene extends Phaser.Scene {
     this.wasOnFloor = true;
     this.isDashing = false;
     this.isAttacking = false;
+    this.canCancelAttack = false;
     this.isHurt = false;
     this.isInvulnerable = false;
     this.hurtInvulUntil = 0;
@@ -626,12 +628,21 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private handleMovement(onFloor: boolean): void {
-    if (this.isDashing || this.isAttacking || this.isHurt) return;
+    if (this.isDashing || this.isHurt) return;
 
     const moveX = this.inputManager.getMoveX();
+    if (this.isAttacking) {
+      if (this.canCancelAttack && moveX !== 0) {
+        this.isAttacking = false;
+        this.canCancelAttack = false;
+      } else {
+        return;
+      }
+    }
+
     const speed = this.charCfg.baseStats.moveSpeed;
-    const runKey = `${this.activeCharId}_run`;
-    const idleKey = `${this.activeCharId}_idle`;
+    const runKey = this.resolveHeroAnimKey('run');
+    const idleKey = this.resolveHeroAnimKey('idle');
 
     if (moveX !== 0) {
       this.playerBody.setVelocityX(moveX * speed);
@@ -673,6 +684,7 @@ export class BattleScene extends Phaser.Scene {
 
     if (this.jumpCount < 2 && this.inputManager.consumeAction('jump', now)) {
       this.isAttacking = false;
+      this.canCancelAttack = false;
       this.playerBody.setVelocityY(-this.charCfg.baseStats.jumpForce);
       this.jumpCount += 1;
       this.playHeroAnim('jump', 0);
@@ -709,7 +721,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
-    if (!this.isAttacking && this.inputManager.consumeAction('attack', now)) {
+    if ((!this.isAttacking || this.canCancelAttack) && this.inputManager.consumeAction('attack', now)) {
       if (this.bulletTimeUntil > now) {
         this.bulletTimeUntil = 0;
         this.time.timeScale = 1;
@@ -726,6 +738,7 @@ export class BattleScene extends Phaser.Scene {
     this.dashReadyAt = now + this.DASH_CHAIN_GAP_MS;
     this.isDashing = true;
     this.isAttacking = false;
+    this.canCancelAttack = false;
     this.isInvulnerable = true;
     this.ghostTimer = 0;
 
@@ -808,6 +821,7 @@ export class BattleScene extends Phaser.Scene {
     this.s2ReadyAt = next.s2ReadyAt;
 
     this.isAttacking = false;
+    this.canCancelAttack = false;
     this.isDashing = false;
     this.isHurt = false;
     this.hurtStunUntil = 0;
@@ -1077,6 +1091,7 @@ export class BattleScene extends Phaser.Scene {
       this.hurtStunUntil = now + 260;
       this.hurtInvulUntil = now + 750;
       this.isAttacking = false;
+      this.canCancelAttack = false;
       this.isDashing = false;
       this.playerBody.setVelocity(pushDir * Math.max(165, Math.abs(kbX)), Math.min(kbY, -120));
       this.spawnGroundDust(this.playerX, this.GROUND_Y, 7, 56);
@@ -1408,6 +1423,7 @@ export class BattleScene extends Phaser.Scene {
         frames,
         frameRate: 10,
         repeat: tag.name === 'idle' || tag.name === 'run' ? -1 : 0,
+        yoyo: tag.name === 'idle',
       });
     }
   }
@@ -1575,6 +1591,10 @@ export class BattleScene extends Phaser.Scene {
       },
       setAttacking(value: boolean) {
         self.isAttacking = value;
+        self.canCancelAttack = false;
+      },
+      setAttackCancelable(value: boolean) {
+        self.canCancelAttack = value;
       },
       get isDashing() {
         return self.isDashing;

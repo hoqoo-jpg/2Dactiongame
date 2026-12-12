@@ -35,6 +35,7 @@ export interface CharacterContext {
 
   readonly isAttacking: boolean;
   setAttacking(value: boolean): void;
+  setAttackCancelable(value: boolean): void;
   readonly isDashing: boolean;
   setDashing(value: boolean): void;
   readonly isInvulnerable: boolean;

@@ -22,15 +22,18 @@
   * **禁止**在 `BattleScene.ts` 與 `HUDScene.ts` 中撰寫 `activeCharId === '...'` 的角色特判分支；UI 顏色、Cut-in 排版（`textSide: 'left' | 'right'`）、技能鈕與資源條一律由 `CharacterHudSlice` 與 `characters.json` 資料驅動。
   * **禁止**硬編碼 `vfxSlash/vfxSword/vfxGiantSword/vfxRuneRing` 四槽結構；所有角色 VFX 一律登記於 `characters.json -> assets.vfx` 彈性字典。
 * **避坑檢查**：
-  * 檢查動畫是否存在必須呼叫 `ctx.hasHeroAnim(key)`（前綴 `${charId}_${tag}`），切勿直接查無前綴名稱。
+  * 檢查動畫是否存在必須呼叫 `ctx.hasHeroAnim(key)`（前綴 `${charId}_${tag}`），切勿直接查無前綴名稱；`BattleScene` 移動與待機迴圈切動畫須使用 `resolveHeroAnimKey('idle' | 'run')`，嚴禁寫死 `${activeCharId}_idle`/`_run` 導致 `alt` 雙形態角色每幀重播第 0 幀。
   * 任何透過 `ctx.setHeroStaticFrame(...)` 中斷動畫的連打流程，必須顯式呼叫 `ctx.setAttacking(false)`，避免卡住後續攻擊輸入。
+  * 動畫採**香草社分層節奏**：`idle` 採 `yoyo: true` 慢呼吸（1.3–1.7s）；普攻／戰技採「快起手 → 命中定格（Hitstop）→ 慢第 3 幀收招搭配 `ctx.setAttackCancelable(true)` 開取消窗」；VFX 精靈動畫維持 `14–15 fps`；變身角光暈／微塵禁止使用 `postFX.addGlow` 模糊濾鏡或高透明度白光覆蓋臉部，殘影光暈應置於本體後方（`depth < 10`）並以主題色滾邊。
+  * 全屏過場暗幕或漸層遮罩必須置中 `(scale.width / 2, scale.height / 2)` 並加大寬高（`+ 80`）或改採平滑水平 `CanvasTexture` 漸層，禁止以多塊相鄰矩形拼湊（會出現垂直斷層線）。
   * 新增音效優先擴充 `SoundManager.ts` 的對應 `soundProfile`（`xianxia_guqin`、`carnival_pop` 等），勿混用他陣營音色。
 
 ## 4. 資產與環境指令
 * **原畫 `base-source.png` 嚴禁純白底 `#FFFFFF`**：所有未來新生成之角色原畫／立繪與精靈橫條一律禁止使用白底！藍／青／綠／金／白／黑系角色（如清宵、飲月、穗穗、心）一律使用 **`#FF00FF` 純洋紅幕**；紅／粉／紫／黑／白系角色（如火花、千咲、銀狼 LV.999、椿、阿哈）一律使用 **`#00FF00` 純綠幕**（`scripts/build_ui_portraits.py` 已支援自動辨識洋紅／綠幕／舊白底）。
 * **精靈圖與 VFX**：角色表維持 `1536×3072`（或依招式擴充列數 × `256`）RGBA 搭配 `aseprite.json`；**為防姿勢重疊斷劍／斷手，新角生成禁止再擠進 `16:9` `1×4` 單張橫條**——常規 4 幀改採 **`3:2` `2×2` 四宮格**（`--layout 2x2`），超寬武器／踢擊／雙持排拆為兩張 **`16:9` `1×2` 雙幀橫條**以 `--strips a.png b.png --layout 1xN --frames 4` 同比例拼合，並一律加上 **`--strict-no-overlap`** 黏連即警告並輸出紅框預覽中止。VFX 使用純黑底 `#000000` RGB PNG（邊緣像素必須為純黑 `0`，4 幀橫條 `1024×256`）配合 `BlendModes.ADD`。本機 Python 圖像腳本使用 **Pillow**（環境未裝 `numpy`）。
+* **技能圖鈕與 UI 圖集路線**：目前先由 `src/ui/SkillIcons.ts` Canvas 向量生成 `SkillIconId` 進行手感與位置驗證；未來統一以單張 **UI 精靈圖集**（`skill_icons_atlas`）平替高還原精細徽章，僅須改寫 `HUDScene.syncButtonVisual()` 優先讀圖集並對尚未完稿角色自動 Fallback 回 Canvas。
 * **建置驗證**：若缺 `node_modules` 先執行 `npm install`，提交前務必通過 `npm run build`（`tsc --noEmit && vite build`，遵守 `strict` 與 `noUnusedLocals` / `noUnusedParameters`）。
 * **測試分工原則（使用者優先實機測試）**：每次修改完成後預設僅執行 `npm run build` 與架構衛生檢查（確保無編譯／型別報錯）即可提交交付，**預設不主動啟動瀏覽器子代理進行實機測試**，統一交由使用者實機遊玩回報；僅於使用者明確要求時才協助啟動瀏覽器測試，以最大化開發效率。
 * **跨 Skill 優先權與禁區**：通用模板實戰精華（紅白預警、零 Blur VFX、Boss 三拍進場、7 層視差與平台手感）已改寫並整合進 `2dactiongame-project-guide` 第 9 章；本專案**嚴禁**套用 16-bit 像素風提示詞、`pixelArt: true`、`Scale.FIT`／`640×360`、或額外掛載 DOM `nipplejs`（維持原生 Canvas `createFloatingJoystick`）。
-* **目前進度（2026-12）**：✅ Phase 1–3 全段（5 原型白盒 AI、手機優先橫屏 HUD、`MobileTestDrawer`）＋ **融合 UI 骨架全流程**（`PreloadScene → TitleScene → HubScene ⇄ BattleScene → ResultScene`、2 層閃避 HUD、星軌中繼站共鳴茶歇 2 選 1）＋ **清宵 Option B 雙形態升級**（洋紅幕重製 12 排不斷裂飄帶＆雲琅＋分位數色彩遷移白髮仙身圖集＋雙節拍閉目結劍訣印→睜眼星芒瞳仙身 Cut-in）＋ **定案參考圖入庫**（`docs/references/*_v2.jpg`），並已備妥 [銀狼 LV.999 原畫](input/characters/silverwolf_999/base-source.png) 與 [千咲原畫](input/characters/chisa/base-source.png)／[千咲規劃書](docs/chisa_skills.md)；⏳ 下一步為 Phase 4（千咲／飲月／銀狼精靈動畫與 VFX 產出實裝 ＋ Stage 1 夢州視差地圖＆Boss 戰）。
+* **目前進度（2026-12）**：✅ Phase 1–3 全段（5 原型白盒 AI、手機優先橫屏 HUD、`MobileTestDrawer`）＋ **融合 UI 骨架＆【優先批次 1】打磨**（`HubScene` 雙人實戰待機底座＆滿版卡面、`ResultScene` 漸層遮罩＆左上八芒星印記、`HUDScene` 技能圓鈕圖示與雙波形槽）＋ **清宵 Option B 雙形態＆香草社節奏調校**（白髮大絕校準、青玉滾邊後景光暈防白光糊臉、`idle` 往復呼吸＋第 3 幀可取消窗＋慢拍厚塗 VFX）＋ **定案參考圖入庫**（`docs/references/*_v2.jpg`），並已備妥 [銀狼 LV.999 原畫](input/characters/silverwolf_999/base-source.png) 與 [千咲原畫](input/characters/chisa/base-source.png)／[千咲規劃書](docs/chisa_skills.md)；⏳ 下一步為 Phase 4（千咲／飲月／銀狼精靈動畫與 VFX 產出實裝 ＋ Stage 1 夢州視差地圖＆Boss 戰）。
 
