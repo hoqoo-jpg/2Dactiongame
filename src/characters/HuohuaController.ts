@@ -351,8 +351,10 @@ export class HuohuaController implements CharacterController {
       subtitle: ctx.config.hud.ultSubtitle,
       textureKey: 'cutin_huohua_ult',
       theme: ctx.config.cutinTheme,
+      videoKey: ctx.config.assets.cutinVideo ? 'cutin_huohua_video' : undefined,
+      foregroundKey: ctx.config.assets.cutinForeground ? 'cutin_huohua_fg' : undefined,
     });
-    ctx.triggerHitstop(720);
+    ctx.triggerHitstop(940);
     ctx.scene.cameras.main.flash(300, 255, 140, 180);
 
     const stageVeil = ctx.scene.add
@@ -385,7 +387,7 @@ export class HuohuaController implements CharacterController {
     ctx.scene.tweens.add({
       targets: [stageVeil, leftSpot, rightSpot],
       alpha: 0,
-      delay: 2400,
+      delay: 2580,
       duration: 480,
       onComplete: () => {
         stageVeil.destroy();
@@ -399,8 +401,8 @@ export class HuohuaController implements CharacterController {
       return target ? target.sprite.x : ctx.playerX + ctx.facing * 260;
     };
 
-    // Beat 2 (740ms): Ground host F1 + scrolling danmaku + Glitch + confetti
-    ctx.scene.time.delayedCall(740, () => {
+    // Beat 2 (940ms): Cross-fade handoff into ground host F1 + scrolling danmaku + Glitch + confetti
+    ctx.scene.time.delayedCall(940, () => {
       if (!ctx.scene.scene.isActive()) return;
       ctx.setHeroStaticFrame('ult', 1);
       this.spawnLivestreamDanmaku(ctx);
@@ -408,8 +410,8 @@ export class HuohuaController implements CharacterController {
       this.spawnConfettiBurst(ctx, ctx.playerX, ctx.playerCenterY - 60, 24);
     });
 
-    // Beat 2b (1000ms): 12 Skyward firework rockets launching FROM THE GROUND UPWARD (opposite to Qingxiao!)
-    ctx.scene.time.delayedCall(1000, () => {
+    // Beat 2b (1150ms): 12 Skyward firework rockets launching FROM THE GROUND UPWARD (opposite to Qingxiao!)
+    ctx.scene.time.delayedCall(1150, () => {
       if (!ctx.scene.scene.isActive()) return;
       ctx.soundMgr.playLikeDing();
       const tx = getEnemyTargetX();
@@ -448,21 +450,21 @@ export class HuohuaController implements CharacterController {
       }
     });
 
-    // Beat 3 (1650ms): Clapper smash frame F2 + drop colossal Bunny Surprise Gift Box (Bounce.easeOut)
-    ctx.scene.time.delayedCall(1650, () => {
+    // Beat 3 (1820ms): Clapper smash frame F2 + drop colossal Bunny Surprise Gift Box (Bounce.easeOut)
+    ctx.scene.time.delayedCall(1820, () => {
       if (!ctx.scene.scene.isActive()) return;
       ctx.setHeroStaticFrame('ult', 2);
       ctx.soundMgr.playClap(4);
       this.spawnGlitchEffect(ctx);
     });
 
-    ctx.scene.time.delayedCall(1820, () => {
+    ctx.scene.time.delayedCall(1980, () => {
       if (!ctx.scene.scene.isActive()) return;
       this.spawnGiantGiftBoxExplosion(ctx, getEnemyTargetX());
     });
 
     // Climax detonation as Gift Box bursts open
-    ctx.scene.time.delayedCall(2140, () => {
+    ctx.scene.time.delayedCall(2300, () => {
       if (!ctx.scene.scene.isActive()) return;
       const tx = getEnemyTargetX();
       ctx.soundMgr.playPopper();
@@ -514,14 +516,14 @@ export class HuohuaController implements CharacterController {
       }
     });
 
-    // Beat 4 (2280ms): V-sign curtain call on ground stage
-    ctx.scene.time.delayedCall(2280, () => {
+    // Beat 4 (2460ms): V-sign curtain call on ground stage
+    ctx.scene.time.delayedCall(2460, () => {
       if (!ctx.scene.scene.isActive()) return;
       ctx.setHeroStaticFrame('ult', 3);
       this.spawnConfettiBurst(ctx, ctx.playerX, ctx.playerCenterY - 40, 18);
     });
 
-    ctx.scene.time.delayedCall(2550, () => {
+    ctx.scene.time.delayedCall(2750, () => {
       ctx.setAttacking(false);
       ctx.setInvulnerable(false);
     });

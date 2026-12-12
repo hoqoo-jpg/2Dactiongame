@@ -1,145 +1,190 @@
-# 千咲（`chisa`）12 排精靈圖、VFX 與 Cut-in 資產生成提示詞手冊
+# 千咲（`chisa`）14 排精靈圖、組件貼圖與破框 Cut-in 提示詞手冊（路線三定稿版）
 
-> **前置必鎖參考原畫**：生成以下任何一排動作精靈圖或 Cut-in 時，務必僅掛載已定案的 [base-source.png](../input/characters/chisa/base-source.png)（`1024×1024`，`0.910×` 曇切武器比例版）作為唯一外觀參考，確保人物髮色、服飾細節與「曇切」構造零漂移。
-> **生成規格標準**：
-> * **角色動作排（12 排）**：比例 `16:9`（推薦 `1344×756` 或同級寬圖），純亮綠幕 `#00FF00`、`1×4` 水平四幀嚴格朝右。
-> * **VFX 資產（4 張）**：純實黑底 `#000000`（四角像素全為 `0`），用於 Phaser `BlendModes.ADD`，禁止雜光與灰底。
-> * **終結技 Cut-in（1 張）**：`1280×360` 超寬橫幅（人物偏右，左側保留純暗空間供 `textSide: 'left'` 排版）。
+> **核心策略（路線三：常態直繪 ＋ 變形武器組件化）**：
+> * **Row 0–5 & Row 11（7 排）**：直接掛載已定案的 [base-source.png](../input/characters/chisa/base-source.png)（`0.910×` 閉合曇切）連人物帶刀直接生成。
+> * **Row 6–10 & Row 12–13（7 排）**：人物做出專屬大開合架勢／雙手空握戰柄／`IMG_5819` 單腿側踹姿／踩刃滑翔姿（**不直接把巨大圓盤鋸畫死進 `384×256` 格內**），實戰時由 `ChisaController` 將獨立精修的 **圓盤鋸 3 件組** 與 **雙剪刃 2 件組** 以 `Container` 掛載，突破單格尺寸限制並實現 **60 FPS 高速旋轉與脫手合軸**！
 
 ---
 
-## 一、 全 12 排共用前置鎖定詞（Global Prefix）
+## 一、 共用前置鎖定詞（分兩組：直繪閉合刀版 / 空手＆握柄組件架勢版）
 
-生成每一排角色動畫時，請將以下整段英文直接貼在該排 `Animation sequence` 的最前面：
-
+### Prefix A：常態直繪閉合曇切版（用於 `idle`, `run`, `jump`, `dash`, `atk1`, `atk2`, `hurt`）
+> 請掛載 `input/characters/chisa/base-source.png` 為參考圖：
 ```text
-2D side-scrolling action game sprite sheet strip, 16:9 aspect ratio, strictly 4 evenly spaced horizontal animation frames (1x4 grid) arranged left to right on a pure solid bright chroma-key green background (#00FF00). Maintain exact 100% character consistency with the reference image: 2.5-head Vanillaware painterly chibi anime style, facing strictly right, long straight black hime-cut hair with a small red ribbon tied on her hair side, crimson-red eyes with a tiny beauty mark under her right eye, black choker, white-trimmed sailor collar with crimson ribbon tie over dark charcoal inner shirt, black-to-grey ombre open jacket with shoulder harness straps, black pleated skirt with asymmetrical belt strap, right thigh black ring strap, beige band-aids on left upper thigh and right knee, dark grey mid-calf socks, black loafers. Holding her asymmetrical crimson-black mechanical scissor-sword weapon ("曇切") at balanced 0.91x body-height scale (NOT towering excessively above her head; pointed crimson D-loop handle tail and swept layered silver-black wing-blade guard staying around mid-calf height above the ground, never dragging under her shoes), circular black-and-gold clockwork gear hinge, and tapered crimson-black blade. Clean crisp dark outlines, consistent character scale and flat ground baseline across all 4 frames, generous clear green spacing with zero overlap between frames, NO red threads, NO energy slash trails, NO glowing VFX, NO sparks, NO drop shadows, NO motion blur, NO grid lines, NO text.
+2D side-scrolling action game sprite sheet strip, 16:9 aspect ratio, strictly 4 evenly spaced horizontal animation frames (1x4 grid) arranged left to right on a pure solid bright chroma-key green background (#00FF00). Maintain exact 100% character consistency with the reference image: 2.5-head Vanillaware painterly chibi anime style, facing strictly right, long straight black hime-cut hair with a small red ribbon tied on her hair side, crimson-red eyes with a tiny beauty mark under her right eye, black choker, white-trimmed sailor collar with crimson ribbon tie over dark charcoal inner shirt, black-to-grey ombre open jacket with shoulder harness straps, black pleated skirt with asymmetrical belt strap, right thigh black ring strap, beige band-aids on left upper thigh and right knee, dark grey mid-calf socks, black loafers. Holding her asymmetrical crimson-black mechanical scissor-sword weapon ("曇切") at balanced 0.91x body-height scale (pointed crimson D-loop handle tail and swept layered silver-black wing-blade guard staying around mid-calf height above the ground, never dragging under her shoes), circular black-and-gold clockwork gear hinge, and tapered crimson-black blade. Clean crisp dark outlines, consistent character scale and flat ground baseline across all 4 frames, generous clear green spacing with zero overlap between frames, NO red threads, NO energy slash trails, NO glowing VFX, NO sparks, NO drop shadows, NO motion blur, NO grid lines, NO text.
 ```
 
----
-
-## 二、 黃金 12 排精靈圖逐幀英文提示詞
-
-### Row 0：`idle`（待機呼吸｜4 幀｜`[150, 150, 150, 150]`）
+### Prefix B：路線三組件架勢版（人物與握柄手姿，供程式動態掛載圓盤鋸／大剪刀組件）
+> 用於 `atk3`, `atk4`, `skill1`, `skill2`, `ult`, `saw_blitz`, `saw_finisher`（避免 AI 在小格內畫崩大型圓鋸或巨剪）：
 ```text
-Animation sequence: Calm poised idle breathing loop (4 frames, facing strictly right). Frame 1 (Neutral): Standing composed with feet shoulder-width apart, right hand gripping the pointed crimson D-loop handle of her closed crimson-black scissor-sword tilted gently forward-upward across her side, free left hand relaxed with poised fingers. Frame 2 (Inhale): Subtle gentle chest and shoulder rise, long black hair tips and jacket hem swaying softly 1-2px backward. Frame 3 (Hold): Calm sharp crimson gaze, weapon tip dipping smoothly a tiny amount in balanced breathing rhythm. Frame 4 (Exhale): Returning seamlessly to Frame 1 neutral stance for a smooth infinite loop.
-```
-
-### Row 1：`run`（疾步前奔｜4 幀｜`[85, 85, 85, 85]`）
-```text
-Animation sequence: Agile rhythmic forward combat run cycle (4 frames, facing strictly right). Weapon carried cleanly at waist-to-mid-calf clearance with blade angled slightly back so the crimson D-loop tail never touches the ground. Frame 1 (Right Stride): Leaning briskly forward, right leg stepping far ahead heel-first, left leg pushing off behind, jacket coattails and long hair streaming back. Frame 2 (Pass Left): Right foot planted under center of gravity, left knee driving forward, hair flowing smoothly behind shoulders. Frame 3 (Left Stride): Left leg extending ahead at full stride, right leg trailing behind, crimson-black scissor-sword held steady behind hip. Frame 4 (Pass Right): Left foot planted under center, right knee lifting forward to connect seamlessly back to Frame 1.
-```
-
-### Row 2：`jump`（起跳→滯空→斜劈準備→落地｜4 幀｜`[80, 110, 110, 90]`）
-```text
-Animation sequence: Crisp airborne jump and landing cycle (4 frames, facing strictly right). Frame 1 (Takeoff Crouch): Bending knees deeply on the ground, gripping the crimson D-loop handle tightly back near hip, ready to spring upward. Frame 2 (Rising Ascent): Mid-air ascending pose with front knee tucked up and rear leg extended down, long dark hair and open cardigan billowing downward. Frame 3 (Air Dive Ready): Mid-air tilted forward diving posture angling the closed scissor-sword diagonally forward-downward to slice down. Frame 4 (Clean Landing): Touching down firmly on both loafers with knees cushioned, coat tails and hair settling softly.
-```
-
-### Row 3：`dash`（靜默穿刺瞬移｜4 幀｜`[45, 70, 65, 55]`）
-```text
-Animation sequence: High-speed forward shadow-step dash (4 frames, facing strictly right). Frame 1 (Burst Crouch): Explosive low forward sprint launch, torso leaning 45 degrees forward, scissor-sword tucked horizontally behind right hip with handle clear above ground. Frame 2 (Horizontal Blitz): Streamlined aerodynamic horizontal glide pose streaking right, hair and coat jacket flared straight behind her, blade trailing parallel behind. Frame 3 (Heel Brake): Planting front heel low to skid to a sudden crisp stop, leaning slightly back to absorb momentum. Frame 4 (Snap Stance): Snapping upright into composed combat readiness facing right.
-```
-
-### Row 4：`atk1`（普攻 1 段《俱寂》橫剪斷弦｜4 幀｜`[50, 60, 110, 130]`）
-```text
-Animation sequence: Combo attack 1 - crisp horizontal forward scissor-blade slash (4 frames, facing strictly right). Frame 1 (Windup): Rotating shoulders slightly back, drawing the closed crimson-black scissor-sword horizontally across her right hip. Frame 2 (Active Cut): Stepping cleanly forward with right foot while whipping the weapon horizontally forward to the right in a sharp cutting arc. Frame 3 (Extended Follow-through): Arm fully extended right with weapon tip slicing past center-right, long black hair whipped behind from momentum. Frame 4 (Recover): Smoothly drawing the blade back to balanced guard stance.
-```
-
-### Row 5：`atk2`（普攻 2 段《俱寂》逆刃挑線｜4 幀｜`[50, 60, 110, 135]`）
-```text
-Animation sequence: Combo attack 2 - swift upward diagonal reverse-edge uppercut slash (4 frames, facing strictly right). Frame 1 (Low Coil): Dropping low onto bent front knee, dipping the crimson-black scissor-sword downward behind her front shin without touching the ground. Frame 2 (Active Uppercut): Driving upward in an explosive bottom-left to top-right diagonal rising slash, lifting the blade cleanly above shoulder height. Frame 3 (Apex Extension): High poised apex pose facing right, blade raised diagonally up-right, coat skirts flaring cleanly. Frame 4 (Settle): Stepping down softly back to steady footing.
-```
-
-### Row 6：`atk3`（普攻 3 段《俱寂》雙刃張開成剪刀→合攏夾斬｜4 幀｜`[60, 75, 135, 145]`）
-```text
-Animation sequence: Combo attack 3 - wide V-opening giant tailor shears snap-shut clamp cut (4 frames, facing strictly right). Weapon blades mechanically open apart at the circular gold clockwork gear hinge! Frame 1 (Open Wide): Lunging forward while pulling the weapon wide open from its central gold gear into giant V-shaped separated crimson and black scissor blades facing forward-right. Frame 2 (Snap Clamp Strike): Whipping both open scissor blades violently shut horizontally toward center-right, snapping the blades closed together in a decisive cutting crush. Frame 3 (Closed Clamp Hold): Locked horizontal closed-blade strike stance holding the pinch point forward, hair flaring dynamically. Frame 4 (Withdraw): Lifting the closed scissor-sword smoothly back to ready posture.
-```
-
-### Row 7：`atk4`（普攻 4 段《俱寂》終點重劈｜4 幀｜`[70, 90, 150, 165]`）
-```text
-Animation sequence: Combo finisher attack 4 - high overhead crimson shear cleave slam (4 frames, facing strictly right). Frame 1 (High Lift): Rising onto toes / slight micro-hop while raising the slightly parted crimson-black scissor-sword high above her right shoulder with both hands. Frame 2 (Crushing Downward Cleave): Bringing the heavy scissor-sword crashing powerfully downward-right in a full-body vertical cleave, knee bending sharply into the slam while blade snaps shut just above ground level. Frame 3 (Impact Hold): Deep weighted low follow-through pose after the heavy cleave, long black hair whipping forward around her shoulders. Frame 4 (Poised Recovery): Rising smoothly upright with weapon held calmly by her right side, cool composed expression.
-```
-
-### Row 8：`skill1`（戰技一《碎面構圖／解弦之眼》大張巨剪突進聚怪｜4 幀｜`[65, 95, 155, 120]`）
-```text
-Animation sequence: Skill 1 - Eye of Unraveling forward dash with wide open giant shears snap-close (4 frames, facing strictly right). Frame 1 (Eye Glint Prepare): Sharp focused forward crouch holding the scissor-sword with left fingertips near her cheek/eye in a subtle scissor-sighting gesture while the weapon hinge begins opening into two blades. Frame 2 (Open-Blade Lunge): Sprinting violently forward right holding the weapon blades split wide open like giant V-shaped crimson-black tailor scissors sweeping forward to gather enemies. Frame 3 (Decisive Shear Close): Stopping sharply in a powerful wide stance and slamming both giant scissor blades together horizontally in front of her to sever space cleanly. Frame 4 (Calm Reset): Lowering the closed crimson-black scissor-sword gracefully to her right side.
-```
-
-### Row 9：`skill2`（戰技二《齒軌輪回》齒輪咬合變形電鋸→前推絞殺｜4 幀｜`[80, 130, 195, 135]`）
-```text
-Animation sequence: Skill 2 - Clockwork Gear Transformation into roaring chainsaw surge (4 frames, facing strictly right). The weapon visibly shifts into heavy mechanical chainsaw mode! Frame 1 (Gear Lock): Gripping the pointed crimson D-loop handle with right hand and bracing the central gold clockwork gear with left hand as mechanical saw-teeth ridges extend cleanly along the upper red-black blade edge. Frame 2 (Rev & Brace): Leaning weight low and bracing the heavy saw-toothed crimson chainsaw diagonally across her torso ready to rev forward. Frame 3 (Chainsaw Thrust Grind): Driving forward-right in a low forceful two-handed thrust pressing the mechanical saw-toothed blade straight ahead horizontally. Frame 4 (Recoil Control): Pulling the grinding blade slightly back into a balanced armored combat stance.
-```
-
-### Row 10：`ult`（終結技《即刻·歸無》F0–F3 嚴格對應 4 節拍｜4 幀）
-```text
-Animation sequence: 4 distinct keyframe poses for Chisa Ultimate "Instantaneous Annihilation" (4 frames, facing strictly right, strictly grounded with BOTH feet planted near ground level, NO floating or falling giant swords). Frame 1 (Beat 1 - Eye of Unraveling Stance): Composed front-facing three-quarter stance raising the crimson scissor-sword diagonally across her chest while holding her left index and middle fingers near her glowing crimson eye in a thread-cutting sight pose. Frame 2 (Beat 2 - Grounded Wide Shear Spread): Standing firmly grounded with wide athletic footing, holding the weapon horizontally across center body with both hands wrenching the gold clockwork gear WIDE OPEN into two huge opposing V-shaped crimson-black shear blades spanning left and right. Frame 3 (Beat 3 - Full-Screen Horizontal Snap Shut): Leaning resolutely forward and slamming the giant horizontal scissor blades cleanly SHUT in one razor-sharp horizontal guillotine snap right across waist-to-chest height, coat and hair billowing dramatically backward. Frame 4 (Beat 4 - Cold Curtain Call): Calm authoritative closing pose standing upright, briskly flicking the closed crimson-black scissor-sword downward at her right side with cool composed glare.
-```
-
-### Row 11：`hurt`（受擊退格＆敗陣倒地定格｜4 幀｜`[65, 85, 65, 55]`）
-```text
-Animation sequence: Hitstun knockback recoil and recovery (4 frames, facing strictly right). Frame 1 (Impact Shock): Sharp torso recoil backward from a frontal blow, crimson eyes narrowed tightly in wince, weapon knocked slightly back out of guard. Frame 2 (Peak Stagger): Heavy backward stagger leaning back with front loafer lifting off the floor, coat lapels and long black hair whipping forward from inertia. Frame 3 (Skid Brace): Sliding backward into a crouched defensive brace keeping weapon held low in front with handle safely clear of floor. Frame 4 (Regain Footing): Replanting both feet steadily, lowering into a resilient ready crouch with eyes sharp and composed.
+2D side-scrolling action game sprite sheet strip, 16:9 aspect ratio, strictly 4 evenly spaced horizontal animation frames (1x4 grid) arranged left to right on a pure solid bright chroma-key green background (#00FF00). Maintain exact 100% character consistency with the reference image: 2.5-head Vanillaware painterly chibi anime style, facing strictly right, long straight black hime-cut hair with red side ribbon, crimson eyes with tiny beauty mark under right eye, black choker, sailor collar with crimson tie, black-to-grey ombre open jacket with harness straps, black pleated skirt, thigh strap, leg band-aids, grey mid-calf socks, black loafers. Draw ONLY Chisa's body and empty/gripping hands in clear dynamic action silhouettes WITHOUT large bulky circular saw discs or giant blades obstructing her silhouette (she wears a slender red-and-black handle grip or keeps gripping hands ready so modular weapon overlays attach cleanly in-engine). Clean crisp dark outlines, consistent character scale and flat ground baseline, generous green spacing with zero overlap between frames, NO VFX, NO sparks, NO shadows, NO motion blur, NO grid lines, NO text.
 ```
 
 ---
 
-## 三、 純黑底 `ADD` VFX 資產提示詞（4 張）
+## 二、 14 排角色動作逐幀提示詞
 
-> **生成鐵則**：所有 VFX 必須輸出於 **純實黑底（`#000000`）**，嚴禁出現人物本體、地面影子、灰色邊框或網格線；實機載入將使用 `Phaser.BlendModes.ADD` 疊加，因此邊緣外圍像素亮度必須徹底歸零。
+### 【組別 A：使用 Prefix A — 常態閉合曇切直繪（7 排）】
 
-### 1. `public/assets/vfx/chisa_scissor_slash.png`（`1024×256`｜`4×1` 橫條 `spritesheet`）
+1. **`idle`（待機呼吸｜4 幀）**：同 `idle` 穩立呼吸循環，右手扣握赤紅環柄、刀身斜後微舉，左手自然放鬆垂側，尾端離地。
 ```text
-2D anime game VFX sprite sheet strip, 4:1 wide banner or 4 evenly spaced horizontal animation frames (4x1 grid, 1024x256 total, each frame cleanly centered inside its own 256x256 cell) on a pure solid pitch-black background (#000000). High-contrast razor-sharp crimson-red (#e11d48), dark cherry (#9f1239), pure white core (#ffffff), and thin obsidian-black accent slash arcs designed for additive blending (ADD mode) representing two tailor scissor blades crossing and snapping shut with fine crimson fate threads. Frame 1: Two opposing tilted diagonal bright crimson-white razor arcs entering from top-left and bottom-left forming an open X-scissor windup. Frame 2: Sharp snapping scissor-closure flash—two brilliant white-crimson curved blades slamming tightly together horizontally toward the right with taut glowing red thread filaments stretching across the cut line. Frame 3: Post-snap shockwave burst—tapered crimson-white forward thrust crescent plus 3-4 razor-thin snapped red string fragments recoiling outward. Frame 4: Cleanly dissipating embers of crimson-pink thread sparks vanishing well inside the cell margin. Zero blur halo, crisp sharp anime VFX vector-like edge, no characters, no floor, no grid lines, no text.
+Animation sequence: Calm poised idle breathing loop (4 frames, facing strictly right). Frame 1 (Neutral): Standing composed with feet apart, right hand gripping the pointed crimson D-loop handle of her closed crimson-black scissor-sword tilted gently forward-upward, left hand relaxed. Frame 2 (Inhale): Subtle chest/shoulder rise, hair tips swaying slightly. Frame 3 (Hold): Calm sharp crimson gaze. Frame 4 (Exhale): Seamless return to Frame 1.
 ```
 
-### 2. `public/assets/vfx/chisa_chainsaw_sparks.png`（`1024×256`｜`4×1` 橫條 `spritesheet`）
+2. **`run`（疾步前奔｜4 幀）**：武器斜收腰後離地，雙腿清晰交替。
 ```text
-2D anime game VFX sprite sheet strip, strictly 4 evenly spaced horizontal animation frames (4x1 grid, 1024x256 total, each frame centered inside its own 256x256 cell) on a pure solid pitch-black background (#000000). Designed for additive blending (ADD mode): ferocious high-speed mechanical chainsaw sawtooth grinding arc and violet-crimson electric sparks in crimson red (#e11d48), havoc magenta-violet (#c026d3), gold gear sparks (#eab308), and blinding white core (#ffffff). Frame 1: Ignition spark cluster erupting in a tight forward cone with small rotating sawtooth notches. Frame 2: Rapidly spinning glowing sawtooth grinding ellipse shooting jagged crimson-gold sparks backward and forward. Frame 3: Peak violent multi-teeth tearing vortex with sharp electric magenta streaks, gold metallic sparks, and intense white friction core filling 75% of the cell safely away from edges. Frame 4: Fading trailing arcs of spinning spark droplets and severed dark-red energy shards. Crisp high-contrast anime linework, zero soft grey fog, no characters, no floor, no grid lines, no text.
+Animation sequence: Agile forward combat run cycle (4 frames, facing strictly right), weapon carried at waist-to-mid-calf clearance angled back so handle tail never touches ground. Frame 1 (Right Stride): Right leg stepping forward, left leg pushing back, hair/coat streaming backward. Frame 2 (Pass Left): Right foot planted under body, left knee driving forward. Frame 3 (Left Stride): Left leg forward full stride, right trailing. Frame 4 (Pass Right): Left foot planted under body, right knee lifting cleanly to loop into Frame 1.
 ```
 
-### 3. `public/assets/vfx/chisa_red_threads.png`（`512×512`｜`1×1` 單張正方形貼圖）
+3. **`jump`（起跳→升空→斜裁準備→落地｜4 幀）**
 ```text
-2D anime game VFX texture effect centered cleanly inside a 1:1 square (512x512) on a pure solid pitch-black background (#000000), designed for additive blending (ADD mode). An intricate geometric cross-target web of glowing razor-thin crimson-red fate threads (#e11d48), bright cherry-white core knots (#ffffff), and subtle golden needle-eye crosshair ticks (#eab308) converging toward a crisp central diamond crosshair lock-on reticle. Sharp taut thread lines cross cleanly over the center like tailor cutting guidelines, tapering cleanly to pure pitch black well before reaching the image borders so zero lines clip at the edges. Ultra crisp luminous anime VFX linework, zero cloudy blur, no characters, no grid lines, no text.
+Animation sequence: Crisp jump cycle (4 frames, facing strictly right). Frame 1 (Takeoff Crouch): Bending knees deeply gripping weapon back near hip. Frame 2 (Rising): Mid-air ascending with front knee tucked up, hair billowing downward. Frame 3 (Plunge Ready): Tilted forward mid-air angling closed blade diagonally forward-downward. Frame 4 (Land): Touching down firmly with knees cushioned.
 ```
 
-### 4. `public/assets/vfx/chisa_space_cut.png`（`1024×256`｜`4×1` 橫條 `spritesheet`）
+4. **`dash`（靜默穿刺瞬移｜4 幀）**
 ```text
-2D anime game VFX sprite sheet strip, strictly 4 evenly spaced horizontal animation frames (4x1 grid, 1024x256 total, each frame centered inside its own 256x256 cell) on a pure solid pitch-black background (#000000). Designed for additive blending (ADD mode): Chisa ultimate skill "Instantaneous Annihilation" horizontal dimensional space-severing rift in pure white core (#ffffff), vibrant crimson red (#e11d48), and deep violet-crimson edge crackles (#9f1239). Frame 1: Razor-thin blinding white-crimson horizontal laser-cut thread slicing straight across the middle with tiny inward tension spikes. Frame 2: The horizontal spatial cut tearing violently open vertically—jagged geometric crimson-white rift fissure cracking outward with snapping red thread strings. Frame 3: Peak delayed spatial shatter explosion—dense horizontal crimson-magenta geometric glass-like dimension shards bursting up and down along the rift axis while outer boundary fades safely inside cell bounds. Frame 4: Collapsing hollow crimson rift seam and drifting sharp triangular spark fragments dissipating cleanly. Zero grey background fog, crisp graphic anime shading, no characters, no floor, no text.
+Animation sequence: High-speed shadow-step dash (4 frames, facing strictly right). Frame 1 (Launch): Low forward sprint crouch leaning 45 degrees right, blade tucked horizontally back. Frame 2 (Horizontal Blitz): Streamlined aerodynamic glide pose streaking right, hair/coat flat behind. Frame 3 (Brake): Front heel planting low to skid stop. Frame 4 (Reset): Snapping upright facing right.
+```
+
+5. **`atk1`（普攻 1 段《俱寂》橫剪｜4 幀）**
+```text
+Animation sequence: Combo attack 1 - crisp horizontal forward slash (4 frames, facing strictly right). Frame 1 (Windup): Drawing closed scissor-sword horizontally across right hip. Frame 2 (Active Cut): Stepping forward whipping weapon horizontally right. Frame 3 (Follow-through): Arm extended right slicing across center. Frame 4 (Recover): Drawing blade cleanly back to guard.
+```
+
+6. **`atk2`（普攻 2 段《俱寂》逆刃挑線｜4 幀）**
+```text
+Animation sequence: Combo attack 2 - upward diagonal reverse uppercut (4 frames, facing strictly right). Frame 1 (Low Coil): Dropping low on front knee dipping blade safely above ground. Frame 2 (Uppercut): Explosive bottom-left to top-right rising slash. Frame 3 (Apex): High extension facing right, blade raised diagonally up-right. Frame 4 (Settle): Stepping down softly.
+```
+
+7. **`hurt`（受擊硬直＆退場倒地｜4 幀）**
+```text
+Animation sequence: Hitstun knockback and recovery (4 frames, facing strictly right). Frame 1 (Shock): Torso recoil backward, crimson eyes wincing tight. Frame 2 (Stagger): Heavy lean back lifting front loafer, hair whipping forward. Frame 3 (Skid Brace): Low defensive crouch bracing facing right. Frame 4 (Regain Footing): Steady low guard crouch (also cleanly usable as knockdown/defeat frame).
 ```
 
 ---
 
-## 四、 終結技 Cut-in 橫幅提示詞
+### 【組別 B：使用 Prefix B — 路線三組件架勢＆電鋸／滑翔專用排（7 排）】
 
-### `public/assets/cutins/chisa_ult.png`（`1280×360`｜`21:9` 裁為 `1280×360`｜HUD `textSide: 'left'`）
+8. **`atk3`（《紛裂貫穿》雙刃組件突進交剪｜4 幀）**：無大刀遮身，專畫弓步前刺拉剪姿勢。
 ```text
-Dramatic anime ultimate skill cut-in horizontal wide banner illustration (21:9 aspect ratio, composition framed cleanly so the character sits on the RIGHT 55% and the LEFT 40% remains open dark ink-black void for UI text). Vanillaware painterly anime close-up portrait of Chisa (same 2.5-head painterly style and exact design as the reference: long straight black hime-cut hair with red side ribbon, sharp focused crimson eyes glowing subtly with faint rainbow-prismatic Eye of Unraveling glint and tiny beauty mark under her right eye, black choker, white-trimmed sailor collar with crimson tie, dark charcoal-grey ombre open jacket). She is framed dynamically on the right side glancing intensely left toward the viewer while raising the giant crimson-black tailor scissor-sword "曇切" horizontally across the foreground with its circular gold clockwork gear hinge gleaming and razor blade blades parting open slightly. The left 40% background is deep obsidian ink-black (#09090b) laced with thin taut glowing crimson fate threads (#e11d48) and tiny sharp red crystal shards converging toward the right—dark and uncluttered on the left so bright white/rose typography stays super legible. Crisp painterly highlights, dramatic rim lighting, NO text, NO logos, NO watermark.
+Animation sequence: Combo attack 3 - piercing scissor lunge posture WITHOUT giant weapon blades overlapping the body (4 frames, facing strictly right). Frame 1 (Coil): Low forward crouch twisting shoulders back, both gripping hands positioned near right hip holding only a short red grip handle. Frame 2 (Lunge Thrust): Explosive forward dash lunge extending both arms forward-right in a wide V-open scissor wrench motion. Frame 3 (Snap Clamp): Both hands snapping decisively inward together straight ahead as if shutting giant invisible shears. Frame 4 (Pull Back): Drawing fists smoothly back into poised guard stance.
+```
+
+9. **`atk4`（《斷命之鋏》拋出脫手巨剪＋《撤弦》後撤｜4 幀）**
+```text
+Animation sequence: Finisher combo attack 4 - deploying detached hovering shears and backstep thread pull WITHOUT giant blades (4 frames, facing strictly right). Frame 1 (High Toss): Slight hop lifting both gripping hands high overhead to launch an invisible giant weapon forward. Frame 2 (Point & Command): Landing forward with right arm thrust forward-down and left hand poised by cheek as if suspending giant shears ahead. Frame 3 (Snap Trigger): Quick poised backstep leaning weight backward while snapping both right fingers down. Frame 4 (Thread Pull Recovery): Crisp backstep guard pose pulling an invisible taut thread backward with cool composed expression.
+```
+
+10. **`skill1`（《碎面構圖／解弦之眼》指尖狙視聚怪｜4 幀）**
+```text
+Animation sequence: Skill 1 - Eye of Unraveling sighting lunge WITHOUT weapon obstructing body (4 frames, facing strictly right). Frame 1 (Sighting): Crouched sharp pose lifting left index & middle fingers forming a tiny scissor-sight sign right before her crimson eye, right hand back at waist. Frame 2 (Cross-Grid Lunge): Sprinting violently forward right reaching right hand wide out to clasp enemies. Frame 3 (Snap Closure): Halting abruptly in wide athletic stance clapping both hands/arms horizontally shut toward center-right. Frame 4 (Calm Reset): Straightening smoothly with composed cool expression.
+```
+
+11. **`skill2`（《齒軌輪回》雙手合握延伸長柄變形姿｜4 幀）**
+```text
+Animation sequence: Skill 2 - Clockwork Gear weapon elongation transform stance WITHOUT bulky saw disc blocking character (4 frames, facing strictly right). Frame 1 (Grip Shift): Knees bent bracing waist, right and left hands spaced 30cm apart gripping a slender straight crimson pole handle horizontally across torso. Frame 2 (Gear Lock Twist): Twisting torso firmly clockwise cranking the slender pole handle forward as weight drops low. Frame 3 (Pull-In Anchor): Planted wide stance pulling both hands vigorously toward her center waist as if reeling in a storm with the pole pointed diagonally forward. Frame 4 (Saw Ready Stance): Low forward-leaning combat readiness holding the two-handed grip forward-right ready to rev.
+```
+
+12. **`ult`（終結技《即刻·歸無》F0–F3 站地橫向開剪架勢｜4 幀）**：巨剪尺寸超出畫面，本排僅畫人物站立地面雙手張開→合剪動作。
+```text
+Animation sequence: 4 distinct keyframe poses for Ultimate "Instantaneous Annihilation" (4 frames, facing strictly right, strictly grounded with BOTH feet planted, NO giant weapon blocking body, NO floating). Frame 1 (Beat 1 - Sighting): Three-quarter composed stance raising left index & middle fingers in front of her eye in an Eye of Unraveling scissor gesture, right hand poised gripping small handle by waist. Frame 2 (Beat 2 - Wide Arm Spread): Wide grounded athletic stance stretching both gripping arms FAR apart horizontally left and right as if wrenching open colossal invisible shears across waist level. Frame 3 (Beat 3 - Horizontal Guillotine Snap): Leaning resolutely forward slamming both forearms violently SHUT straight ahead at chest height, hair and coat jacket billowing dramatically back. Frame 4 (Beat 4 - Cold Curtain Call): Upright authoritative finishing stance lowering right hand calmly by her side, cool composed expression.
+```
+
+13. **`saw_blitz`（⭐路線三新增 Row 12：《鋸環·疾攻》雙手壓鋸＋`IMG_5819` 單腿側踹甩鋸｜4 幀）**
+```text
+Animation sequence: Buzzsaw Poleaxe assault combos WITHOUT the giant saw disc obscuring body (4 frames, facing strictly right). Frame 1 (Grind Hold Pose): Low grounded forward brace gripping a slender straight red pole diagonally forward with both hands spaced apart, leaning shoulder weight forward for sustained spinning-saw loop. Frame 2 (Heavy Surge Push): Driving forward with torso leaning low pressing both hands forward-right against recoil. Frame 3 (Roundhouse Saw Kick Windup): Pivoting on left loafer while twisting hips open, lifting right leg up high for a spinning side kick. Frame 4 (High Side Kick Strike): Dynamic signature single-leg kick pose (inspired by Wuthering Waves Chisa) standing firmly on left leg while whipping right leg horizontally high forward-right at chest height to kick-spin the heavy poleaxe forward, skirt and long dark hair flaring dramatically backward.
+```
+
+14. **`saw_finisher`（⭐路線三新增 Row 13：《鋸環·終結》重劈落地 ＋ 《命弦·掠行》踩武器滑翔｜4 幀）**
+```text
+Animation sequence: Two-part special poses WITHOUT giant weapon disc covering character (4 frames, facing strictly right). Frame 1 (Saw Finisher Leap): High dynamic airborne leap holding both hands overhead gripping a slender red pole shaft winding up for an overhead cleave. Frame 2 (Saw Finisher Slam): Deep explosive crouched ground-slam posture bringing both gripping arms crashing straight down in front of her boots. Frame 3 (Weapon Glide Surf): Mid-air cool balanced weapon-surfing glide pose—knees slightly bent balancing upright with both loafers stacked as if riding a narrow horizontal hoverboard/scissor weapon underneath her feet, arms relaxed out for balance, hair streaming cleanly behind. Frame 4 (Plunge Slash Drop): Mid-air tilted forward diving strike dropping downward toward ground.
 ```
 
 ---
 
-## 五、 產圖驗收 QA 與拼表指令範本
+## 三、 路線三「獨立武器組件貼圖」提示詞（5 張 RGBA 模組件）
 
-### 1. 產圖逐項驗收清單（過關才可入圖集）
-1. **武器比例與不拖地鎖死**：確認 12 排每格中「曇切」長度始終維持約 `0.90×` 身高（**勿回彈成超過頭頂的高塔巨刃**），且 `idle`/`run`/`dash` 中尖尾赤紅環柄不刺入地面基準線。
-2. **剪刀開合 vs 電鋸結構區分**：
-   * `atk3`、`skill1`、`ult F1` 必須能一眼看出「中央金齒輪打開、黑紅雙刃分開成大剪刀」；
-   * `skill2` 必須呈現「齒輪咬合轉成鋸齒條的電鋸絞殺姿」，不可畫成普通長刀平砍。
-3. **純綠幕無雜染與四邊不連黏**：確保相鄰 4 個動作之間有清楚 `#00FF00` 綠幕間隔，且不得夾帶紅線、火花或地上陰影；若有銀灰襪緣沾綠邊，交由 `chroma_key_green` 雙層 despill 處理。
-4. **VFX 邊界全黑驗證**：4 張 `public/assets/vfx/chisa_*.png` 產出後以 Pillow 檢查四邊邊界像素最大值需為 `0`（或壓暗截斷 `< 10` 為純 `0`），防止實機 `ADD` 疊加出現方框髒邊。
+> 以下 5 張採純亮綠幕（`#00FF00`，僅 `saw_core` 用純黑底 `#000000` `ADD`）生成後以 `chroma_key_green` 去背，精準對齊樞紐中心點供 `ChisaController` 60 FPS 旋轉與組合！
 
-### 2. 初始化空圖集並使用 2D 連通域腳本拼表
-> 注意：`scripts/splice_banana_strip.py` 會讀取目標資料夾既有的 `sprite-sheet-alpha.png` 與 `aseprite.json`。開始拼接千咲第 1 排前，先初始化空白畫布與 `frameTags` 骨架，再逐排執行拼表（單腳本即自動完成去綠幕、2D 8-連通域姿勢分離、等比對齊腳底 `y = 232` 與水平重心 `x = 198`）。
+### 1. `public/assets/vfx/chisa_saw_shaft.png`（`512×256` RGBA｜圓鋸戰柄＋弧刃外框）
+```text
+Single 2D anime weapon component isolated centered horizontally on a pure solid bright chroma-key green background (#00FF00), facing strictly right, Vanillaware crisp dark linework matching Chisa's weapon Kumokiri. Design ONLY the elongated crimson-red poleaxe shaft and open crescent outer guard frame WITHOUT any spinning saw disc inside: a long slender crimson-red and dark obsidian-black mechanical shaft extending horizontally from the pointed D-loop grip on the left toward a circular gold-and-black clockwork gear hub on the right, paired with two bold curved crimson-black crescent outer frame prongs arching around an open empty circular space at the right hub where a spinning disc will mount. Clean flat studio lighting, zero motion blur, zero glow halo, no characters, no text.
+```
+
+### 2. `public/assets/vfx/chisa_saw_disc.png`（`512×512` RGBA｜`IMG_5819` 星芒旋轉鋸齒圓盤）
+```text
+Single 2D anime game weapon component isolated and strictly centered at exact dead-center (50%, 50%) inside a 1:1 square on a pure solid bright chroma-key green background (#00FF00), straight-on orthographic top view (perfect circle, NO perspective tilt!). Design Chisa's transformed mechanical rotary buzzsaw disc ("鋸環") matching her crimson-black weapon style: a symmetrical multi-blade rotating circular buzzsaw wheel composed of 8 sharp swept hooked crimson-red and dark obsidian-black metallic scythe-teeth curving radially in clockwise rotation direction around a heavy dark-metallic & gold toothed gear inner ring, leaving a small clean circular hub socket at dead center. Crisp Vanillaware painterly metallic highlights and sharp dark outlines, generous green margin around all outer tooth tips so zero teeth touch edges, zero blur, no glowing fog, no characters, no text.
+```
+
+### 3. `public/assets/vfx/chisa_saw_core.png`（`256×256`｜純黑底 `#000000` `ADD` 藍紫電光軸心）
+```text
+2D anime game VFX glow core strictly centered at exact (50%, 50%) inside a 1:1 square (256x256) on a pure solid pitch-black background (#000000), designed for additive blending (ADD mode). An intense radiant electric indigo-blue and violet-magenta starlight mechanical energy core (#38bdf8 center fading into #8b5cf6 and sharp #e11d48 outer rim lightning arcs) with 4 sharp thin diamond star flares, compact cleanly inside 65% of the frame so zero glow touches image borders. Crisp graphic anime shading, zero grey fog, no text.
+```
+
+### 4. `public/assets/vfx/chisa_scissor_blade_top.png`（`512×256` RGBA｜巨剪上半刃＋赤紅環柄）
+```text
+Single 2D anime weapon half-blade component isolated centered horizontally on a pure solid bright chroma-key green background (#00FF00), facing strictly right, straight-on 2D side profile. Design ONLY the UPPER movable shear blade assembly of Chisa's "Kumokiri" scissor-blade ("曇切"): on the left end is the pointed crimson-red D-loop handle extending right into a circular gold-and-black clockwork gear pivot ring, and extending straight horizontally to the right is a single razor-sharp slender crimson-red and dark-black upper broadblade tip. Sharp dark outlines, cleanly separated so another blade pivots beneath the gold gear ring, zero shadows, zero blur, no characters, no text.
+```
+
+### 5. `public/assets/vfx/chisa_scissor_blade_bot.png`（`512×256` RGBA｜巨剪下半刃＋銀黑翼護手）
+```text
+Single 2D anime weapon half-blade component isolated centered horizontally on a pure solid bright chroma-key green background (#00FF00), facing strictly right, straight-on 2D side profile. Design ONLY the LOWER opposing shear blade assembly of Chisa's "Kumokiri": on the left-lower end is the swept layered silver-black curved feather/wing guard attached to a dark-gold gear pivot mount at center-left, and extending straight horizontally to the right is a sleek razor-sharp obsidian-black metallic lower scissor blade edge highlighted with thin crimson trim. Crisp dark outlines, zero shadows, zero blur, no characters, no text.
+```
+
+---
+
+## 四、 終結技 `IMG_5818` 破框動態 Cut-in 提示詞（雙層結構）
+
+> 對應方案二 `HUDScene` 雙層架構：**底層橫幅（暗夜都市紅弦＋右眼星芒）** ＋ **上層無遮罩前景（白色繃帶剪刀手大幅衝出橫幅外緣）**。
+
+### 1. 底層橫幅：`public/assets/cutins/chisa_ult.png`（`1280×360`｜`21:9` 裁為 `1280×360`｜`textSide: 'left'`）
+```text
+Dramatic anime ultimate skill cut-in horizontal wide banner illustration (21:9 aspect ratio, composition framed cleanly so Chisa sits on the RIGHT-CENTER 55% and the LEFT 40% remains open dark night-city void for UI typography). Inspired by Chisa's iconic Eye of Unraveling closeup in Wuthering Waves (2.5-head Vanillaware painterly chibi-anime aesthetic): Chisa stands poised facing slightly left-forward with her left eye calmly shut and her right eye wide open glowing intensely with a luminous violet-white four-point cross star flare inside her crimson iris, encircled by razor-thin glowing lilac-white concentric geometric reticle rings floating cleanly over her right eye. Her long black hime-cut hair with red side ribbon flows softly behind her, wearing her black choker, sailor collar with crimson tie, and dark grey-black open cardigan. In the bottom-right foreground edge, reveal the opened crimson-and-black scissor blades of Kumokiri angled diagonally. Do NOT cover her face with big hands in this layer. Background shows dark moody deep indigo-purple twilight city silhouettes laced with sleek diagonal glowing crimson fate threads (#e11d48) and subtle electric violet lightning aura, keeping the LEFT 40% deep dark and uncluttered for crisp white/rose UI text. High-contrast painterly lighting, NO text, NO subtitles, NO watermark.
+```
+
+### 2. 上層破框前景件：`public/assets/cutins/chisa_ult_fg.png`（`1280×360` RGBA｜純亮綠幕 `#00FF00` 去背，疊於無遮罩 `overflowContainer`）
+```text
+Isolated dramatic anime foreground hand overlay centered in the middle-right lower foreground on a pure solid bright chroma-key green background (#00FF00). ONLY draw a large dramatic foreshortened left forearm and pale anime hand reaching forward toward the camera in a sharp scissor-peace sign (index and middle fingers spread open cleanly like scissor blades, thumb tucked, ring/pinky curled), with thin white medical bandage strips wrapped neatly around her ring finger and wrist/knuckles, matching Chisa's bandaged hand in Wuthering Waves. Leave the upper face area and entire rest of the canvas 100% pure bright chroma-key green (#00FF00) with generous margins so ONLY the single giant foreshortened bandaged scissor-hand breaks dramatically across the foreground frame without any character body, background, or threads. Crisp painterly shading and dark outlines, NO blur, NO drop shadow, NO text.
+```
+
+---
+
+## 五、 4 張純黑底 `#000000` `ADD` 戰鬥 VFX 提示詞
+
+### 1. `public/assets/vfx/chisa_scissor_slash.png`（`1024×256`｜`4×1` 橫條 `ADD`）
+```text
+2D anime game VFX sprite sheet strip, strictly 4 evenly spaced horizontal animation frames (4x1 grid, 1024x256 total, each frame cleanly centered inside its own 256x256 cell) on a pure solid pitch-black background (#000000), designed for ADD blending. High-contrast razor-sharp crimson-red (#e11d48), dark cherry (#9f1239), and pure white core (#ffffff) crossing scissor slash arcs with taut snapped red fate threads. Frame 1: Open X-shaped crimson-white diagonal blades entering cleanly. Frame 2: Sharp horizontal snapping closure flash clamping straight right with stretched white-red thread lines. Frame 3: Forward piercing thrust crescent and recoiling snapped string shards. Frame 4: Cleanly dissipating crimson thread sparks well inside margins. Zero grey fog, zero blur, no characters, no grid lines, no text.
+```
+
+### 2. `public/assets/vfx/chisa_chainsaw_sparks.png`（`1024×256`｜`4×1` 橫條 `ADD`）
+```text
+2D anime game VFX sprite sheet strip, strictly 4 evenly spaced horizontal animation frames (4x1 grid, 1024x256 total, each frame centered inside 256x256) on a pure solid pitch-black background (#000000), designed for ADD blending. High-speed crimson-violet rotary buzzsaw grinding crescent sparks (#e11d48 crimson, #a855f7 violet-magenta, #38bdf8 cyan-electric sparks, #ffffff core). Frame 1: Tight forward ignition burst cone. Frame 2: Spinning hooked crimson-violet grinding wheel arc throwing sharp sparks. Frame 3: Peak violent electric rotary shred halo filling 75% of cell with crisp jagged sparks. Frame 4: Dispersing curved spark fragments fading cleanly inside borders. Zero fog, zero blur, no text.
+```
+
+### 3. `public/assets/vfx/chisa_red_threads.png`（`512×512`｜`1×1` 正方形 `ADD`）
+```text
+2D anime game VFX texture effect centered cleanly inside a 1:1 square (512x512) on a pure solid pitch-black background (#000000), designed for ADD blending. Intricate geometric cross-target web of glowing razor-thin crimson fate threads (#e11d48), pure white core intersections (#ffffff), and lilac-violet Eye-of-Unraveling circular reticle ticks converging at dead center, tapering cleanly to pure pitch black well before edges. Crisp vector-sharp anime VFX linework, zero blur, no characters, no text.
+```
+
+### 4. `public/assets/vfx/chisa_space_cut.png`（`1024×256`｜`4×1` 橫條 `ADD`）
+```text
+2D anime game VFX sprite sheet strip, strictly 4 evenly spaced horizontal animation frames (4x1 grid, 1024x256 total, each frame centered inside 256x256) on a pure solid pitch-black background (#000000), designed for ADD blending. Chisa ultimate horizontal dimensional space-severing rift in blinding white core (#ffffff), crimson red (#e11d48), and deep havoc violet crackles (#9333ea). Frame 1: Razor-thin white-crimson horizontal laser thread cut. Frame 2: Horizontal spatial tear cracking vertically open with snapped red string tension spikes. Frame 3: Peak geometric crimson-magenta dimensional shard shatter along the horizontal cut line well inside cell margins. Frame 4: Fading hollow crimson rift seam and angular dust sparks. Zero fog, no characters, no text.
+```
+
+---
+
+## 六、 14 排初始化與拼表腳本範本（支援 `saw_blitz` / `saw_finisher`）
 
 ```bash
-# Step A: 初始化 1536x0 骨架（每執行一次 splice_banana_strip.py 自動擴展一排並寫入 frameTags）或直接建立 4x12 標準空白圖集與 aseprite.json
+# Step A: 初始化千咲 1536x3584 (4x14) 空白圖集與 aseprite.json（含圓鋸與滑翔 2 排擴充）
 python3 -c "
 import json
 from pathlib import Path
 from PIL import Image
 out = Path('public/assets/characters/chisa')
 out.mkdir(parents=True, exist_ok=True)
-rows = ['idle','run','jump','dash','atk1','atk2','atk3','atk4','skill1','skill2','ult','hurt']
-Image.new('RGBA', (1536, 3072), (0, 0, 0, 0)).save(out / 'sprite-sheet-alpha.png')
+rows = ['idle','run','jump','dash','atk1','atk2','atk3','atk4','skill1','skill2','ult','hurt','saw_blitz','saw_finisher']
+Image.new('RGBA', (1536, 256 * len(rows)), (0, 0, 0, 0)).save(out / 'sprite-sheet-alpha.png')
 frames, tags = [], []
 for r, name in enumerate(rows):
     start = r * 4
@@ -156,13 +201,13 @@ for r, name in enumerate(rows):
     tags.append({'name': name, 'from': start, 'to': start + 3, 'direction': 'forward'})
 (out / 'aseprite.json').write_text(json.dumps({
     'frames': frames,
-    'meta': {'app': 'chisa-pipeline', 'size': {'w': 1536, 'h': 3072}, 'frameTags': tags}
+    'meta': {'app': 'chisa-pipeline-v3', 'size': {'w': 1536, 'h': 256 * len(rows)}, 'frameTags': tags}
 }, ensure_ascii=False, indent=2), encoding='utf-8')
-print('Initialized empty chisa 1536x3072 atlas skeleton.')
+print(f'Initialized chisa 1536x{256 * len(rows)} ({len(rows)} rows) atlas skeleton.')
 "
 
-# Step B: 逐排將生成好的綠幕 1x4 橫條拼入圖集（依序對 idle..hurt 執行）
-for state in idle run jump dash atk1 atk2 atk3 atk4 skill1 skill2 ult hurt; do
+# Step B: 逐排將生成好的綠幕 1x4 橫條拼入圖集
+for state in idle run jump dash atk1 atk2 atk3 atk4 skill1 skill2 ult hurt saw_blitz saw_finisher; do
   python3 scripts/splice_banana_strip.py \
     --strip "input/characters/chisa/banana_strips/${state}.jpg" \
     --atlas-dir public/assets/characters/chisa \

@@ -285,9 +285,9 @@ export class QingxiaoController implements CharacterController {
     ctx.setAttacking(true);
     ctx.setInvulnerable(true);
     this.tianQingBuff = true;
-    ctx.setUltHoverUntil(now + 2550);
+    ctx.setUltHoverUntil(now + 2750);
 
-    // Beat 1: Cut-in freeze on F0
+    // Beat 1: Cut-in freeze on F0 while overflow rune & fan swords manifest
     ctx.setHeroStaticFrame('ult', 0);
     ctx.soundMgr.playUltimate();
     ctx.emitCutIn({
@@ -295,8 +295,10 @@ export class QingxiaoController implements CharacterController {
       subtitle: ctx.config.hud.ultSubtitle,
       textureKey: 'cutin_qingxiao_ult',
       theme: ctx.config.cutinTheme,
+      videoKey: ctx.config.assets.cutinVideo ? 'cutin_qingxiao_video' : undefined,
+      foregroundKey: ctx.config.assets.cutinForeground ? 'cutin_qingxiao_fg' : undefined,
     });
-    ctx.triggerHitstop(720);
+    ctx.triggerHitstop(960);
     ctx.scene.cameras.main.flash(300, 180, 255, 240);
 
     const cloudVeil = ctx.scene.add
@@ -314,8 +316,8 @@ export class QingxiaoController implements CharacterController {
     ctx.scene.tweens.add({
       targets: cloudVeil,
       alpha: 0,
-      delay: 2450,
-      duration: 500,
+      delay: 2620,
+      duration: 480,
       onComplete: () => cloudVeil.destroy(),
     });
 
@@ -327,13 +329,14 @@ export class QingxiaoController implements CharacterController {
     let originX = ctx.playerX - ctx.facing * 95;
     let originY = ctx.groundY - 295;
 
-    ctx.scene.time.delayedCall(740, () => {
+    // Cross-fade handoff (960-1450ms): real Qingxiao takes stance & manifests 12 swords behind fading banner
+    ctx.scene.time.delayedCall(960, () => {
       if (!ctx.scene.scene.isActive()) return;
       ctx.setHeroStaticFrame('ult', 1);
     });
 
     const arrayedSwords: Array<{ obj: Phaser.GameObjects.Image; x: number; y: number; gold: boolean }> = [];
-    ctx.scene.time.delayedCall(1050, () => {
+    ctx.scene.time.delayedCall(1060, () => {
       if (!ctx.scene.scene.isActive()) return;
       originX = ctx.playerX - ctx.facing * 122;
       originY = ctx.playerCenterY - 128;
@@ -371,7 +374,7 @@ export class QingxiaoController implements CharacterController {
       }
     });
 
-    ctx.scene.time.delayedCall(1650, () => {
+    ctx.scene.time.delayedCall(1750, () => {
       if (!ctx.scene.scene.isActive()) return;
       ctx.setHeroStaticFrame('ult', 2);
       const tx = getEnemyTargetX();
@@ -401,17 +404,17 @@ export class QingxiaoController implements CharacterController {
       });
     });
 
-    ctx.scene.time.delayedCall(2000, () => {
+    ctx.scene.time.delayedCall(2120, () => {
       if (!ctx.scene.scene.isActive()) return;
       this.spawnColossalUltimateSword(ctx, originX - ctx.facing * 20, originY - 15, getEnemyTargetX());
     });
 
-    ctx.scene.time.delayedCall(2280, () => {
+    ctx.scene.time.delayedCall(2440, () => {
       if (!ctx.scene.scene.isActive()) return;
       ctx.setHeroStaticFrame('ult', 3);
     });
 
-    ctx.scene.time.delayedCall(2180, () => {
+    ctx.scene.time.delayedCall(2300, () => {
       if (!ctx.scene.scene.isActive()) return;
       const tx = getEnemyTargetX();
       ctx.soundMgr.playBreak();
@@ -427,7 +430,7 @@ export class QingxiaoController implements CharacterController {
       ctx.checkMeleeHit(460, ultDmg, 56, ctx.facing * 260, -320, 140);
     });
 
-    ctx.scene.time.delayedCall(2550, () => {
+    ctx.scene.time.delayedCall(2750, () => {
       ctx.setAttacking(false);
       ctx.setInvulnerable(false);
     });

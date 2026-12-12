@@ -13,7 +13,17 @@
       "titleColor": "#fef08a",
       "subtitleColor": "#ccfbf1",
       "strokeColor": "#042f2e",
-      "textSide": "right"
+      "textSide": "right",
+      "motion": {
+        "preset": "sword_manifest",
+        "durationMs": 1450,
+        "fadeOutMs": 420,
+        "startScale": 1.24,
+        "endScale": 1.0,
+        "panX": -22,
+        "primaryVfxKey": "vfx_qingxiao_rune_ring",
+        "secondaryVfxKey": "vfx_qingxiao_sword"
+      }
     },
     "baseStats": {
       "maxHp": 1000,
@@ -98,7 +108,17 @@
       "titleColor": "#fef08a",
       "subtitleColor": "#ffe4e6",
       "strokeColor": "#500724",
-      "textSide": "left"
+      "textSide": "left",
+      "motion": {
+        "preset": "carnival_stage",
+        "durationMs": 1380,
+        "fadeOutMs": 380,
+        "startScale": 1.22,
+        "endScale": 1.0,
+        "panX": 18,
+        "primaryVfxKey": "vfx_huohua_poker_card",
+        "secondaryVfxKey": "vfx_huohua_firework_blast"
+      }
     },
     "baseStats": {
       "maxHp": 960,

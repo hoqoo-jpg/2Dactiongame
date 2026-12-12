@@ -30,6 +30,20 @@ export type VfxAssetSpec =
       frameRate?: number;
     };
 
+export type CutinMotionPreset = 'none' | 'sword_manifest' | 'carnival_stage' | 'crimson_unravel';
+
+export interface CutinMotionSpec {
+  preset: CutinMotionPreset;
+  durationMs?: number;
+  fadeOutMs?: number;
+  startScale?: number;
+  endScale?: number;
+  panX?: number;
+  primaryVfxKey?: string;
+  secondaryVfxKey?: string;
+  foregroundKey?: string;
+}
+
 export interface CutinTheme {
   bgColor: string;
   topLineColor: string;
@@ -38,6 +52,7 @@ export interface CutinTheme {
   subtitleColor: string;
   strokeColor: string;
   textSide: 'left' | 'right';
+  motion?: CutinMotionSpec;
 }
 
 export interface CutinPayload {
@@ -45,6 +60,8 @@ export interface CutinPayload {
   subtitle: string;
   textureKey: string;
   theme: CutinTheme;
+  videoKey?: string;
+  foregroundKey?: string;
 }
 
 export interface CharacterHudLabels {
@@ -80,6 +97,8 @@ export interface CharacterConfig {
     atlasImage: string;
     atlasJson: string;
     cutin: string;
+    cutinForeground?: string;
+    cutinVideo?: string;
     vfx: Record<string, VfxAssetSpec>;
   };
   hud: CharacterHudLabels;

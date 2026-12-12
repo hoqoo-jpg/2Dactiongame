@@ -129,6 +129,12 @@ export class BattleScene extends Phaser.Scene {
       this.load.aseprite(`hero_${id}`, assets.atlasImage, assets.atlasJson);
       this.load.json(`ase_${id}`, assets.atlasJson);
       this.load.image(`cutin_${id}_ult`, assets.cutin);
+      if (assets.cutinForeground) {
+        this.load.image(`cutin_${id}_fg`, assets.cutinForeground);
+      }
+      if (assets.cutinVideo) {
+        this.load.video(`cutin_${id}_video`, assets.cutinVideo, true);
+      }
 
       for (const [vfxKey, vfxSpec] of Object.entries(assets.vfx) as Array<[string, VfxAssetSpec]>) {
         const texKey = `vfx_${id}_${vfxKey}`;
