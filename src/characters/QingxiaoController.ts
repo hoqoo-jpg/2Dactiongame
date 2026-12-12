@@ -26,6 +26,7 @@ export class QingxiaoController implements CharacterController {
   private immortalMoteTimer = 0;
   private playingTianJunFinisher = false;
   private pendingImmortalTransform = false;
+  private introSkill1Boost = false;
   private gentleHoverUntil = 0;
   private gentleHoverOffsetY = 72;
 
@@ -56,12 +57,14 @@ export class QingxiaoController implements CharacterController {
     this.airComboStep = 0;
     this.playingTianJunFinisher = false;
     this.pendingImmortalTransform = false;
+    this.introSkill1Boost = false;
     this.gentleHoverUntil = 0;
   }
 
   public onExitActive(ctx: CharacterContext, _now: number): void {
     this.playingTianJunFinisher = false;
     this.pendingImmortalTransform = false;
+    this.introSkill1Boost = false;
     this.gentleHoverUntil = 0;
     ctx.setHeroForm('base');
     this.surfSword?.setVisible(false);
@@ -221,6 +224,8 @@ export class QingxiaoController implements CharacterController {
       !onFloor ||
       (now <= this.attackComboWindowUntil &&
         (this.attackComboStep === 2 || this.attackComboStep === 3));
+    const introBoost = this.introSkill1Boost && !isLingXiao;
+    this.introSkill1Boost = false;
 
     let arrayX = ctx.playerX + ctx.facing * 54;
     let arrayY = ctx.playerCenterY - 22;
@@ -252,17 +257,16 @@ export class QingxiaoController implements CharacterController {
               this.swordSoul = Math.min(100, this.swordSoul + 30);
             }
           } else {
-            ctx.emitBanner('浮聲一剎・行罰');
+            ctx.emitBanner(introBoost ? '變奏共鳴・浮聲一剎行罰！' : '浮聲一剎・行罰');
             ctx.playerBody.setVelocityX(ctx.facing * 500);
             this.spawnGuqinStringsVfx(ctx, ctx.playerX + ctx.facing * 60, ctx.playerCenterY);
             ctx.spawnRingVfx(ctx.playerX + ctx.facing * 85, ctx.playerCenterY, 0x38bdf8);
-            if (
-              ctx.checkMeleeHit(195, 62, 22, ctx.facing * 200, -90, 55, (enemy) =>
-                enemy.addMindLock(1)
-              ) &&
-              !inImmortal
-            ) {
-              this.qinHeart = Math.min(100, this.qinHeart + 45);
+            const hit = ctx.checkMeleeHit(195, introBoost ? 78 : 62, 22, ctx.facing * 200, -90, 55, (enemy) =>
+              enemy.addMindLock(1)
+            );
+            if (!inImmortal) {
+              const gain = hit ? (introBoost ? 75 : 45) : introBoost ? 30 : 0;
+              if (gain > 0) this.qinHeart = Math.min(100, this.qinHeart + gain);
             }
           }
 
@@ -320,7 +324,7 @@ export class QingxiaoController implements CharacterController {
   }
 
   public onUltimate(ctx: CharacterContext, now: number): void {
-    ctx.autoFaceNearestEnemy();
+    ctx.autoFaceNearestEnemy(1400);
     ctx.consumeEnergy(ctx.maxEnergy);
     ctx.setDashing(false);
     ctx.setAttacking(true);
@@ -343,12 +347,13 @@ export class QingxiaoController implements CharacterController {
     });
 
     const getEnemyTargetX = () => {
-      const target = ctx.getPrimaryTarget();
+      const target = ctx.getPrimaryTarget(1400);
       return target ? target.sprite.x : ctx.playerX + ctx.facing * 280;
     };
 
     let originX = ctx.playerX - ctx.facing * 72;
     let originY = Math.max(150, ctx.groundY - 360);
+    let lockedImpactX = Phaser.Math.Clamp(getEnemyTargetX(), 90, 2310);
 
     // Beat 1 (240ms): Now suspended high in mid-air -> trigger clean Cut-in & hitstop freeze
     ctx.scene.time.delayedCall(240, () => {
@@ -376,10 +381,10 @@ export class QingxiaoController implements CharacterController {
 
       const cloudVeil = ctx.scene.add
         .rectangle(
-          ctx.scene.cameras.main.scrollX + ctx.scene.scale.width / 2,
-          ctx.scene.cameras.main.scrollY + ctx.scene.scale.height / 2,
-          ctx.scene.scale.width + 600,
-          ctx.scene.scale.height + 400,
+          ctx.scene.scale.width / 2,
+          ctx.scene.scale.height / 2,
+          ctx.scene.scale.width + 80,
+          ctx.scene.scale.height + 80,
           0x04182b,
           0.58
         )
@@ -404,6 +409,7 @@ export class QingxiaoController implements CharacterController {
     const arrayedSwords: Array<{ obj: Phaser.GameObjects.Image; x: number; y: number; gold: boolean; scale: number }> = [];
     ctx.scene.time.delayedCall(800, () => {
       if (!ctx.scene.scene.isActive()) return;
+      ctx.autoFaceNearestEnemy(1400);
       originX = ctx.playerX - ctx.facing * 72;
       originY = Math.max(150, ctx.playerCenterY - 168);
       const tx = getEnemyTargetX();
@@ -514,23 +520,24 @@ export class QingxiaoController implements CharacterController {
 
     ctx.scene.time.delayedCall(2060, () => {
       if (!ctx.scene.scene.isActive()) return;
-      this.spawnColossalUltimateSword(ctx, originX - ctx.facing * 20, originY - 35, getEnemyTargetX());
+      ctx.autoFaceNearestEnemy(1400);
+      lockedImpactX = Phaser.Math.Clamp(getEnemyTargetX(), 90, 2310);
+      this.spawnColossalUltimateSword(ctx, originX - ctx.facing * 20, originY - 35, lockedImpactX);
     });
 
     ctx.scene.time.delayedCall(2240, () => {
       if (!ctx.scene.scene.isActive()) return;
-      const tx = getEnemyTargetX();
       ctx.soundMgr.playBreak();
       ctx.scene.cameras.main.flash(260, 210, 250, 255);
       ctx.scene.cameras.main.shake(340, 0.022);
       ctx.cameraZoomPunch(1.14, 160);
-      this.spawnGoldenRuneCircle(ctx, tx, ctx.groundY - 6, 1.35);
-      this.spawnGiantSwordQiAura(ctx, tx + ctx.facing * 18, ctx.groundY, 920);
-      ctx.spawnGroundDust(tx, ctx.groundY, 12, 115);
-      ctx.spawnRingVfx(tx, ctx.groundY - 36, 0x7dd3fc);
-      const lockTarget = ctx.getPrimaryTarget();
+      this.spawnGoldenRuneCircle(ctx, lockedImpactX, ctx.groundY - 6, 1.35);
+      this.spawnGiantSwordQiAura(ctx, lockedImpactX, ctx.groundY, 920);
+      ctx.spawnGroundDust(lockedImpactX, ctx.groundY, 12, 115);
+      ctx.spawnRingVfx(lockedImpactX, ctx.groundY - 36, 0x7dd3fc);
+      const lockTarget = ctx.getPrimaryTarget(1400);
       const ultDmg = Math.round(165 * (lockTarget ? lockTarget.getMindLockMultiplier() : 1));
-      ctx.checkMeleeHit(460, ultDmg, 56, ctx.facing * 260, -320, 140);
+      ctx.checkAoeHitAt(lockedImpactX, ctx.groundY - 130, 340, 280, ultDmg, 56, ctx.facing * 260, -320, 140);
     });
 
     ctx.scene.time.delayedCall(2440, () => {
@@ -545,7 +552,8 @@ export class QingxiaoController implements CharacterController {
   }
 
   public onIntro(ctx: CharacterContext, _now: number): void {
-    ctx.autoFaceNearestEnemy();
+    ctx.autoFaceNearestEnemy(1400);
+    this.introSkill1Boost = true;
     ctx.playHeroAnim('skill1', 0);
     ctx.soundMgr.playSwordSummon();
     ctx.emitBanner('變奏・改韻易調');
@@ -559,7 +567,8 @@ export class QingxiaoController implements CharacterController {
     this.pendingImmortalTransform = false;
     this.spiritActiveUntil = 0;
     this.heartSwordIntent = 0;
-    ctx.autoFaceNearestEnemy();
+    this.introSkill1Boost = false;
+    ctx.autoFaceNearestEnemy(1400);
     ctx.soundMgr.playSwordSummon();
     ctx.emitBanner('延奏・弦歌不絕');
     this.spawnGuqinStringsVfx(ctx, ctx.playerX + ctx.facing * 50, ctx.playerCenterY);
@@ -575,33 +584,39 @@ export class QingxiaoController implements CharacterController {
     const spiritRemainMs = Math.max(0, this.spiritActiveUntil - now);
     const inImmortal = spiritRemainMs > 0;
     const dualReady = this.qinHeart >= 100 && this.swordSoul >= 100;
+    const inLingXiaoWindow =
+      now <= this.attackComboWindowUntil &&
+      (this.attackComboStep === 2 || this.attackComboStep === 3);
+    const skill1JudgementMode = this.introSkill1Boost || inLingXiaoWindow;
 
     return {
       themeColor,
       accentColor,
       ultReadyText: `${ctx.config.hud.ultTitle} READY! (O)`,
+      resourceGaugeStyle: 'qin_sword_wave',
+      specialBarStyle: 'jade_sword',
       primaryGauge: {
         label: '琴心',
         value: this.qinHeart,
         max: 100,
-        color: 0xfef08a,
-        strokeColor: 0xfef08a,
+        color: 0x5eead4,
+        strokeColor: 0x2dd4bf,
         displayText: `琴心 ${this.qinHeart}`,
       },
       secondaryGauge: {
         label: '劍韻',
         value: this.swordSoul,
         max: 100,
-        color: 0x5eead4,
-        strokeColor: 0x5eead4,
-        displayText: dualReady ? '劍韻 100 (長按弦劍變身!)' : `劍韻 ${this.swordSoul}`,
+        color: 0x38bdf8,
+        strokeColor: 0x60a5fa,
+        displayText: dualReady ? '劍韻 100 (長按變身!)' : `劍韻 ${this.swordSoul}`,
       },
       specialBar: {
         visible: inImmortal,
         value: this.heartSwordIntent,
         max: 100,
         color: 0x38bdf8,
-        strokeColor: 0xfef08a,
+        strokeColor: 0x99f6e4,
         displayText:
           this.heartSwordIntent >= 100
             ? '心劍意滿！按 天鈞 / 長按斬 施放弦音碎玉'
@@ -621,11 +636,23 @@ export class QingxiaoController implements CharacterController {
       },
       buttons: {
         attackLabel: ctx.config.hud.attackLabel,
+        attackIcon:
+          inImmortal && this.heartSwordIntent >= 100
+            ? 'qx_heavy2_eruption'
+            : !inImmortal && dualReady
+              ? 'qx_forte_immortal'
+              : 'qx_basic',
+        attackHighlight: inImmortal ? this.heartSwordIntent >= 100 : dualReady,
+        attackGlowColor: 0x2dd4bf,
         dashLabel: ctx.config.hud.dashLabel,
+        dashIcon: 'qx_dash',
         jumpLabel: ctx.config.hud.jumpLabel,
+        jumpIcon: 'qx_jump',
         skill1Label: ctx.config.hud.skill1Label,
         skill1SubText: s1RemainMs > 0 ? `${(s1RemainMs / 1000).toFixed(1)}s` : '',
-        skill1Highlight: false,
+        skill1Highlight: skill1JudgementMode && s1RemainMs <= 0,
+        skill1Icon: skill1JudgementMode ? 'qx_skill1_judgement' : 'qx_skill1_base',
+        skill1GlowColor: 0x10b981,
         skill2Label: inImmortal ? ctx.config.hud.skill2ActiveLabel : ctx.config.hud.skill2Label,
         skill2SubText: inImmortal
           ? this.heartSwordIntent >= 100
@@ -636,7 +663,11 @@ export class QingxiaoController implements CharacterController {
             : `${Math.min(this.qinHeart, this.swordSoul)}%`,
         skill2Highlight: inImmortal ? this.heartSwordIntent >= 100 : dualReady,
         skill2Ready: inImmortal ? this.heartSwordIntent >= 100 : dualReady,
+        skill2Icon: inImmortal ? 'qx_heavy2_eruption' : 'qx_forte_immortal',
+        skill2GlowColor: 0x2dd4bf,
         ultLabel: ctx.config.hud.ultLabel,
+        ultIcon: 'qx_ult_swords',
+        ultGlowColor: 0xfacc15,
       },
     };
   }
@@ -836,7 +867,7 @@ export class QingxiaoController implements CharacterController {
   }
 
   private performSkill2(ctx: CharacterContext, now: number): void {
-    ctx.autoFaceNearestEnemy();
+    ctx.autoFaceNearestEnemy(1400);
     this.qinHeart = 0;
     this.swordSoul = 0;
     this.heartSwordIntent = 0;
@@ -905,7 +936,7 @@ export class QingxiaoController implements CharacterController {
 
   private performTianJunFinisher(ctx: CharacterContext): void {
     if (this.playingTianJunFinisher) return;
-    ctx.autoFaceNearestEnemy();
+    ctx.autoFaceNearestEnemy(1400);
     const now = ctx.scene.time.now;
     this.spiritActiveUntil = 0;
     this.heartSwordIntent = 0;
@@ -929,7 +960,16 @@ export class QingxiaoController implements CharacterController {
     ctx.soundMgr.playSwordSummon();
     this.spawnGuqinStringsVfx(ctx, ctx.playerX + ctx.facing * 28, ctx.playerCenterY - 6);
     ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY + 26, 0x5eead4, 1.35);
-    this.spawnGoldenRuneCircle(ctx, getTargetX(), ctx.groundY - 6, 1.15, true, 640, 8, 0.72);
+    this.spawnGoldenRuneCircle(
+      ctx,
+      Phaser.Math.Clamp(getTargetX(), 90, 2310),
+      ctx.groundY - 6,
+      1.15,
+      true,
+      640,
+      8,
+      0.72
+    );
 
     ctx.scene.time.delayedCall(140, () => {
       if (!ctx.scene.scene.isActive() || !this.playingTianJunFinisher) return;
@@ -976,7 +1016,7 @@ export class QingxiaoController implements CharacterController {
 
     ctx.scene.time.delayedCall(340, () => {
       if (!ctx.scene.scene.isActive() || !this.playingTianJunFinisher) return;
-      const tx = getTargetX();
+      const tx = Phaser.Math.Clamp(getTargetX(), 90, 2310);
       ctx.spawnHitSpark(tx, ctx.groundY - 12, ctx.facing, true, {
         primary: 0x5eead4,
         secondary: 0xfef08a,
@@ -986,7 +1026,8 @@ export class QingxiaoController implements CharacterController {
     // Beat 2 (520ms): Skyward Yunlang raise F2 + earth-piercing giant crystal sword beneath enemy feet
     ctx.scene.time.delayedCall(520, () => {
       if (!ctx.scene.scene.isActive() || !this.playingTianJunFinisher) return;
-      const eruptX = getTargetX();
+      ctx.autoFaceNearestEnemy(1400);
+      const eruptX = Phaser.Math.Clamp(getTargetX(), 90, 2310);
       ctx.setHeroStaticFrame('skill2', 2);
       ctx.soundMgr.playUltimate();
       this.spawnUpwardKunYuSword(ctx, eruptX);
@@ -1393,7 +1434,7 @@ export class QingxiaoController implements CharacterController {
     startY: number,
     targetX: number
   ): void {
-    const endX = targetX + ctx.facing * 18;
+    const endX = targetX;
     const endY = ctx.groundY + 14;
 
     const sword = ctx.scene.add

@@ -23,6 +23,7 @@ const LOOT_TEXTURE_KEYS = ['ui_loot_orb', 'ui_loot_crystal', 'ui_loot_vial'] as 
 export class ResultScene extends Phaser.Scene {
   private backdropGfx!: Phaser.GameObjects.Graphics;
   private backdropImg: Phaser.GameObjects.Image | null = null;
+  private scrimImg: Phaser.GameObjects.Image | null = null;
   private uiRoot!: Phaser.GameObjects.Container;
   private brewModal: Phaser.GameObjects.Container | null = null;
 
@@ -69,13 +70,33 @@ export class ResultScene extends Phaser.Scene {
       this.backdropImg = this.add.image(width / 2, height / 2, 'ui_bg_relay_lounge').setDepth(-5);
     }
     this.backdropGfx = this.add.graphics().setDepth(-4);
+
+    const scrimKey = 'result_scrim_grad';
+    if (!this.textures.exists(scrimKey)) {
+      const canvasTex = this.textures.createCanvas(scrimKey, 256, 8);
+      if (canvasTex) {
+        const ctx = canvasTex.getContext();
+        const grad = ctx.createLinearGradient(0, 0, 256, 0);
+        grad.addColorStop(0.0, 'rgba(5, 9, 20, 0.04)');
+        grad.addColorStop(0.38, 'rgba(5, 9, 20, 0.14)');
+        grad.addColorStop(0.58, 'rgba(5, 9, 20, 0.42)');
+        grad.addColorStop(1.0, 'rgba(5, 9, 20, 0.66)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 256, 8);
+        canvasTex.refresh();
+      }
+    }
+    if (this.textures.exists(scrimKey)) {
+      this.scrimImg = this.add.image(width / 2, height / 2, scrimKey).setDepth(-3.5);
+    }
+
     this.uiRoot = this.add.container(width / 2, height / 2);
 
     // ------------------------------------------------------------------
-    // LEFT: Star-Rail Relay Tea Lounge + 8-Point Star Seal Rank Header
+    // LEFT: Star-Rail Relay Tea Lounge + Left 8-Point Star Seal Rank Header
     // ------------------------------------------------------------------
     const hdrGfx = this.add.graphics();
-    drawOrnateFusionPanel(hdrGfx, -330, -264, 502, 92, {
+    drawOrnateFusionPanel(hdrGfx, -316, -264, 452, 88, {
       cut: 16,
       fillColor: FUSION_COLORS.panelFill,
       fillAlpha: 0.92,
@@ -84,21 +105,23 @@ export class ResultScene extends Phaser.Scene {
       topAccentBar: true,
     });
 
-    // 8-point geometric Rank star seal
-    const rx = -132;
+    // 8-point geometric Rank star seal positioned cleanly on the LEFT
+    const rx = -542;
     const ry = -264;
     const starPts: Phaser.Geom.Point[] = [];
     for (let i = 0; i < 16; i++) {
       const ang = (Math.PI * 2 * i) / 16 - Math.PI / 2;
-      const rad = i % 2 === 0 ? 34 : 18;
+      const rad = i % 2 === 0 ? 38 : 20;
       starPts.push(new Phaser.Geom.Point(rx + Math.cos(ang) * rad, ry + Math.sin(ang) * rad));
     }
     hdrGfx.fillStyle(0x162440, 0.96);
     hdrGfx.fillPoints(starPts, true);
     hdrGfx.lineStyle(2.6, FUSION_COLORS.goldBright, 0.96);
     hdrGfx.strokePoints(starPts, true, true);
-    hdrGfx.lineStyle(1.4, FUSION_COLORS.cyan, 0.65);
-    hdrGfx.strokeCircle(rx, ry, 22);
+    hdrGfx.fillStyle(0x0b1426, 0.98);
+    hdrGfx.fillCircle(rx, ry, 24);
+    hdrGfx.lineStyle(1.4, FUSION_COLORS.cyan, 0.72);
+    hdrGfx.strokeCircle(rx, ry, 24);
     this.uiRoot.add(hdrGfx);
 
     const rankText = this.add
@@ -113,7 +136,7 @@ export class ResultScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const resultTitle = this.add
-      .text(-540, -280, report.victory ? '戰役結算 · 通關達成' : '戰役中途撤離', {
+      .text(-490, -280, report.victory ? '戰役結算 · 通關達成' : '戰役中途撤離', {
         fontFamily: FONT_TITLE,
         fontSize: '25px',
         fontStyle: 'bold',
@@ -124,7 +147,7 @@ export class ResultScene extends Phaser.Scene {
     const t = report.telemetry;
     const stageSub = this.add
       .text(
-        -540,
+        -490,
         -246,
         `${report.stageTitle}  ·  完成 ${t.wavesCleared}/${t.totalWaves} 波次`,
         {
@@ -137,67 +160,41 @@ export class ResultScene extends Phaser.Scene {
 
     this.uiRoot.add([rankText, resultTitle, stageSub]);
 
-    // Soft ambient lounge ring beneath resting heroes + holographic tea counter
+    // Soft ambient lounge ground ring + caption pill leaving real lounge bar unobstructed
     const sceneGfx = this.add.graphics();
-    sceneGfx.fillStyle(0x050a16, 0.45);
-    sceneGfx.fillEllipse(-330, 186, 420, 48);
-    sceneGfx.lineStyle(1.8, FUSION_COLORS.cyan, 0.45);
-    sceneGfx.strokeEllipse(-330, 186, 400, 40);
+    sceneGfx.fillStyle(0x050a16, 0.32);
+    sceneGfx.fillEllipse(-330, 174, 410, 44);
+    sceneGfx.lineStyle(1.6, FUSION_COLORS.cyan, 0.42);
+    sceneGfx.strokeEllipse(-330, 174, 392, 36);
+    drawChamferedRect(
+      sceneGfx,
+      -330,
+      304,
+      424,
+      32,
+      8,
+      0x070d1b,
+      0.84,
+      FUSION_COLORS.gold,
+      0.62,
+      1.3
+    );
     this.uiRoot.add(sceneGfx);
 
     const [leadId, subId] = gameState.party;
     const leadEntry = getRosterEntry(leadId);
     const subEntry = getRosterEntry(subId);
     if (leadEntry.standKey && this.textures.exists(leadEntry.standKey)) {
-      const stand1 = this.add.image(-420, 48, leadEntry.standKey).setScale(0.76);
+      const stand1 = this.add.image(-430, 36, leadEntry.standKey).setScale(0.76);
       this.uiRoot.add(stand1);
     }
     if (subEntry.standKey && this.textures.exists(subEntry.standKey)) {
-      const stand2 = this.add.image(-245, 52, subEntry.standKey).setScale(0.75);
+      const stand2 = this.add.image(-232, 40, subEntry.standKey).setScale(0.76);
       this.uiRoot.add(stand2);
     }
 
-    // Sleek holographic relay bar counter foreground
-    const counterGfx = this.add.graphics();
-    drawChamferedRect(
-      counterGfx,
-      -330,
-      200,
-      516,
-      36,
-      10,
-      0x13223b,
-      0.94,
-      FUSION_COLORS.cyan,
-      0.86,
-      2
-    );
-    drawChamferedRect(
-      counterGfx,
-      -330,
-      230,
-      484,
-      46,
-      8,
-      0x0a1324,
-      0.92,
-      FUSION_COLORS.slateStroke,
-      0.7,
-      1.2
-    );
-    // Warm cosmic tea glasses silhouette on the counter
-    counterGfx.fillStyle(0x2dd4bf, 0.35);
-    counterGfx.fillRoundedRect(-368, 152, 22, 30, 4);
-    counterGfx.lineStyle(1.5, 0x99f6e4, 0.85);
-    counterGfx.strokeRoundedRect(-368, 152, 22, 30, 4);
-    counterGfx.fillStyle(0xfb7185, 0.38);
-    counterGfx.fillRoundedRect(-314, 150, 22, 32, 4);
-    counterGfx.lineStyle(1.5, 0xfecdd3, 0.85);
-    counterGfx.strokeRoundedRect(-314, 150, 22, 32, 4);
-    this.uiRoot.add(counterGfx);
-
     const campCaption = this.add
-      .text(-330, 274, '《星軌中繼站 · 共鳴茶歇》  特調飲料與狀態整補中', {
+      .text(-330, 304, '《星軌中繼站 · 共鳴茶歇》  特調飲料與狀態整補中', {
         fontFamily: FONT_TITLE,
         fontSize: '13px',
         fontStyle: 'bold',
@@ -229,9 +226,9 @@ export class ResultScene extends Phaser.Scene {
     drawHexRadar(
       this,
       this.uiRoot,
-      px - 134,
+      px - 138,
       -156,
-      86,
+      74,
       report.radarScores,
       ['輸出', '連擊', '破韌', '閃避', '協奏', '生存']
     );
@@ -333,7 +330,7 @@ export class ResultScene extends Phaser.Scene {
     });
 
     const evacBtn = createFusionButton(this, px - 142, 234, 260, 74, '信標撤離', {
-      variant: 'steel_cyan',
+      variant: 'silver_glass',
       titleFont: FONT_TITLE,
       subLabel: '結算星聲返回大廳',
       fontSize: '20px',
@@ -344,7 +341,7 @@ export class ResultScene extends Phaser.Scene {
     });
 
     const warpBtn = createFusionButton(this, px + 142, 234, 260, 74, '星軌躍遷', {
-      variant: 'gilded_gold',
+      variant: 'radiant_gold',
       titleFont: FONT_TITLE,
       subLabel: '喝特調強化 · 連戰倍率↑',
       fontSize: '20px',
@@ -468,12 +465,11 @@ export class ResultScene extends Phaser.Scene {
       const coverScale = Math.max(w / 1280, h / 720);
       this.backdropImg.setPosition(w / 2, h / 2).setScale(coverScale);
       this.backdropGfx.clear();
-      // Subtle radial-style dark scrim over right half to keep radar & loot legible
-      this.backdropGfx.fillStyle(0x050914, 0.24);
-      this.backdropGfx.fillRect(0, 0, w * 0.48, h);
-      this.backdropGfx.fillStyle(0x050914, 0.56);
-      this.backdropGfx.fillRect(w * 0.48, 0, w * 0.52, h);
+      if (this.scrimImg) {
+        this.scrimImg.setVisible(true).setPosition(w / 2, h / 2).setDisplaySize(w, h);
+      }
     } else {
+      this.scrimImg?.setVisible(false);
       drawCosmicBackdrop(this.backdropGfx, w, h);
     }
 

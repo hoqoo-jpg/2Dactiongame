@@ -4,17 +4,22 @@ import { CutinPayload, HudSnapshot, hexToNumber } from '../characters/types';
 import { MobileTestDrawer } from './MobileTestDrawer';
 import { CombatManualModal } from '../ui/CombatManualModal';
 import { FONT_DISPLAY, FONT_MONO, FONT_TITLE, FONT_UI } from '../ui/fonts';
-import { FUSION_COLORS, drawChamferedRect } from '../ui/FusionUI';
+import { FUSION_COLORS } from '../ui/FusionUI';
+import { SkillIconId, ensureSkillIconTexture } from '../ui/SkillIcons';
 
 interface ActionButtonRef {
   action: ActionName;
   offsetX: number;
   offsetY: number;
   baseColor: number;
+  radius: number;
   outerRing: Phaser.GameObjects.Arc;
   circle: Phaser.GameObjects.Arc;
+  glowCircle: Phaser.GameObjects.Arc;
+  iconImg: Phaser.GameObjects.Image;
   label: Phaser.GameObjects.Text;
   subLabel: Phaser.GameObjects.Text;
+  lastIconId: string;
   pointerId: number | null;
 }
 
@@ -104,6 +109,9 @@ export class HUDScene extends Phaser.Scene {
   private activeCutinCleanup: (() => void) | null = null;
   private counterArcGfx!: Phaser.GameObjects.Graphics;
   private dashArcGfx!: Phaser.GameObjects.Graphics;
+  private customGaugeGfx!: Phaser.GameObjects.Graphics;
+  private resAnchorX = 96;
+  private resAnchorY = 98;
 
   constructor() {
     super('HUDScene');
@@ -118,6 +126,7 @@ export class HUDScene extends Phaser.Scene {
     this.joyPointerId = null;
 
     this.topLeftPanelGfx = this.add.graphics().setDepth(-1);
+    this.customGaugeGfx = this.add.graphics().setDepth(2);
     this.counterArcGfx = this.add.graphics().setDepth(15);
     this.dashArcGfx = this.add.graphics().setDepth(15);
 
@@ -217,7 +226,7 @@ export class HUDScene extends Phaser.Scene {
 
     // Right-Edge Mobile Thumb Tag-Switch Card (180x62) + standby avatar circle
     this.switchBtnBg = this.add
-      .rectangle(0, 0, 180, 62, 0x0a1224, 0.9)
+      .rectangle(0, 0, 180, 62, 0x070d1b, 0.72)
       .setStrokeStyle(2.2, 0xfb7185, 0.95)
       .setInteractive({ useHandCursor: true });
     this.switchAvatarBg = this.add.circle(0, 0, 19, 0x070b17, 0.95);
@@ -518,19 +527,10 @@ export class HUDScene extends Phaser.Scene {
     const avX = safe.left + 29;
     const avY = safe.top + 38;
     this.topLeftPanelGfx.clear();
-    drawChamferedRect(
-      this.topLeftPanelGfx,
-      safe.left + 158,
-      safe.top + 48,
-      332,
-      112,
-      12,
-      0x070d1b,
-      0.72,
-      FUSION_COLORS.gold,
-      0.42,
-      1.4
-    );
+    this.topLeftPanelGfx.fillStyle(0x070d1b, 0.34);
+    this.topLeftPanelGfx.fillRoundedRect(safe.left + 32, safe.top + 10, 268, 52, 8);
+    this.topLeftPanelGfx.fillStyle(0x070d1b, 0.2);
+    this.topLeftPanelGfx.fillRect(safe.left + 42, safe.top + 64, 240, 26);
     this.avatarBg.setPosition(avX, avY);
     this.avatarImg.setPosition(avX, avY);
     this.avatarRingOuter.setPosition(avX, avY);
@@ -549,6 +549,8 @@ export class HUDScene extends Phaser.Scene {
     this.energyText.setPosition(barLeft + 2, safe.top + 55);
 
     const resY = safe.top + 80;
+    this.resAnchorX = barLeft + 2;
+    this.resAnchorY = resY;
     this.qinBg.setPosition(barLeft + 53, resY);
     this.qinFill.setPosition(barLeft + 2, resY);
     this.qinText.setPosition(barLeft + 2, resY + 8);
@@ -582,7 +584,7 @@ export class HUDScene extends Phaser.Scene {
     // Right-Edge Mobile Thumb Tag-Switch Card + Standby Circular Portrait
     const swX = width - safe.right - 90;
     const swY = safe.top + 114;
-    const swAvX = swX - 62;
+    const swAvX = swX + 62;
     const swAvY = swY;
     this.switchBtnBg.setPosition(swX, swY);
     this.switchAvatarBg.setPosition(swAvX, swAvY);
@@ -592,10 +594,10 @@ export class HUDScene extends Phaser.Scene {
     this.switchAvatarMaskGfx.fillStyle(0xffffff);
     this.switchAvatarMaskGfx.fillCircle(swAvX, swAvY, 18);
 
-    this.switchBtnLabel.setPosition(swX + 20, swY - 12);
-    this.switchBtnSub.setPosition(swX + 20, swY + 6);
-    this.switchHpBg.setPosition(swX + 20, swY + 21);
-    this.switchHpFill.setPosition(swX + 20 - 54, swY + 21);
+    this.switchBtnLabel.setPosition(swX - 20, swY - 12);
+    this.switchBtnSub.setPosition(swX - 20, swY + 6);
+    this.switchHpBg.setPosition(swX - 20, swY + 21);
+    this.switchHpFill.setPosition(swX - 20 - 54, swY + 21);
 
     this.comboText.setPosition(width - safe.right - 196, safe.top + 96);
     this.controlsHint
@@ -634,8 +636,14 @@ export class HUDScene extends Phaser.Scene {
       const by = height - safe.bottom - b.offsetY;
       b.outerRing.setPosition(bx, by);
       b.circle.setPosition(bx, by);
-      b.label.setPosition(bx, by - 5);
-      b.subLabel.setPosition(bx, by + 18);
+      b.glowCircle.setPosition(bx, by);
+      b.iconImg.setPosition(bx, by - Math.round(b.radius * 0.14));
+      b.label.setPosition(bx, by + Math.round(b.radius * 0.56));
+      const subY =
+        b.action === 'skill1' || b.action === 'skill2'
+          ? by - b.radius - 11
+          : by + b.radius + 11;
+      b.subLabel.setPosition(bx, subY);
     }
 
     this.testDrawer.layout(width, height);
@@ -743,14 +751,18 @@ export class HUDScene extends Phaser.Scene {
         .setStrokeStyle(1.2, FUSION_COLORS.gold, 0.42);
 
       const circle = this.add
-        .circle(0, 0, spec.r, 0x0a1324, 0.74)
-        .setStrokeStyle(2.8, spec.color, 0.92)
+        .circle(0, 0, spec.r, 0x070d1b, 0.56)
+        .setStrokeStyle(2.2, spec.color, 0.92)
         .setInteractive({ useHandCursor: true });
+
+      const glowCircle = this.add.circle(0, 0, spec.r - 3, spec.color, 0);
+
+      const iconImg = this.add.image(0, 0, '__WHITE').setVisible(false);
 
       const label = this.add
         .text(0, 0, spec.title, {
           fontFamily: FONT_TITLE,
-          fontSize: spec.action === 'attack' ? '26px' : '16px',
+          fontSize: spec.action === 'attack' ? '14px' : '11px',
           fontStyle: 'bold',
           color: '#ffffff',
           stroke: '#050914',
@@ -774,10 +786,14 @@ export class HUDScene extends Phaser.Scene {
         offsetX: spec.offsetX,
         offsetY: spec.offsetY,
         baseColor: spec.color,
+        radius: spec.r,
         outerRing,
         circle,
+        glowCircle,
+        iconImg,
         label,
         subLabel,
+        lastIconId: '',
         pointerId: null,
       };
 
@@ -795,7 +811,7 @@ export class HUDScene extends Phaser.Scene {
       for (const b of this.buttons) {
         if (b.pointerId !== pointer.id) continue;
         b.pointerId = null;
-        b.circle.setFillStyle(0x0a1324, 0.74);
+        b.circle.setFillStyle(0x070d1b, 0.56);
         if (b.action === 'attack') {
           this.game.events.emit('hud:attackRelease');
         } else if (b.action === 'skill1') {
@@ -906,23 +922,35 @@ export class HUDScene extends Phaser.Scene {
     this.testDrawer.sync(snap);
 
     const showSpecial = snap.specialBar.visible;
-    this.qinBg.setVisible(!showSpecial);
-    this.qinFill.setVisible(!showSpecial);
+    const useCustomDual = !showSpecial && snap.resourceGaugeStyle === 'qin_sword_wave';
+    const useCustomSword = showSpecial && snap.specialBarStyle === 'jade_sword';
+
+    this.customGaugeGfx.clear();
+
+    this.qinBg.setVisible(!showSpecial && !useCustomDual);
+    this.qinFill.setVisible(!showSpecial && !useCustomDual);
     this.qinText.setVisible(!showSpecial);
-    this.soulBg.setVisible(!showSpecial);
-    this.soulFill.setVisible(!showSpecial);
+    this.soulBg.setVisible(!showSpecial && !useCustomDual);
+    this.soulFill.setVisible(!showSpecial && !useCustomDual);
     this.soulText.setVisible(!showSpecial);
 
-    this.intentBg.setVisible(showSpecial);
-    this.intentFill.setVisible(showSpecial);
+    this.intentBg.setVisible(showSpecial && !useCustomSword);
+    this.intentFill.setVisible(showSpecial && !useCustomSword);
     this.intentText.setVisible(showSpecial);
 
-    if (showSpecial) {
+    if (useCustomSword) {
+      this.drawJadeSwordGauge(this.resAnchorX, this.resAnchorY, snap.specialBar);
+      this.intentText.setText(snap.specialBar.displayText);
+    } else if (showSpecial) {
       this.intentBg.setStrokeStyle(2, snap.specialBar.strokeColor, 0.95);
       this.intentFill
         .setFillStyle(snap.specialBar.color)
         .setSize(214 * Phaser.Math.Clamp(snap.specialBar.value / snap.specialBar.max, 0, 1), 8);
       this.intentText.setText(snap.specialBar.displayText);
+    } else if (useCustomDual) {
+      this.drawQinSwordWaveGauge(this.resAnchorX, this.resAnchorY, snap.primaryGauge, snap.secondaryGauge);
+      this.qinText.setText(snap.primaryGauge.displayText);
+      this.soulText.setText(snap.secondaryGauge.displayText);
     } else {
       this.qinBg.setStrokeStyle(1.5, snap.primaryGauge.strokeColor, 0.7);
       this.qinFill
@@ -978,13 +1006,20 @@ export class HUDScene extends Phaser.Scene {
 
     for (const b of this.buttons) {
       if (b.action === 'attack') {
+        this.syncButtonVisual(
+          b,
+          snap.buttons.attackIcon,
+          Boolean(snap.buttons.attackHighlight),
+          snap.buttons.attackGlowColor ?? 0x2dd4bf
+        );
         if (snap.counterWindowRatio > 0) {
-          b.label.setText('⚡反擊!').setColor('#fef08a');
+          b.label.setText('反擊!').setColor('#fef08a');
           b.subLabel.setText(`${(snap.counterWindowRatio * 1.5).toFixed(1)}s`).setColor('#fde047');
           const pulse = 1.05 + Math.sin(this.time.now * 0.022) * 0.05;
-          if (b.pointerId === null) b.circle.setFillStyle(0x9a3412, 0.94);
-          b.circle.setStrokeStyle(4.5, 0xfacc15, 1).setScale(pulse);
+          if (b.pointerId === null) b.circle.setFillStyle(0x9a3412, 0.9);
+          b.circle.setStrokeStyle(4, 0xfacc15, 1).setScale(pulse);
           b.outerRing.setStrokeStyle(1.8, 0xfef08a, 0.92).setScale(pulse);
+          b.glowCircle.setFillStyle(0xfacc15, 0.36).setAlpha(1).setScale(pulse);
           this.counterArcGfx.clear();
           this.counterArcGfx.lineStyle(5, 0xfacc15, 0.96);
           this.counterArcGfx.beginPath();
@@ -1001,21 +1036,30 @@ export class HUDScene extends Phaser.Scene {
           this.counterArcGfx.clear();
           b.label.setText(snap.buttons.attackLabel).setColor('#ffffff');
           b.subLabel.setText('');
-          if (b.pointerId === null) b.circle.setFillStyle(0x0a1324, 0.74);
-          b.circle.setStrokeStyle(2.8, b.baseColor, 0.92).setScale(1);
-          b.outerRing.setStrokeStyle(1.2, FUSION_COLORS.gold, 0.42).setScale(1);
+          if (b.pointerId === null) b.circle.setFillStyle(0x070d1b, 0.56);
+          const atkHi = Boolean(snap.buttons.attackHighlight);
+          b.circle
+            .setStrokeStyle(atkHi ? 3.2 : 2.2, atkHi ? (snap.buttons.attackGlowColor ?? 0x2dd4bf) : b.baseColor, 0.92)
+            .setScale(1);
+          b.outerRing
+            .setStrokeStyle(1.2, atkHi ? 0x99f6e4 : FUSION_COLORS.gold, atkHi ? 0.78 : 0.42)
+            .setScale(1);
+          b.glowCircle.setScale(1);
         }
       } else if (b.action === 'dash') {
+        this.syncButtonVisual(b, snap.buttons.dashIcon, false, b.baseColor);
         b.label.setText(snap.buttons.dashLabel);
-        b.circle.setAlpha(snap.dashCharges > 0 ? 1 : 0.48);
-        b.outerRing.setAlpha(snap.dashCharges > 0 ? 1 : 0.36);
+        const dashAvail = snap.dashCharges > 0;
+        b.circle.setAlpha(dashAvail ? 1 : 0.48);
+        b.outerRing.setAlpha(dashAvail ? 1 : 0.36);
+        b.iconImg.setAlpha(dashAvail ? 1 : 0.45);
         b.subLabel
           .setText(
-            snap.dashCharges > 0
+            dashAvail
               ? `×${snap.dashCharges}`
               : `${((1 - snap.dashRechargeRatio) * 1.1).toFixed(1)}s`
           )
-          .setColor(snap.dashCharges > 0 ? '#67e8f9' : '#94a3b8');
+          .setColor(dashAvail ? '#67e8f9' : '#94a3b8');
 
         this.dashArcGfx.clear();
         const gap = 0.24;
@@ -1051,45 +1095,222 @@ export class HUDScene extends Phaser.Scene {
           }
         }
       } else if (b.action === 'jump') {
+        this.syncButtonVisual(b, snap.buttons.jumpIcon, false, b.baseColor);
         b.label.setText(snap.buttons.jumpLabel);
       } else if (b.action === 'skill1') {
+        this.syncButtonVisual(
+          b,
+          snap.buttons.skill1Icon,
+          snap.buttons.skill1Highlight,
+          snap.buttons.skill1GlowColor ?? 0x10b981
+        );
         b.label.setText(snap.buttons.skill1Label);
         b.circle.setStrokeStyle(
-          snap.buttons.skill1Highlight ? 4 : 2.8,
-          snap.buttons.skill1Highlight ? 0xfacc15 : b.baseColor,
+          snap.buttons.skill1Highlight ? 3.5 : 2.2,
+          snap.buttons.skill1Highlight ? (snap.buttons.skill1GlowColor ?? 0xfacc15) : b.baseColor,
           0.95
         );
         b.outerRing.setStrokeStyle(
           1.3,
-          snap.buttons.skill1Highlight ? 0xfef08a : FUSION_COLORS.gold,
+          snap.buttons.skill1Highlight ? 0x99f6e4 : FUSION_COLORS.gold,
           snap.buttons.skill1Highlight ? 0.85 : 0.42
         );
         b.subLabel.setText(snap.buttons.skill1SubText);
       } else if (b.action === 'skill2') {
+        this.syncButtonVisual(
+          b,
+          snap.buttons.skill2Icon,
+          snap.buttons.skill2Highlight,
+          snap.buttons.skill2GlowColor ?? 0x2dd4bf
+        );
         b.label.setText(snap.buttons.skill2Label);
         b.circle
           .setStrokeStyle(
-            snap.buttons.skill2Highlight ? 4 : 2.8,
-            snap.buttons.skill2Highlight ? 0xfacc15 : b.baseColor,
+            snap.buttons.skill2Highlight ? 3.5 : 2.2,
+            snap.buttons.skill2Highlight ? (snap.buttons.skill2GlowColor ?? 0xfacc15) : b.baseColor,
             0.95
           )
           .setAlpha(snap.buttons.skill2Ready ? 1 : 0.55);
         b.outerRing
           .setStrokeStyle(
             1.3,
-            snap.buttons.skill2Highlight ? 0xfef08a : FUSION_COLORS.gold,
+            snap.buttons.skill2Highlight ? 0x99f6e4 : FUSION_COLORS.gold,
             snap.buttons.skill2Highlight ? 0.85 : 0.42
           )
           .setAlpha(snap.buttons.skill2Ready ? 1 : 0.36);
+        b.iconImg.setAlpha(snap.buttons.skill2Ready ? 1 : 0.52);
         b.subLabel.setText(snap.buttons.skill2SubText);
       } else if (b.action === 'ult') {
-        b.label.setText(snap.buttons.ultLabel);
         const ready = snap.energy >= snap.maxEnergy;
+        this.syncButtonVisual(
+          b,
+          snap.buttons.ultIcon,
+          ready,
+          snap.buttons.ultGlowColor ?? 0xfacc15
+        );
+        b.label.setText(snap.buttons.ultLabel);
         b.circle.setAlpha(ready ? 1 : 0.45);
         b.outerRing.setAlpha(ready ? 0.92 : 0.3);
+        b.iconImg.setAlpha(ready ? 1 : 0.5);
         b.label.setAlpha(ready ? 1 : 0.6);
       }
     }
+  }
+
+  private syncButtonVisual(
+    b: ActionButtonRef,
+    iconId: SkillIconId | undefined,
+    highlight: boolean,
+    glowColor: number
+  ): void {
+    if (iconId) {
+      if (b.lastIconId !== iconId) {
+        const texKey = ensureSkillIconTexture(this, iconId);
+        b.iconImg.setTexture(texKey);
+        const iconSize = Math.round(b.radius * 1.12);
+        b.iconImg.setDisplaySize(iconSize, iconSize).setVisible(true);
+        b.lastIconId = iconId;
+      }
+    } else {
+      b.iconImg.setVisible(false);
+    }
+
+    if (highlight) {
+      const pulse = 0.28 + Math.sin(this.time.now * 0.009) * 0.12;
+      b.glowCircle.setFillStyle(glowColor, pulse).setAlpha(1);
+    } else {
+      b.glowCircle.setAlpha(0);
+    }
+  }
+
+  private drawQinSwordWaveGauge(
+    ax: number,
+    ay: number,
+    leftGauge: HudSnapshot['primaryGauge'],
+    rightGauge: HudSnapshot['secondaryGauge']
+  ): void {
+    const g = this.customGaugeGfx;
+    const midX = ax + 107;
+    const leftRatio = Phaser.Math.Clamp(leftGauge.value / Math.max(1, leftGauge.max), 0, 1);
+    const rightRatio = Phaser.Math.Clamp(rightGauge.value / Math.max(1, rightGauge.max), 0, 1);
+    const leftFull = leftRatio >= 1;
+    const rightFull = rightRatio >= 1;
+
+    // Ornate silver-cyan cloud bracket frame
+    g.lineStyle(1.4, 0x94a3b8, 0.72);
+    g.lineBetween(ax, ay + 6, ax + 96, ay + 6);
+    g.lineBetween(ax + 118, ay + 6, ax + 214, ay + 6);
+    g.lineBetween(ax - 3, ay + 1, ax, ay + 6);
+    g.lineBetween(ax + 217, ay + 1, ax + 214, ay + 6);
+
+    // 10 symmetrical vertical soundwave bars per side (matching image.png)
+    const bars = 10;
+    const barW = 5.5;
+    const step = 8.4;
+    for (let i = 0; i < bars; i++) {
+      const litL = i / bars < leftRatio;
+      const distRatio = 1 - Math.abs(i - (bars - 1) * 0.5) / (bars * 0.5);
+      const hL = leftFull ? 9 + Math.round(distRatio * 5) : litL ? 7 : 4;
+      g.fillStyle(litL ? leftGauge.color : 0x1e293b, litL ? (leftFull ? 1 : 0.9) : 0.65);
+      g.fillRect(ax + 8 + i * step, ay + 4 - hL, barW, hL);
+
+      const litR = i / bars < rightRatio;
+      const hR = rightFull ? 9 + Math.round(distRatio * 5) : litR ? 7 : 4;
+      g.fillStyle(litR ? rightGauge.color : 0x1e293b, litR ? (rightFull ? 1 : 0.9) : 0.65);
+      g.fillRect(ax + 124 + i * step, ay + 4 - hR, barW, hR);
+    }
+
+    // Central jade taiji-diamond resonance jewel
+    const bothFull = leftFull && rightFull;
+    g.fillStyle(bothFull ? 0x99f6e4 : 0x38bdf8, bothFull ? 1 : 0.82);
+    g.fillPoints(
+      [
+        new Phaser.Geom.Point(midX, ay - 9),
+        new Phaser.Geom.Point(midX + 8, ay),
+        new Phaser.Geom.Point(midX, ay + 9),
+        new Phaser.Geom.Point(midX - 8, ay),
+      ],
+      true
+    );
+    g.lineStyle(1.4, 0xfef08a, bothFull ? 1 : 0.55);
+    g.strokeCircle(midX, ay, 8.5);
+  }
+
+  private drawJadeSwordGauge(ax: number, ay: number, special: HudSnapshot['specialBar']): void {
+    const g = this.customGaugeGfx;
+    const ratio = Phaser.Math.Clamp(special.value / Math.max(1, special.max), 0, 1);
+    const full = ratio >= 1;
+
+    // Hilt & pommel on left
+    g.fillStyle(0x94a3b8, 0.92);
+    g.fillCircle(ax + 4, ay, 4.2);
+    g.fillRect(ax + 7, ay - 2.2, 16, 4.4);
+    // Winged jade-silver crossguard
+    g.fillStyle(full ? 0xfef08a : 0x5eead4, 0.98);
+    g.fillPoints(
+      [
+        new Phaser.Geom.Point(ax + 24, ay - 10),
+        new Phaser.Geom.Point(ax + 31, ay - 4),
+        new Phaser.Geom.Point(ax + 31, ay + 4),
+        new Phaser.Geom.Point(ax + 24, ay + 10),
+        new Phaser.Geom.Point(ax + 21, ay + 4),
+        new Phaser.Geom.Point(ax + 21, ay - 4),
+      ],
+      true
+    );
+
+    // Tapered horizontal blade silhouette (x = ax+31 .. ax+216)
+    const bladeStart = ax + 31;
+    const bladeLen = 185;
+    const bladeTip = bladeStart + bladeLen;
+    g.fillStyle(0x0b1729, 0.9);
+    g.fillPoints(
+      [
+        new Phaser.Geom.Point(bladeStart, ay - 4.8),
+        new Phaser.Geom.Point(bladeTip - 18, ay - 4.2),
+        new Phaser.Geom.Point(bladeTip, ay),
+        new Phaser.Geom.Point(bladeTip - 18, ay + 4.2),
+        new Phaser.Geom.Point(bladeStart, ay + 4.8),
+      ],
+      true
+    );
+
+    // Progressive blade energy fill from guard to tip
+    if (ratio > 0) {
+      const fillX = bladeStart + bladeLen * ratio;
+      const tipCut = Math.min(fillX, bladeTip - 16);
+      const pts: Phaser.Geom.Point[] = [
+        new Phaser.Geom.Point(bladeStart, ay - 3.6),
+        new Phaser.Geom.Point(tipCut, ay - 3.2),
+      ];
+      if (fillX > bladeTip - 16) {
+        const tipFrac = (fillX - (bladeTip - 16)) / 16;
+        pts.push(new Phaser.Geom.Point(fillX, ay - 3.2 * (1 - tipFrac)));
+        pts.push(new Phaser.Geom.Point(fillX, ay + 3.2 * (1 - tipFrac)));
+      }
+      pts.push(new Phaser.Geom.Point(tipCut, ay + 3.2));
+      pts.push(new Phaser.Geom.Point(bladeStart, ay + 3.6));
+
+      g.fillStyle(full ? 0x5eead4 : special.color, 0.96);
+      g.fillPoints(pts, true);
+      // Center white glowing spine
+      g.lineStyle(1.6, 0xffffff, full ? 0.98 : 0.72);
+      g.lineBetween(bladeStart + 2, ay, Math.max(bladeStart + 4, fillX - 4), ay);
+    }
+
+    // Crisp outer jade blade rim
+    g.lineStyle(1.4, full ? 0xfef08a : 0x5eead4, full ? 1 : 0.82);
+    g.strokePoints(
+      [
+        new Phaser.Geom.Point(bladeStart, ay - 4.8),
+        new Phaser.Geom.Point(bladeTip - 18, ay - 4.2),
+        new Phaser.Geom.Point(bladeTip, ay),
+        new Phaser.Geom.Point(bladeTip - 18, ay + 4.2),
+        new Phaser.Geom.Point(bladeStart, ay + 4.8),
+      ],
+      true,
+      true
+    );
   }
 
   private showBanner(msg: string): void {

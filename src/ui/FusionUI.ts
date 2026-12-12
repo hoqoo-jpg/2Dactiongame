@@ -25,7 +25,9 @@ export type FusionButtonVariant =
   | 'crimson_gold'
   | 'gilded_gold'
   | 'steel_cyan'
-  | 'ivory_outline';
+  | 'ivory_outline'
+  | 'silver_glass'
+  | 'radiant_gold';
 
 export interface FusionButtonOptions {
   variant?: FusionButtonVariant;
@@ -102,6 +104,22 @@ const VARIANT_PRESETS: Record<
     innerColor: 0x94a3b8,
     textColor: '#f8fafc',
     subColor: '#cbd5e1',
+  },
+  silver_glass: {
+    fillColor: 0x3b4d66,
+    fillAlpha: 0.92,
+    strokeColor: 0xe2e8f0,
+    innerColor: 0xf8fafc,
+    textColor: '#ffffff',
+    subColor: '#e2e8f0',
+  },
+  radiant_gold: {
+    fillColor: 0x9e6f18,
+    fillAlpha: 0.96,
+    strokeColor: 0xfef08a,
+    innerColor: 0xffffff,
+    textColor: '#fffbeb',
+    subColor: '#fef3c7',
   },
 };
 
@@ -243,44 +261,174 @@ export function drawResonancePedestal(
   }
 }
 
+export function drawSharedDualPedestal(
+  gfx: Phaser.GameObjects.Graphics,
+  cx: number,
+  cy: number,
+  rx: number,
+  leftColor: number,
+  rightColor: number
+): void {
+  const ry = rx * 0.22;
+
+  gfx.fillStyle(0x030816, 0.56);
+  gfx.fillEllipse(cx, cy + 8, rx * 2.16, ry * 2.35);
+
+  gfx.fillStyle(leftColor, 0.14);
+  gfx.fillEllipse(cx - rx * 0.36, cy, rx * 1.18, ry * 1.75);
+  gfx.fillStyle(rightColor, 0.14);
+  gfx.fillEllipse(cx + rx * 0.36, cy, rx * 1.18, ry * 1.75);
+
+  gfx.lineStyle(2.4, FUSION_COLORS.cyan, 0.84);
+  gfx.strokeEllipse(cx, cy, rx * 2.0, ry * 2.0);
+  gfx.lineStyle(1.6, FUSION_COLORS.goldBright, 0.72);
+  gfx.strokeEllipse(cx, cy, rx * 1.62, ry * 1.62);
+  gfx.lineStyle(1.2, FUSION_COLORS.cyan, 0.45);
+  gfx.strokeEllipse(cx, cy, rx * 1.12, ry * 1.12);
+
+  gfx.lineStyle(1.6, leftColor, 0.72);
+  gfx.strokeEllipse(cx - rx * 0.44, cy - 2, rx * 0.56, ry * 1.18);
+  gfx.lineStyle(1.6, rightColor, 0.72);
+  gfx.strokeEllipse(cx + rx * 0.44, cy - 2, rx * 0.56, ry * 1.18);
+
+  for (let i = 0; i < 12; i++) {
+    const a = (Math.PI * (i + 0.5)) / 12;
+    const tx = cx + Math.cos(a) * rx * 0.99;
+    const ty = cy + Math.sin(a) * ry * 0.99;
+    const tickH = i % 3 === 0 ? 7 : 4;
+    gfx.lineStyle(1.4, i < 6 ? leftColor : rightColor, 0.75);
+    gfx.lineBetween(tx, ty - tickH * 0.4, tx, ty + tickH * 0.6);
+  }
+
+  for (let i = 0; i < 4; i++) {
+    const a = (Math.PI / 2) * i;
+    const x1 = cx + Math.cos(a) * rx * 0.76;
+    const y1 = cy + Math.sin(a) * ry * 0.76;
+    const x2 = cx + Math.cos(a) * rx * 1.06;
+    const y2 = cy + Math.sin(a) * ry * 1.06;
+    gfx.lineStyle(1.6, FUSION_COLORS.gold, 0.78);
+    gfx.lineBetween(x1, y1, x2, y2);
+  }
+}
+
 export function drawHologramLockedSilhouette(
   gfx: Phaser.GameObjects.Graphics,
   cx: number,
   cy: number,
   w: number,
   h: number,
-  accentColor: number
+  accentColor: number,
+  styleIdx = 0
 ): void {
-  // Subtle scanlines
+  // Subtle hologram backing and horizontal scanlines
   gfx.fillStyle(accentColor, 0.06);
-  for (let sy = cy - h * 0.44; sy < cy + h * 0.44; sy += 7) {
-    gfx.fillRect(cx - w * 0.4, sy, w * 0.8, 2);
+  gfx.fillRoundedRect(cx - w * 0.46, cy - h * 0.46, w * 0.92, h * 0.92, 8);
+  for (let sy = cy - h * 0.44; sy < cy + h * 0.44; sy += 6) {
+    gfx.fillRect(cx - w * 0.42, sy, w * 0.84, 1.5);
   }
 
-  // Geometric figure wireframe
-  gfx.lineStyle(1.5, accentColor, 0.34);
-  gfx.strokeCircle(cx, cy - h * 0.19, w * 0.14);
-  gfx.strokePoints(
-    [
-      new Phaser.Geom.Point(cx - w * 0.22, cy + h * 0.24),
-      new Phaser.Geom.Point(cx - w * 0.14, cy - h * 0.02),
-      new Phaser.Geom.Point(cx + w * 0.14, cy - h * 0.02),
-      new Phaser.Geom.Point(cx + w * 0.22, cy + h * 0.24),
-    ],
-    false
-  );
+  // Stylized anime bust + varied hair/collar silhouettes
+  const variant = ((styleIdx % 4) + 4) % 4;
+  const headY = cy - h * 0.17;
+  const headR = w * 0.17;
+  const shY = cy + h * 0.25;
 
-  // Central diamond lock crystal
-  gfx.fillStyle(0x0b1426, 0.85);
-  gfx.lineStyle(1.6, FUSION_COLORS.gold, 0.55);
-  const lockPts = [
-    new Phaser.Geom.Point(cx, cy - 12),
-    new Phaser.Geom.Point(cx + 10, cy),
-    new Phaser.Geom.Point(cx, cy + 12),
-    new Phaser.Geom.Point(cx - 10, cy),
-  ];
-  gfx.fillPoints(lockPts, true);
-  gfx.strokePoints(lockPts, true, true);
+  gfx.fillStyle(0x0d1b33, 0.82);
+  gfx.lineStyle(1.6, accentColor, 0.56);
+
+  // Torso / shoulder trapezoid
+  const torsoPts =
+    variant === 3
+      ? [
+          new Phaser.Geom.Point(cx - w * 0.3, shY),
+          new Phaser.Geom.Point(cx - w * 0.24, cy - h * 0.01),
+          new Phaser.Geom.Point(cx - w * 0.14, cy - h * 0.08),
+          new Phaser.Geom.Point(cx + w * 0.14, cy - h * 0.08),
+          new Phaser.Geom.Point(cx + w * 0.24, cy - h * 0.01),
+          new Phaser.Geom.Point(cx + w * 0.3, shY),
+        ]
+      : [
+          new Phaser.Geom.Point(cx - w * 0.29, shY),
+          new Phaser.Geom.Point(cx - w * 0.21, cy + h * 0.01),
+          new Phaser.Geom.Point(cx - w * 0.08, cy - h * 0.05),
+          new Phaser.Geom.Point(cx + w * 0.08, cy - h * 0.05),
+          new Phaser.Geom.Point(cx + w * 0.21, cy + h * 0.01),
+          new Phaser.Geom.Point(cx + w * 0.29, shY),
+        ];
+  gfx.fillPoints(torsoPts, true);
+  gfx.strokePoints(torsoPts, true, true);
+
+  // Distinct hair silhouette behind & framing head
+  if (variant === 0) {
+    // Long flowing locks
+    const hairPts = [
+      new Phaser.Geom.Point(cx - w * 0.27, cy + h * 0.18),
+      new Phaser.Geom.Point(cx - w * 0.22, headY - headR * 0.3),
+      new Phaser.Geom.Point(cx, headY - headR * 1.25),
+      new Phaser.Geom.Point(cx + w * 0.22, headY - headR * 0.3),
+      new Phaser.Geom.Point(cx + w * 0.27, cy + h * 0.18),
+    ];
+    gfx.fillPoints(hairPts, true);
+    gfx.strokePoints(hairPts, false);
+  } else if (variant === 1) {
+    // High side ponytail + trailing ribbon
+    const tailPts = [
+      new Phaser.Geom.Point(cx + headR * 0.65, headY - headR * 0.8),
+      new Phaser.Geom.Point(cx + w * 0.31, headY - headR * 0.35),
+      new Phaser.Geom.Point(cx + w * 0.34, cy + h * 0.14),
+      new Phaser.Geom.Point(cx + w * 0.18, cy + h * 0.08),
+    ];
+    gfx.fillPoints(tailPts, true);
+    gfx.strokePoints(tailPts, true, true);
+  } else if (variant === 2) {
+    // Spiky twin-tails / horned silhouette
+    const leftWing = [
+      new Phaser.Geom.Point(cx - headR * 0.6, headY - headR * 0.7),
+      new Phaser.Geom.Point(cx - w * 0.32, headY - headR * 1.25),
+      new Phaser.Geom.Point(cx - w * 0.29, cy + h * 0.08),
+    ];
+    const rightWing = [
+      new Phaser.Geom.Point(cx + headR * 0.6, headY - headR * 0.7),
+      new Phaser.Geom.Point(cx + w * 0.32, headY - headR * 1.25),
+      new Phaser.Geom.Point(cx + w * 0.29, cy + h * 0.08),
+    ];
+    gfx.fillPoints(leftWing, true);
+    gfx.fillPoints(rightWing, true);
+    gfx.strokePoints(leftWing, false);
+    gfx.strokePoints(rightWing, false);
+  } else {
+    // Asymmetric bob cut
+    const bobPts = [
+      new Phaser.Geom.Point(cx - w * 0.22, headY + headR * 0.9),
+      new Phaser.Geom.Point(cx - w * 0.21, headY - headR * 0.8),
+      new Phaser.Geom.Point(cx, headY - headR * 1.28),
+      new Phaser.Geom.Point(cx + w * 0.24, headY - headR * 0.55),
+      new Phaser.Geom.Point(cx + w * 0.19, headY + headR * 1.1),
+    ];
+    gfx.fillPoints(bobPts, true);
+    gfx.strokePoints(bobPts, false);
+  }
+
+  gfx.fillCircle(cx, headY, headR);
+  gfx.strokeCircle(cx, headY, headR);
+
+  // Central white padlock icon with dark disk backing
+  gfx.fillStyle(0x070d1b, 0.74);
+  gfx.fillCircle(cx, cy + 4, 17);
+  gfx.lineStyle(2.4, 0xf8fafc, 0.92);
+  gfx.strokeCircle(cx, cy - 5, 6.5);
+  gfx.fillStyle(0xf8fafc, 0.95);
+  gfx.fillRoundedRect(cx - 10, cy - 2, 20, 16, 3);
+  gfx.fillStyle(0x0b1426, 0.95);
+  gfx.fillCircle(cx, cy + 4, 2.3);
+  gfx.fillRect(cx - 1.1, cy + 4.5, 2.2, 4.8);
+
+  // Subtle bottom HUD accent ticks
+  gfx.fillStyle(accentColor, 0.65);
+  gfx.fillRect(cx - 18, cy + h * 0.36, 10, 2);
+  gfx.fillRect(cx + 8, cy + h * 0.36, 10, 2);
+  gfx.fillStyle(FUSION_COLORS.gold, 0.85);
+  gfx.fillRect(cx - 4, cy + h * 0.36, 8, 2);
 }
 
 export function createFusionButton(
@@ -486,8 +634,8 @@ export function drawHexRadar(
   }
 
   angles.forEach((a, i) => {
-    const lx = cx + Math.cos(a) * (radius + 20);
-    const ly = cy + Math.sin(a) * (radius + 17);
+    const lx = cx + Math.cos(a) * (radius + 32);
+    const ly = cy + Math.sin(a) * (radius + 24);
     const score = Math.round(scores[i] ?? 50);
     const txt = scene.add
       .text(lx, ly, `${labels[i] ?? ''} ${score}`, {

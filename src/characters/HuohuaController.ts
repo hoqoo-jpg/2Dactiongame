@@ -339,7 +339,7 @@ export class HuohuaController implements CharacterController {
 
   /** ULT v4：《萬我狂歡，鏡頭不要停》— 純地面主持不浮空・由下往上沖天煙火・巨型兔頭驚喜盒撐爆・零符文與劍氣 */
   public onUltimate(ctx: CharacterContext, _now: number): void {
-    ctx.autoFaceNearestEnemy();
+    ctx.autoFaceNearestEnemy(1400);
     ctx.consumeEnergy(ctx.maxEnergy);
     ctx.setDashing(false);
     ctx.setAttacking(true);
@@ -370,10 +370,10 @@ export class HuohuaController implements CharacterController {
 
     const stageVeil = ctx.scene.add
       .rectangle(
-        ctx.scene.cameras.main.scrollX + ctx.scene.scale.width / 2,
-        ctx.scene.cameras.main.scrollY + ctx.scene.scale.height / 2,
-        ctx.scene.scale.width + 600,
-        ctx.scene.scale.height + 400,
+        ctx.scene.scale.width / 2,
+        ctx.scene.scale.height / 2,
+        ctx.scene.scale.width + 80,
+        ctx.scene.scale.height + 80,
         0x260616,
         0.6
       )
@@ -589,6 +589,8 @@ export class HuohuaController implements CharacterController {
       themeColor,
       accentColor,
       ultReadyText: `${ctx.config.hud.ultTitle} READY! (O)`,
+      resourceGaugeStyle: 'standard',
+      specialBarStyle: 'standard',
       primaryGauge: {
         label: '笑點',
         value: this.punchline,
@@ -627,8 +629,13 @@ export class HuohuaController implements CharacterController {
       },
       buttons: {
         attackLabel: inStream ? '百花' : ctx.config.hud.attackLabel,
+        attackIcon: 'hh_basic',
+        attackHighlight: inStream,
+        attackGlowColor: 0xfb7185,
         dashLabel: ctx.config.hud.dashLabel,
+        dashIcon: 'hh_dash',
         jumpLabel: ctx.config.hud.jumpLabel,
+        jumpIcon: 'hh_jump',
         skill1Label: inStream ? '互動' : ctx.config.hud.skill1Label,
         skill1SubText: inStream
           ? `${this.trapStacks}/20`
@@ -636,6 +643,8 @@ export class HuohuaController implements CharacterController {
             ? `${(s1RemainMs / 1000).toFixed(1)}s`
             : '',
         skill1Highlight: inStream,
+        skill1Icon: 'hh_skill1_live',
+        skill1GlowColor: 0xfb7185,
         skill2Label: ctx.config.hud.skill2Label,
         skill2SubText:
           this.punchline >= 10
@@ -645,7 +654,11 @@ export class HuohuaController implements CharacterController {
               : '',
         skill2Highlight: this.punchline >= 10,
         skill2Ready: s2Ready,
+        skill2Icon: 'hh_skill2_overload',
+        skill2GlowColor: 0xfacc15,
         ultLabel: ctx.config.hud.ultLabel,
+        ultIcon: 'hh_ult_giftbox',
+        ultGlowColor: 0xfb7185,
       },
     };
   }

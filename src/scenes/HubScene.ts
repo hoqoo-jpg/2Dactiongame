@@ -14,13 +14,12 @@ import {
 import { CombatManualModal } from '../ui/CombatManualModal';
 import {
   FUSION_COLORS,
-  FusionButtonHandle,
   createFusionButton,
   drawChamferedRect,
   drawCosmicBackdrop,
   drawHologramLockedSilhouette,
   drawOrnateFusionPanel,
-  drawResonancePedestal,
+  drawSharedDualPedestal,
 } from '../ui/FusionUI';
 import { FONT_DISPLAY, FONT_MONO, FONT_TITLE, FONT_UI } from '../ui/fonts';
 
@@ -38,7 +37,8 @@ export class HubScene extends Phaser.Scene {
   private inspectedCharId: RosterCharacterId = 'qingxiao';
   private embeddedManualTab: EmbeddedManualTab = 'basics';
 
-  private tabButtons: Array<{ id: HubTab; handle: FusionButtonHandle }> = [];
+  private tabItems: Array<{ id: HubTab; x: number; w: number; text: Phaser.GameObjects.Text }> = [];
+  private tabIndicatorGfx!: Phaser.GameObjects.Graphics;
   private currencyText!: Phaser.GameObjects.Text;
 
   constructor() {
@@ -75,76 +75,108 @@ export class HubScene extends Phaser.Scene {
 
   private buildTopBar(): void {
     const topGfx = this.add.graphics();
+    // Frameless translucent cosmic bar
+    topGfx.fillStyle(0x060b18, 0.68);
+    topGfx.fillRect(-640, -354, 1280, 62);
+    topGfx.lineStyle(1.4, FUSION_COLORS.gold, 0.45);
+    topGfx.lineBetween(-620, -292, 620, -292);
+    topGfx.lineStyle(1, FUSION_COLORS.cyan, 0.32);
+    topGfx.lineBetween(-620, -290, -380, -290);
+    topGfx.lineBetween(380, -290, 620, -290);
+
+    // Sleek currency pill on left
     drawChamferedRect(
       topGfx,
-      0,
-      -318,
-      1212,
-      60,
-      14,
-      FUSION_COLORS.panelFill,
-      0.92,
+      -512,
+      -322,
+      168,
+      34,
+      8,
+      0x0b1426,
+      0.78,
       FUSION_COLORS.gold,
       0.55,
-      1.6
+      1.2
     );
-    topGfx.lineStyle(1, FUSION_COLORS.cyan, 0.25);
-    topGfx.lineBetween(-586, -293, 586, -293);
     this.uiRoot.add(topGfx);
 
-    // Stellar currency pill
-    const currencyBg = this.add.graphics();
-    drawChamferedRect(
-      currencyBg,
-      -490,
-      -318,
-      188,
-      40,
-      9,
-      FUSION_COLORS.panelAlt,
-      0.95,
-      FUSION_COLORS.gold,
-      0.85,
-      1.6
-    );
-    this.uiRoot.add(currencyBg);
+    if (this.textures.exists('ui_loot_crystal')) {
+      const gemIcon = this.add.image(-572, -322, 'ui_loot_crystal').setScale(0.24);
+      this.uiRoot.add(gemIcon);
+    } else {
+      const gemTxt = this.add
+        .text(-572, -322, '✦', {
+          fontFamily: FONT_MONO,
+          fontSize: '16px',
+          color: FUSION_COLORS.textGold,
+        })
+        .setOrigin(0.5);
+      this.uiRoot.add(gemTxt);
+    }
 
     this.currencyText = this.add
-      .text(-490, -318, `✦ ${gameState.currency.toLocaleString()}`, {
+      .text(-546, -322, gameState.currency.toLocaleString(), {
         fontFamily: FONT_MONO,
-        fontSize: '16px',
+        fontSize: '15px',
         fontStyle: 'bold',
         color: FUSION_COLORS.textGold,
       })
-      .setOrigin(0.5);
+      .setOrigin(0, 0.5);
     this.uiRoot.add(this.currencyText);
 
-    const tabSpecs: Array<{ id: HubTab; label: string; x: number }> = [
-      { id: 'stages', label: '出擊選關', x: -250 },
-      { id: 'roster', label: '雙人編隊', x: -82 },
-      { id: 'prep', label: '據點整備', x: 86 },
-      { id: 'manual', label: '戰鬥手冊', x: 254 },
+    const tabSpecs: Array<{ id: HubTab; label: string; x: number; w: number }> = [
+      { id: 'stages', label: '出擊選關', x: -252, w: 148 },
+      { id: 'roster', label: '雙人編隊', x: -84, w: 148 },
+      { id: 'prep', label: '據點整備', x: 84, w: 148 },
+      { id: 'manual', label: '戰鬥手冊', x: 252, w: 148 },
     ];
 
-    this.tabButtons = tabSpecs.map((spec) => {
-      const handle = createFusionButton(this, spec.x, -318, 156, 44, spec.label, {
-        fillColor: FUSION_COLORS.panelAlt,
-        strokeColor: FUSION_COLORS.slateStroke,
-        titleFont: FONT_TITLE,
-        fontSize: '15px',
-        onClick: () => {
-          this.activeTab = spec.id;
-          this.refreshTabs();
-          this.renderBody();
-        },
+    const divGfx = this.add.graphics();
+    for (let i = 0; i < tabSpecs.length - 1; i++) {
+      const mx = (tabSpecs[i].x + tabSpecs[i + 1].x) / 2;
+      divGfx.lineStyle(1, FUSION_COLORS.slateStroke, 0.65);
+      divGfx.lineBetween(mx, -334, mx, -310);
+    }
+    this.uiRoot.add(divGfx);
+
+    this.tabIndicatorGfx = this.add.graphics();
+    this.uiRoot.add(this.tabIndicatorGfx);
+
+    this.tabItems = tabSpecs.map((spec) => {
+      const text = this.add
+        .text(spec.x, -322, spec.label, {
+          fontFamily: FONT_TITLE,
+          fontSize: '16px',
+          fontStyle: 'bold',
+          color: '#cbd5e1',
+        })
+        .setOrigin(0.5);
+
+      const zone = this.add
+        .zone(spec.x, -322, spec.w, 48)
+        .setInteractive({ useHandCursor: true });
+      zone.on('pointerdown', () => {
+        if (this.activeTab === spec.id) return;
+        this.activeTab = spec.id;
+        this.refreshTabs();
+        this.renderBody();
       });
-      this.uiRoot.add(handle.container);
-      return { id: spec.id, handle };
+      zone.on('pointerover', () => {
+        if (this.activeTab !== spec.id) text.setColor('#f8fafc');
+      });
+      zone.on('pointerout', () => {
+        if (this.activeTab !== spec.id) text.setColor('#94a3b8');
+      });
+
+      this.uiRoot.add([text, zone]);
+      return { id: spec.id, x: spec.x, w: spec.w, text };
     });
 
-    const backBtn = createFusionButton(this, 514, -318, 134, 40, '↩ 標題頁', {
+    const backBtn = createFusionButton(this, 536, -322, 124, 36, '↩ 標題頁', {
       variant: 'ivory_outline',
+      fillAlpha: 0.55,
       fontSize: '14px',
+      chamfer: 8,
       onClick: () => this.scene.start('TitleScene'),
     });
     this.uiRoot.add(backBtn.container);
@@ -153,18 +185,32 @@ export class HubScene extends Phaser.Scene {
   }
 
   private refreshTabs(): void {
-    for (const tb of this.tabButtons) {
-      const isActive = tb.id === this.activeTab;
-      tb.handle.setAccent(
-        isActive ? FUSION_COLORS.goldBright : FUSION_COLORS.slateStroke,
-        isActive ? 0x2a2011 : FUSION_COLORS.panelAlt
-      );
+    this.tabIndicatorGfx.clear();
+    for (const item of this.tabItems) {
+      const isActive = item.id === this.activeTab;
+      item.text.setColor(isActive ? FUSION_COLORS.textGold : '#94a3b8');
+      if (isActive) {
+        this.tabIndicatorGfx.fillStyle(FUSION_COLORS.goldBright, 0.96);
+        this.tabIndicatorGfx.fillRect(item.x - 52, -295, 104, 3);
+        this.tabIndicatorGfx.lineStyle(1, FUSION_COLORS.cyan, 0.72);
+        this.tabIndicatorGfx.lineBetween(item.x - 64, -292, item.x + 64, -292);
+        this.tabIndicatorGfx.fillStyle(FUSION_COLORS.cyan, 1);
+        this.tabIndicatorGfx.fillPoints(
+          [
+            new Phaser.Geom.Point(item.x, -299),
+            new Phaser.Geom.Point(item.x + 5, -294),
+            new Phaser.Geom.Point(item.x, -289),
+            new Phaser.Geom.Point(item.x - 5, -294),
+          ],
+          true
+        );
+      }
     }
   }
 
   private renderBody(): void {
     this.bodyLayer.removeAll(true);
-    this.currencyText.setText(`✦ ${gameState.currency.toLocaleString()}`);
+    this.currencyText.setText(gameState.currency.toLocaleString());
 
     if (this.activeTab === 'roster') {
       this.renderRosterTab();
@@ -177,65 +223,169 @@ export class HubScene extends Phaser.Scene {
     }
   }
 
+  private ensureHubIdleAnim(charId: string): string | null {
+    const texKey = `hero_${charId}`;
+    const aseKey = `ase_${charId}`;
+    if (!this.textures.exists(texKey)) return null;
+
+    const animKey = `${charId}_hub_idle`;
+    if (this.anims.exists(animKey)) return animKey;
+
+    const ase = this.cache.json.get(aseKey) as
+      | {
+          frames: Array<{ filename: string; duration: number }>;
+          meta: { frameTags: Array<{ name: string; from: number; to: number }> };
+        }
+      | undefined;
+    const idleTag = ase?.meta?.frameTags?.find((t) => t.name === 'idle');
+    if (!ase || !idleTag) return null;
+
+    const frames: Phaser.Types.Animations.AnimationFrame[] = [];
+    for (let i = idleTag.from; i <= idleTag.to; i++) {
+      const entry = ase.frames[i];
+      if (!entry) continue;
+      frames.push({
+        key: texKey,
+        frame: entry.filename,
+        duration: entry.duration ?? 110,
+      });
+    }
+    if (frames.length === 0) return null;
+
+    this.anims.create({
+      key: animKey,
+      frames,
+      frameRate: 10,
+      repeat: -1,
+    });
+    return animKey;
+  }
+
+  private ensureRosterCardTexture(entry: RosterCharacterEntry): string | null {
+    if (!entry.portraitKey || !this.textures.exists(entry.portraitKey)) return null;
+    const texKey = `hub_card_art_${entry.id}`;
+    if (this.textures.exists(texKey)) return texKey;
+
+    const w = 112;
+    const h = 188;
+    const canvasTex = this.textures.createCanvas(texKey, w, h);
+    if (!canvasTex) return null;
+    const ctx = canvasTex.getContext();
+
+    const r = (entry.themeColor >> 16) & 0xff;
+    const g = (entry.themeColor >> 8) & 0xff;
+    const b = entry.themeColor & 0xff;
+
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+    bgGrad.addColorStop(
+      0,
+      `rgba(${Math.round(r * 0.35 + 16)}, ${Math.round(g * 0.35 + 22)}, ${Math.round(b * 0.35 + 40)}, 1)`
+    );
+    bgGrad.addColorStop(0.58, 'rgba(13, 22, 42, 1)');
+    bgGrad.addColorStop(1, 'rgba(6, 10, 22, 1)');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.16)`;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(w, 0);
+    ctx.lineTo(w * 0.45, h * 0.65);
+    ctx.lineTo(0, h * 0.35);
+    ctx.closePath();
+    ctx.fill();
+
+    const src = this.textures.get(entry.portraitKey).getSourceImage() as
+      | HTMLImageElement
+      | HTMLCanvasElement;
+    const sw = 'naturalWidth' in src && src.naturalWidth ? src.naturalWidth : src.width || 256;
+    const sh = 'naturalHeight' in src && src.naturalHeight ? src.naturalHeight : src.height || 256;
+    const coverScale = Math.max((w + 18) / sw, (h * 0.88) / sh);
+    const drawW = sw * coverScale;
+    const drawH = sh * coverScale;
+    const dx = (w - drawW) / 2;
+    const dy = Math.min(8, (h * 0.78 - drawH) / 2);
+
+    ctx.save();
+    if (!entry.playable) {
+      ctx.globalAlpha = 0.88;
+    }
+    ctx.drawImage(src, dx, dy, drawW, drawH);
+    ctx.restore();
+
+    const scrim = ctx.createLinearGradient(0, 112, 0, h);
+    scrim.addColorStop(0, 'rgba(6, 10, 22, 0)');
+    scrim.addColorStop(0.48, 'rgba(6, 10, 22, 0.76)');
+    scrim.addColorStop(1, 'rgba(5, 9, 18, 0.97)');
+    ctx.fillStyle = scrim;
+    ctx.fillRect(0, 112, w, h - 112);
+
+    canvasTex.refresh();
+    return texKey;
+  }
+
   private renderRosterTab(): void {
     const [leadId, subId] = gameState.party;
     const leadEntry = getRosterEntry(leadId);
     const subEntry = getRosterEntry(subId);
 
     // ------------------------------------------------------------------
-    // LEFT: Active Duo Resonance Plinths + Diamond Badges + Swap CTA
+    // LEFT: Shared Dual-Faction Plinth + Live Idle Battle Sprites
     // ------------------------------------------------------------------
     const stageGfx = this.add.graphics();
-    drawResonancePedestal(stageGfx, -470, 162, 102, leadEntry.themeColor);
-    drawResonancePedestal(stageGfx, -245, 162, 100, subEntry.themeColor);
-    stageGfx.lineStyle(1.4, FUSION_COLORS.cyan, 0.3);
-    stageGfx.strokeCircle(-470, 12, 128);
-    stageGfx.lineStyle(1.4, FUSION_COLORS.rose, 0.3);
-    stageGfx.strokeCircle(-245, 12, 124);
+    drawSharedDualPedestal(stageGfx, -358, 168, 226, leadEntry.themeColor, subEntry.themeColor);
+    stageGfx.lineStyle(1.4, leadEntry.themeColor, 0.24);
+    stageGfx.strokeCircle(-458, 10, 118);
+    stageGfx.lineStyle(1.4, subEntry.themeColor, 0.24);
+    stageGfx.strokeCircle(-258, 10, 118);
     this.bodyLayer.add(stageGfx);
 
-    if (leadEntry.standKey && this.textures.exists(leadEntry.standKey)) {
-      const leadImg = this.add.image(-470, 22, leadEntry.standKey).setScale(0.78);
-      this.bodyLayer.add(leadImg);
-    }
-    if (subEntry.standKey && this.textures.exists(subEntry.standKey)) {
-      const subImg = this.add.image(-245, 24, subEntry.standKey).setScale(0.76);
-      this.bodyLayer.add(subImg);
+    const showcaseDefs = [
+      { entry: leadEntry, x: -458, isLead: true },
+      { entry: subEntry, x: -258, isLead: false },
+    ];
+    for (const def of showcaseDefs) {
+      const idleAnim = this.ensureHubIdleAnim(def.entry.id);
+      if (idleAnim) {
+        const heroSprite = this.add
+          .sprite(def.x, 168, `hero_${def.entry.id}`)
+          .setOrigin(0.5, 232 / 256)
+          .setScale(def.isLead ? 1.28 : 1.26);
+        if (!def.isLead) heroSprite.setFlipX(true);
+        heroSprite.play(idleAnim);
+        this.bodyLayer.add(heroSprite);
+      } else if (def.entry.standKey && this.textures.exists(def.entry.standKey)) {
+        const standImg = this.add
+          .image(def.x, 22, def.entry.standKey)
+          .setScale(def.isLead ? 0.78 : 0.76);
+        if (!def.isLead) standImg.setFlipX(true);
+        this.bodyLayer.add(standImg);
+      }
     }
 
-    const swapBtn = createFusionButton(this, -358, 214, 54, 42, '⇄', {
-      variant: 'steel_cyan',
-      titleFont: FONT_DISPLAY,
-      fontSize: '20px',
-      chamfer: 9,
-      onClick: () => {
-        gameState.swapPartyOrder();
-        this.inspectedCharId = gameState.party[0];
-        this.renderBody();
-      },
-    });
-    this.bodyLayer.add(swapBtn.container);
-
+    // Winged 1P / 2P role badges flanking circular swap medallion
     const badges = [
-      { cx: -472, title: `1P 首發 · ${leadEntry.name}`, color: leadEntry.themeColor },
-      { cx: -244, title: `2P 副手 · ${subEntry.name}`, color: subEntry.themeColor },
+      { cx: -476, title: `1P 主手 · ${leadEntry.name}`, color: leadEntry.themeColor },
+      { cx: -240, title: `2P 副手 · ${subEntry.name}`, color: subEntry.themeColor },
     ];
     for (const b of badges) {
       const bg = this.add.graphics();
-      drawChamferedRect(bg, b.cx, 214, 166, 38, 9, FUSION_COLORS.panelFill, 0.95, b.color, 0.92, 1.8);
-      // Diamond pin
-      bg.fillStyle(b.color, 0.95);
+      drawChamferedRect(bg, b.cx, 216, 172, 38, 10, 0x0b1426, 0.92, b.color, 0.92, 1.8);
+      bg.lineStyle(1.2, FUSION_COLORS.gold, 0.45);
+      bg.lineBetween(b.cx - 88, 216, b.cx - 98, 216);
+      bg.lineBetween(b.cx + 88, 216, b.cx + 98, 216);
+      bg.fillStyle(b.color, 0.96);
       bg.fillPoints(
         [
-          new Phaser.Geom.Point(b.cx - 82, 210),
-          new Phaser.Geom.Point(b.cx - 78, 214),
-          new Phaser.Geom.Point(b.cx - 82, 218),
-          new Phaser.Geom.Point(b.cx - 86, 214),
+          new Phaser.Geom.Point(b.cx - 86, 212),
+          new Phaser.Geom.Point(b.cx - 81, 216),
+          new Phaser.Geom.Point(b.cx - 86, 220),
+          new Phaser.Geom.Point(b.cx - 91, 216),
         ],
         true
       );
       const txt = this.add
-        .text(b.cx + 2, 214, b.title, {
+        .text(b.cx + 4, 216, b.title, {
           fontFamily: FONT_TITLE,
           fontSize: '13px',
           fontStyle: 'bold',
@@ -245,123 +395,181 @@ export class HubScene extends Phaser.Scene {
       this.bodyLayer.add([bg, txt]);
     }
 
+    const swapRing = this.add
+      .circle(-358, 216, 21, 0x102033, 0.96)
+      .setStrokeStyle(2.2, FUSION_COLORS.cyan, 0.95)
+      .setInteractive({ useHandCursor: true });
+    const swapInner = this.add
+      .circle(-358, 216, 17, 0x000000, 0)
+      .setStrokeStyle(1, FUSION_COLORS.gold, 0.65);
+    const swapLabel = this.add
+      .text(-358, 216, '⇄', {
+        fontFamily: FONT_DISPLAY,
+        fontSize: '19px',
+        fontStyle: 'bold',
+        color: '#67e8f9',
+      })
+      .setOrigin(0.5);
+    swapRing.on('pointerover', () => swapRing.setFillStyle(0x1b3452, 1));
+    swapRing.on('pointerout', () => swapRing.setFillStyle(0x102033, 0.96));
+    swapRing.on('pointerdown', () => {
+      gameState.swapPartyOrder();
+      this.inspectedCharId = gameState.party[0];
+      this.renderBody();
+    });
+    this.bodyLayer.add([swapRing, swapInner, swapLabel]);
+
+    // Winged duo synergy banner
     const synergyBg = this.add.graphics();
     drawChamferedRect(
       synergyBg,
       -358,
-      276,
-      462,
-      44,
-      10,
-      FUSION_COLORS.panelAlt,
-      0.94,
+      274,
+      464,
+      40,
+      11,
+      0x0b1325,
+      0.9,
       FUSION_COLORS.gold,
-      0.7,
+      0.72,
       1.5
     );
+    synergyBg.lineStyle(1.4, FUSION_COLORS.cyan, 0.55);
+    synergyBg.lineBetween(-606, 274, -592, 274);
+    synergyBg.lineBetween(-124, 274, -110, 274);
     const synergyTxt = this.add
-      .text(-358, 276, getDuoSynergyText(leadId, subId), {
+      .text(-358, 274, `雙陣營連攜｜${getDuoSynergyText(leadId, subId)}`, {
         fontFamily: FONT_UI,
-        fontSize: '12px',
+        fontSize: '11.5px',
         fontStyle: 'bold',
         color: FUSION_COLORS.textGold,
-        wordWrap: { width: 438, useAdvancedWrap: true },
+        wordWrap: { width: 444, useAdvancedWrap: true },
         align: 'center',
       })
       .setOrigin(0.5);
     this.bodyLayer.add([synergyBg, synergyTxt]);
 
     // ------------------------------------------------------------------
-    // RIGHT TOP: 9-Character Dual-Faction Roster Grid
+    // RIGHT TOP: 9-Character Tall Portrait Card Grid
     // ------------------------------------------------------------------
     const panelX = 240;
     const gridGfx = this.add.graphics();
-    drawOrnateFusionPanel(gridGfx, panelX, -58, 672, 396, {
+    drawOrnateFusionPanel(gridGfx, panelX, -34, 684, 442, {
       cut: 16,
-      fillColor: FUSION_COLORS.panelFill,
-      fillAlpha: 0.94,
+      fillColor: 0x080f20,
+      fillAlpha: 0.84,
       borderColor: FUSION_COLORS.gold,
       innerColor: FUSION_COLORS.cyan,
       topAccentBar: true,
     });
-    // Subtle faction divider lines
-    gridGfx.lineStyle(1.6, FUSION_COLORS.cyan, 0.55);
-    gridGfx.lineBetween(panelX - 314, -222, panelX + 314, -222);
-    gridGfx.lineStyle(1.6, FUSION_COLORS.rose, 0.55);
-    gridGfx.lineBetween(panelX - 314, -22, panelX + 314, -22);
+    // Subtle center divider line split cleanly around faction labels
+    gridGfx.lineStyle(1.2, FUSION_COLORS.cyan, 0.48);
+    gridGfx.lineBetween(panelX - 184, -34, panelX, -34);
+    gridGfx.lineStyle(1.2, FUSION_COLORS.rose, 0.48);
+    gridGfx.lineBetween(panelX, -34, panelX + 184, -34);
     this.bodyLayer.add(gridGfx);
 
-    const wuwaHeader = this.add
-      .text(panelX - 314, -238, '《鳴潮》動作身法派 (5)  ·  制空／彈刀／變奏延奏', {
-        fontFamily: FONT_TITLE,
-        fontSize: '14px',
+    const wuwaTag = this.add
+      .text(panelX - 318, -34, '《鳴潮》動作身法派', {
+        fontFamily: FONT_UI,
+        fontSize: '11px',
         fontStyle: 'bold',
         color: FUSION_COLORS.textCyan,
       })
       .setOrigin(0, 0.5);
-
-    const hsrHeader = this.add
-      .text(panelX - 314, -38, '《崩鐵》命途規則派 (4)  ·  蓄階／街機／歡愉舞台', {
-        fontFamily: FONT_TITLE,
-        fontSize: '14px',
+    const hsrTag = this.add
+      .text(panelX + 318, -34, '《崩鐵》命途規則派', {
+        fontFamily: FONT_UI,
+        fontSize: '11px',
         fontStyle: 'bold',
         color: '#fda4af',
       })
-      .setOrigin(0, 0.5);
-
-    this.bodyLayer.add([wuwaHeader, hsrHeader]);
+      .setOrigin(1, 0.5);
+    this.bodyLayer.add([wuwaTag, hsrTag]);
 
     const wuwaChars = ROSTER_CATALOG.filter((c) => c.faction === 'WuWa');
     const hsrChars = ROSTER_CATALOG.filter((c) => c.faction === 'HSR');
 
+    let lockedIdx = 0;
     const drawCardRow = (chars: RosterCharacterEntry[], rowY: number, cardW: number, gap: number) => {
       const totalW = chars.length * cardW + (chars.length - 1) * gap;
       const startX = panelX - totalW / 2 + cardW / 2;
+      const cardH = 192;
 
-      chars.forEach((entry, idx) => {
-        const cx = startX + idx * (cardW + gap);
-        const cardH = 148;
+      chars.forEach((entry) => {
+        const cx = startX + chars.indexOf(entry) * (cardW + gap);
         const isInspected = this.inspectedCharId === entry.id;
         const partyIdx = (gameState.party as readonly string[]).indexOf(entry.id);
 
-        const cg = this.add.graphics();
+        const cardBaseGfx = this.add.graphics();
         drawChamferedRect(
-          cg,
+          cardBaseGfx,
           cx,
           rowY,
           cardW,
           cardH,
           10,
-          entry.playable ? 0x111d34 : 0x09101f,
+          entry.playable ? 0x0f1b33 : 0x091020,
           0.95,
-          isInspected ? FUSION_COLORS.goldBright : partyIdx >= 0 ? entry.themeColor : 0x334155,
-          isInspected || partyIdx >= 0 ? 0.96 : 0.72,
-          isInspected ? 2.4 : 1.5
+          undefined,
+          0,
+          0
         );
-        this.bodyLayer.add(cg);
+        this.bodyLayer.add(cardBaseGfx);
 
-        if (entry.portraitKey && this.textures.exists(entry.portraitKey)) {
-          const pImg = this.add.image(cx, rowY - 12, entry.portraitKey).setDisplaySize(102, 102);
-          if (!entry.playable) pImg.setAlpha(0.86);
-          this.bodyLayer.add(pImg);
+        const cardArtKey = this.ensureRosterCardTexture(entry);
+        if (cardArtKey) {
+          const artImg = this.add.image(cx, rowY, cardArtKey).setDisplaySize(112, 188);
+          this.bodyLayer.add(artImg);
         } else {
-          drawHologramLockedSilhouette(cg, cx, rowY - 12, cardW - 14, 96, entry.themeColor);
+          drawHologramLockedSilhouette(
+            cardBaseGfx,
+            cx,
+            rowY - 8,
+            cardW - 14,
+            cardH - 36,
+            entry.themeColor,
+            lockedIdx++
+          );
         }
 
+        const borderColor = isInspected
+          ? FUSION_COLORS.goldBright
+          : partyIdx >= 0
+            ? entry.themeColor
+            : 0x334155;
+        const cardFrameGfx = this.add.graphics();
+        drawChamferedRect(
+          cardFrameGfx,
+          cx,
+          rowY,
+          cardW,
+          cardH,
+          10,
+          undefined,
+          0,
+          borderColor,
+          isInspected || partyIdx >= 0 ? 0.96 : 0.72,
+          isInspected ? 2.6 : 1.6
+        );
+        this.bodyLayer.add(cardFrameGfx);
+
         const nameTxt = this.add
-          .text(cx, rowY + 56, entry.name, {
+          .text(cx, rowY + 76, entry.name, {
             fontFamily: FONT_TITLE,
             fontSize: '13px',
             fontStyle: 'bold',
             color: entry.playable || entry.previewOnly ? '#f8fafc' : '#94a3b8',
+            stroke: '#050914',
+            strokeThickness: 3,
           })
           .setOrigin(0.5);
         this.bodyLayer.add(nameTxt);
 
         const badgeLabel =
-          partyIdx === 0 ? '1P' : partyIdx === 1 ? '2P' : entry.previewOnly ? '預告' : '規劃中';
+          partyIdx === 0 ? '1P' : partyIdx === 1 ? '2P' : entry.previewOnly ? '預告' : '鎖定';
         const badgeColor =
-          partyIdx === 0 ? '#0d9488' : partyIdx === 1 ? '#e11d48' : entry.previewOnly ? '#3b0764' : '#1e293b';
+          partyIdx === 0 ? '#0d9488' : partyIdx === 1 ? '#e11d48' : entry.previewOnly ? '#4c1d95' : '#1e293b';
         const badge = this.add
           .text(cx + cardW / 2 - 6, rowY - cardH / 2 + 6, badgeLabel, {
             fontFamily: FONT_MONO,
@@ -388,63 +596,87 @@ export class HubScene extends Phaser.Scene {
       });
     };
 
-    drawCardRow(wuwaChars, -138, 114, 14);
-    drawCardRow(hsrChars, 62, 134, 18);
+    drawCardRow(wuwaChars, -142, 116, 12);
+    drawCardRow(hsrChars, 74, 116, 14);
 
     // ------------------------------------------------------------------
-    // RIGHT BOTTOM: Inspector Bio Panel + Crimson-Gold Launch CTA
+    // RIGHT BOTTOM: Concise 1-Line Summary + Medallions + CTA Row
     // ------------------------------------------------------------------
     const inspected = getRosterEntry(this.inspectedCharId);
-    const infoGfx = this.add.graphics();
-    drawOrnateFusionPanel(infoGfx, panelX, 198, 672, 118, {
-      cut: 14,
-      fillColor: FUSION_COLORS.panelAlt,
-      fillAlpha: 0.96,
-      borderColor: inspected.themeColor,
-      innerColor: FUSION_COLORS.gold,
-      lineWidth: 2,
-    });
-    this.bodyLayer.add(infoGfx);
+    const infoBarGfx = this.add.graphics();
+    drawChamferedRect(
+      infoBarGfx,
+      panelX,
+      208,
+      684,
+      30,
+      8,
+      0x0b1426,
+      0.9,
+      inspected.themeColor,
+      0.72,
+      1.4
+    );
+    const infoLine = this.add
+      .text(
+        panelX,
+        208,
+        `${inspected.name} · ${inspected.element}｜${inspected.roleTag} — ${inspected.summary}`,
+        {
+          fontFamily: FONT_UI,
+          fontSize: '12px',
+          fontStyle: 'bold',
+          color: '#e2e8f0',
+          maxLines: 1,
+        }
+      )
+      .setOrigin(0.5);
+    this.bodyLayer.add([infoBarGfx, infoLine]);
 
-    const infoTitle = this.add
-      .text(panelX - 304, 158, `${inspected.name} · ${inspected.element}｜${inspected.roleTag}`, {
-        fontFamily: FONT_TITLE,
-        fontSize: '16px',
-        fontStyle: 'bold',
-        color: FUSION_COLORS.textGold,
-      })
-      .setOrigin(0, 0.5);
+    const medallions = [
+      { label: '共鳴', x: panelX - 280, color: FUSION_COLORS.cyan },
+      { label: '協奏', x: panelX - 218, color: FUSION_COLORS.gold },
+      { label: '命途', x: panelX - 156, color: FUSION_COLORS.rose },
+    ];
+    for (const med of medallions) {
+      const ring = this.add
+        .circle(med.x, 264, 24, 0x0c1528, 0.92)
+        .setStrokeStyle(1.8, med.color, 0.88)
+        .setInteractive({ useHandCursor: true });
+      const inner = this.add
+        .circle(med.x, 264, 19, 0x000000, 0)
+        .setStrokeStyle(1, FUSION_COLORS.gold, 0.38);
+      const lbl = this.add
+        .text(med.x, 264, med.label, {
+          fontFamily: FONT_TITLE,
+          fontSize: '12px',
+          fontStyle: 'bold',
+          color: '#f8fafc',
+        })
+        .setOrigin(0.5);
+      ring.on('pointerover', () => ring.setFillStyle(0x162744, 0.98));
+      ring.on('pointerout', () => ring.setFillStyle(0x0c1528, 0.92));
+      ring.on('pointerdown', () => this.manualModal.open('party'));
+      this.bodyLayer.add([ring, inner, lbl]);
+    }
 
-    const skillsLine = inspected.skillsPreview
-      .slice(0, 3)
-      .map((s) => `[${s.slot}] ${s.name}`)
-      .join(' · ');
-    const infoDesc = this.add
-      .text(panelX - 304, 180, `${inspected.summary}\n${skillsLine}`, {
-        fontFamily: FONT_UI,
-        fontSize: '11.5px',
-        color: '#cbd5e1',
-        wordWrap: { width: 416, useAdvancedWrap: true },
-        lineSpacing: 4,
-      })
-      .setOrigin(0, 0);
-
-    const launchBtn = createFusionButton(this, panelX + 214, 174, 210, 56, '出擊戰鬥', {
+    const launchBtn = createFusionButton(this, panelX + 86, 264, 218, 56, '出擊戰鬥', {
       variant: 'crimson_gold',
       titleFont: FONT_TITLE,
-      fontSize: '20px',
+      fontSize: '21px',
       onClick: () => {
         this.scene.start('BattleScene', { stageId: gameState.selectedStageId });
       },
     });
 
-    const manualBtn = createFusionButton(this, panelX + 214, 229, 210, 38, '📖 操作說明', {
-      variant: 'steel_cyan',
-      fontSize: '13px',
+    const manualBtn = createFusionButton(this, panelX + 274, 264, 136, 56, '操作說明', {
+      variant: 'silver_glass',
+      titleFont: FONT_TITLE,
+      fontSize: '15px',
       onClick: () => this.manualModal.open('party'),
     });
 
-    this.bodyLayer.add([infoTitle, infoDesc, launchBtn.container, manualBtn.container]);
+    this.bodyLayer.add([launchBtn.container, manualBtn.container]);
   }
 
   private renderStagesTab(): void {

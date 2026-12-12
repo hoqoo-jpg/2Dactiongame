@@ -60,7 +60,7 @@ export interface CharacterContext {
   readonly s1CooldownMs: number;
   readonly s2CooldownMs: number;
 
-  autoFaceNearestEnemy(): void;
+  autoFaceNearestEnemy(maxRange?: number): void;
   readonly heroForm: 'base' | 'alt';
   setHeroForm(form: 'base' | 'alt'): void;
   hasHeroAnim(key: HeroAnimKey): boolean;

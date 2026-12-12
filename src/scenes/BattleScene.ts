@@ -891,8 +891,8 @@ export class BattleScene extends Phaser.Scene {
     return best;
   }
 
-  private autoFaceNearestEnemy(): void {
-    const target = this.getPrimaryTarget(420);
+  private autoFaceNearestEnemy(maxRange = 420): void {
+    const target = this.getPrimaryTarget(maxRange);
     if (!target) return;
     this.facing = target.sprite.x >= this.playerX ? 1 : -1;
     this.playerSprite.setFlipX(this.facing < 0);
@@ -1641,7 +1641,7 @@ export class BattleScene extends Phaser.Scene {
       get s2CooldownMs() {
         return self.s2CooldownMs;
       },
-      autoFaceNearestEnemy: () => self.autoFaceNearestEnemy(),
+      autoFaceNearestEnemy: (maxRange?: number) => self.autoFaceNearestEnemy(maxRange),
       get heroForm() {
         return self.activeHeroForm;
       },

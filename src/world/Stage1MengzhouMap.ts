@@ -544,37 +544,53 @@ export class Stage1MengzhouMap {
 
   private redrawUpdraftPillar(p: UpdraftPillar, now: number, ready: boolean): void {
     const flashRatio = p.boostFlashTimer / 340;
-    const pulse = 0.72 + Math.sin(now * 0.004 + p.phase) * 0.28;
-    const baseAlpha = ready ? 0.38 + flashRatio * 0.42 : 0.16;
+    const pulse = 0.78 + Math.sin(now * 0.004 + p.phase) * 0.22;
+    const baseAlpha = ready ? 0.56 + flashRatio * 0.36 : 0.24;
 
     // Ground ring emitter (explicit ellipse geometry, zero matrix stack)
     p.baseRing.clear();
-    const outerR = 52 + flashRatio * 12;
-    p.baseRing.lineStyle(2.4, 0x2dd4bf, baseAlpha);
+    const outerR = 58 + flashRatio * 14;
+    p.baseRing.fillStyle(0x2dd4bf, ready ? 0.14 + flashRatio * 0.14 : 0.06);
+    p.baseRing.fillEllipse(0, 0, outerR * 1.95, outerR * 0.54);
+    p.baseRing.lineStyle(2.8, 0x5eead4, baseAlpha);
     p.baseRing.strokeEllipse(0, 0, outerR * 2, outerR * 0.56);
-    p.baseRing.lineStyle(1.6, 0xfef08a, baseAlpha * 0.85);
-    p.baseRing.strokeEllipse(0, 0, 34 * 2, 34 * 0.56);
+    p.baseRing.lineStyle(2, 0xfef08a, baseAlpha * 0.88);
+    p.baseRing.strokeEllipse(0, 0, 36 * 2, 36 * 0.56);
+    p.baseRing.lineStyle(1.4, 0x99f6e4, baseAlpha * 0.72);
+    p.baseRing.strokeEllipse(0, 0, 72 * 2, 72 * 0.56);
 
-    // Rising vertical wind streaks (zero blur, crisp ribbons)
+    // Stacked translucent additive vertical air column (zero blur)
     p.columnGfx.clear();
-    const colAlpha = (ready ? 0.28 : 0.12) * pulse + flashRatio * 0.45;
-    for (let i = 0; i < 4; i++) {
-      const t = (now * 0.0012 + i * 0.25 + p.phase * 0.1) % 1;
-      const ry = -t * 230;
-      const rx = Math.sin(t * Math.PI * 3 + i * 1.6 + p.phase) * 26;
-      const segLen = 28 + Math.sin(t * Math.PI) * 26;
+    const colAlpha = (ready ? 0.42 : 0.18) * pulse + flashRatio * 0.45;
+    p.columnGfx.fillStyle(0x2dd4bf, colAlpha * 0.16);
+    p.columnGfx.fillRect(-34, -245, 68, 245);
+    p.columnGfx.fillStyle(0x5eead4, colAlpha * 0.2);
+    p.columnGfx.fillRect(-20, -255, 40, 255);
+    p.columnGfx.fillStyle(0xccfbf1, colAlpha * 0.22);
+    p.columnGfx.fillRect(-8, -260, 16, 260);
+
+    // 6 ascending helical cyan/gold wind ribbons
+    for (let i = 0; i < 6; i++) {
+      const t = (now * 0.0013 + i / 6 + p.phase * 0.1) % 1;
+      const ry = -t * 245;
+      const rx = Math.sin(t * Math.PI * 3.4 + i * 1.15 + p.phase) * 30;
+      const rxTop = Math.sin((t + 0.12) * Math.PI * 3.4 + i * 1.15 + p.phase) * 24;
+      const segLen = 34 + Math.sin(t * Math.PI) * 32;
       const fade = Math.sin(t * Math.PI);
-      p.columnGfx.lineStyle(i % 2 === 0 ? 2.2 : 1.5, i === 0 ? 0xfef08a : 0x5eead4, colAlpha * fade);
-      p.columnGfx.lineBetween(rx, ry, rx * 0.7, ry - segLen);
+      const col = i === 0 || i === 3 ? 0xfef08a : i % 2 === 0 ? 0x99f6e4 : 0x2dd4bf;
+      p.columnGfx.lineStyle(i % 2 === 0 ? 2.8 : 2.0, col, Math.min(0.95, colAlpha * 1.35 * fade));
+      p.columnGfx.lineBetween(rx, ry, rxTop, ry - segLen);
     }
 
-    // Floating concentric guide chevron ring
-    const ringT = (now * 0.0015 + p.phase * 0.2) % 1;
-    const ringY = -ringT * 210;
-    const ringRadius = 42 - ringT * 12;
-    const ringFade = Math.sin(ringT * Math.PI) * colAlpha;
-    p.columnGfx.lineStyle(2, 0x99f6e4, ringFade * 1.15);
-    p.columnGfx.strokeEllipse(0, ringY, ringRadius * 2, ringRadius * 0.56);
+    // Floating concentric guide chevron rings
+    for (let r = 0; r < 2; r++) {
+      const ringT = (now * 0.0016 + r * 0.5 + p.phase * 0.2) % 1;
+      const ringY = -ringT * 225;
+      const ringRadius = 46 - ringT * 14;
+      const ringFade = Math.sin(ringT * Math.PI) * colAlpha * 1.35;
+      p.columnGfx.lineStyle(2.4, r === 0 ? 0x99f6e4 : 0x5eead4, Math.min(0.92, ringFade));
+      p.columnGfx.strokeEllipse(0, ringY, ringRadius * 2, ringRadius * 0.56);
+    }
   }
 
   private spawnUpdraftBurst(x: number, y: number): void {

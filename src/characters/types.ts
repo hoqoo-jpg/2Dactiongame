@@ -1,3 +1,5 @@
+import type { SkillIconId } from '../ui/SkillIcons';
+
 export type CharacterId = 'qingxiao' | 'huohua';
 export type Faction = 'WuWa' | 'HSR';
 export type SoundProfile = 'xianxia_guqin' | 'carnival_pop';
@@ -194,22 +196,35 @@ export interface HudLivestreamUiState {
 
 export interface HudButtonsState {
   attackLabel: string;
+  attackIcon?: SkillIconId;
+  attackHighlight?: boolean;
+  attackGlowColor?: number;
   dashLabel: string;
+  dashIcon?: SkillIconId;
   jumpLabel: string;
+  jumpIcon?: SkillIconId;
   skill1Label: string;
   skill1SubText: string;
   skill1Highlight: boolean;
+  skill1Icon?: SkillIconId;
+  skill1GlowColor?: number;
   skill2Label: string;
   skill2SubText: string;
   skill2Highlight: boolean;
   skill2Ready: boolean;
+  skill2Icon?: SkillIconId;
+  skill2GlowColor?: number;
   ultLabel: string;
+  ultIcon?: SkillIconId;
+  ultGlowColor?: number;
 }
 
 export interface CharacterHudSlice {
   themeColor: number;
   accentColor: number;
   ultReadyText: string;
+  resourceGaugeStyle?: 'standard' | 'qin_sword_wave';
+  specialBarStyle?: 'standard' | 'jade_sword';
   primaryGauge: HudGaugeState;
   secondaryGauge: HudGaugeState;
   specialBar: HudSpecialBarState;
