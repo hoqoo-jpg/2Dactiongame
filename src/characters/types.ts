@@ -1,0 +1,216 @@
+export type CharacterId = 'qingxiao' | 'huohua';
+export type Faction = 'WuWa' | 'HSR';
+export type SoundProfile = 'xianxia_guqin' | 'carnival_pop';
+
+export type HeroAnimKey =
+  | 'idle'
+  | 'run'
+  | 'jump'
+  | 'dash'
+  | 'attack'
+  | 'atk1'
+  | 'atk2'
+  | 'atk3'
+  | 'atk4'
+  | 'skill1'
+  | 'skill2'
+  | 'ult'
+  | 'hurt';
+
+export type VfxAssetSpec =
+  | {
+      path: string;
+      type: 'image';
+    }
+  | {
+      path: string;
+      type: 'spritesheet';
+      frameWidth: number;
+      frameHeight: number;
+      frameRate?: number;
+    };
+
+export interface CutinTheme {
+  bgColor: string;
+  topLineColor: string;
+  bottomLineColor: string;
+  titleColor: string;
+  subtitleColor: string;
+  strokeColor: string;
+  textSide: 'left' | 'right';
+}
+
+export interface CutinPayload {
+  title: string;
+  subtitle: string;
+  textureKey: string;
+  theme: CutinTheme;
+}
+
+export interface CharacterHudLabels {
+  themeColor: string;
+  accentColor: string;
+  attackLabel: string;
+  dashLabel: string;
+  jumpLabel: string;
+  skill1Label: string;
+  skill2Label: string;
+  skill2ActiveLabel: string;
+  ultLabel: string;
+  ultTitle: string;
+  ultSubtitle: string;
+}
+
+export interface CharacterConfig {
+  id: CharacterId;
+  name: string;
+  faction: Faction;
+  element: string;
+  weapon: string;
+  soundProfile: SoundProfile;
+  cutinTheme: CutinTheme;
+  baseStats: {
+    maxHp: number;
+    atk: number;
+    moveSpeed: number;
+    jumpForce: number;
+    maxEnergy: number;
+  };
+  assets: {
+    atlasImage: string;
+    atlasJson: string;
+    cutin: string;
+    vfx: Record<string, VfxAssetSpec>;
+  };
+  hud: CharacterHudLabels;
+  skills: {
+    skill1CdMs: number;
+    skill2CdMs: number;
+    immortalDurationMs: number;
+    dashCdMs: number;
+  };
+  animTimings: Record<string, number[]>;
+  airPhysics: {
+    airGravityScale: number;
+    airAttackGravityScale: number;
+    immortalGravityScale: number;
+    airAttackFallSpeed: number;
+    maxFallSpeed: number;
+  };
+}
+
+export type CharactersRegistry = Record<CharacterId, CharacterConfig>;
+
+export type ProjectileBehavior = 'linear' | 'homing' | 'boomerang' | 'parabolic_bounce';
+
+export interface ProjectileSpec {
+  textureKey: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  behavior: ProjectileBehavior;
+  damage: number;
+  toughnessDamage: number;
+  hitstopMs: number;
+  scale?: number;
+  tint?: number;
+  depth?: number;
+  lifeMs?: number;
+  hitRadius?: number;
+  gravityY?: number;
+  spinDegPerSec?: number;
+  returnDelayMs?: number;
+  returnSpeed?: number;
+  bouncesLeft?: number;
+  bounceDamping?: number;
+  explodeOnHit?: boolean;
+  destroyOnHit?: boolean;
+  knockbackX?: number;
+  knockbackY?: number;
+  impactRingColor?: number | null;
+  hitRingColor?: number | null;
+  onHit?: (x: number, y: number) => void;
+  onBounce?: (x: number, y: number) => void;
+  onExpire?: (x: number, y: number) => void;
+}
+
+export interface HudGaugeState {
+  label: string;
+  value: number;
+  max: number;
+  color: number;
+  strokeColor: number;
+  displayText: string;
+}
+
+export interface HudSpecialBarState {
+  visible: boolean;
+  value: number;
+  max: number;
+  color: number;
+  strokeColor: number;
+  displayText: string;
+}
+
+export interface HudBadgeState {
+  visible: boolean;
+  text: string;
+  color: string;
+  backgroundColor: string;
+}
+
+export interface HudLivestreamUiState {
+  active: boolean;
+  stacks: number;
+  maxStacks: number;
+  popularity: number;
+}
+
+export interface HudButtonsState {
+  attackLabel: string;
+  dashLabel: string;
+  jumpLabel: string;
+  skill1Label: string;
+  skill1SubText: string;
+  skill1Highlight: boolean;
+  skill2Label: string;
+  skill2SubText: string;
+  skill2Highlight: boolean;
+  skill2Ready: boolean;
+  ultLabel: string;
+}
+
+export interface CharacterHudSlice {
+  themeColor: number;
+  accentColor: number;
+  ultReadyText: string;
+  primaryGauge: HudGaugeState;
+  secondaryGauge: HudGaugeState;
+  specialBar: HudSpecialBarState;
+  statusBadge: HudBadgeState;
+  livestreamUi: HudLivestreamUiState;
+  buttons: HudButtonsState;
+}
+
+export interface HudSnapshot extends CharacterHudSlice {
+  activeCharId: CharacterId;
+  activeName: string;
+  standbyCharId: CharacterId;
+  standbyName: string;
+  standbyThemeColor: number;
+  standbyHp: number;
+  standbyMaxHp: number;
+  switchRemainMs: number;
+  hp: number;
+  maxHp: number;
+  energy: number;
+  maxEnergy: number;
+  outroBuffText: string;
+  outroBuffRemainMs: number;
+  combo: number;
+}
+
+export function hexToNumber(hex: string): number {
+  return parseInt(hex.replace('#', ''), 16);
+}

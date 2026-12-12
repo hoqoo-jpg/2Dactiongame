@@ -1,0 +1,36 @@
+import { CharacterContext } from './CharacterContext';
+import { CharacterHudSlice, CharacterId } from './types';
+
+export interface SuperArmorConfig {
+  active: boolean;
+  damageMultiplier: number;
+  flashColor: number;
+}
+
+export interface CharacterController {
+  readonly id: CharacterId;
+
+  init(ctx: CharacterContext): void;
+  onEnterActive(ctx: CharacterContext, now: number): void;
+  onExitActive(ctx: CharacterContext, now: number): void;
+  update(ctx: CharacterContext, now: number, delta: number, onFloor: boolean): void;
+
+  getGravityScale(ctx: CharacterContext, now: number, onFloor: boolean): number;
+  getSuperArmorConfig(now: number): SuperArmorConfig;
+  getHitSparkColors(): { primary: number; secondary: number };
+  getDashTint(): number;
+
+  onNormalAttack(ctx: CharacterContext, now: number, onFloor: boolean): void;
+  onHeavyAttack(ctx: CharacterContext, now: number, onFloor: boolean): void;
+  onDodgeCounter(ctx: CharacterContext, now: number): void;
+  onPerfectDodge(ctx: CharacterContext, now: number): void;
+  onSkill1(ctx: CharacterContext, now: number, onFloor: boolean): void;
+  onSkill1HoldTick(ctx: CharacterContext, now: number): boolean;
+  onSkill2(ctx: CharacterContext, now: number): void;
+  onUltimate(ctx: CharacterContext, now: number): void;
+  onIntro(ctx: CharacterContext, now: number): void;
+  onOutro(ctx: CharacterContext, now: number): void;
+  onLand(ctx: CharacterContext, now: number): void;
+
+  buildHudSlice(ctx: CharacterContext, now: number): CharacterHudSlice;
+}

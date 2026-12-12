@@ -1,5 +1,16 @@
+import { SoundProfile } from '../characters/types';
+
 export class SoundManager {
   private ctx: AudioContext | null = null;
+  private profile: SoundProfile = 'xianxia_guqin';
+
+  public setProfile(profile: SoundProfile): void {
+    this.profile = profile;
+  }
+
+  public getProfile(): SoundProfile {
+    return this.profile;
+  }
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -22,6 +33,10 @@ export class SoundManager {
   }
 
   public playSlash(step: number): void {
+    if (this.profile === 'carnival_pop') {
+      this.playClap(step);
+      return;
+    }
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -47,6 +62,22 @@ export class SoundManager {
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
+
+    if (this.profile === 'carnival_pop') {
+      // Punchy comic pop thump + confetti crackle
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(heavy ? 220 : 290, now);
+      osc.frequency.exponentialRampToValueAtTime(58, now + (heavy ? 0.13 : 0.075));
+      gain.gain.setValueAtTime(heavy ? 0.22 : 0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + (heavy ? 0.14 : 0.085));
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.15);
+      this.playNoise(ctx, now, heavy ? 0.09 : 0.045, heavy ? 2600 : 2100, heavy ? 0.12 : 0.07);
+      return;
+    }
 
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -100,13 +131,47 @@ export class SoundManager {
   public playDash(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
-    this.playNoise(ctx, ctx.currentTime, 0.11, 900, 0.12);
+    const now = ctx.currentTime;
+
+    if (this.profile === 'carnival_pop') {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(1020, now + 0.08);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.1);
+      this.playNoise(ctx, now, 0.08, 1750, 0.08);
+      return;
+    }
+
+    this.playNoise(ctx, now, 0.11, 900, 0.12);
   }
 
   public playPerfectDodge(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
+
+    if (this.profile === 'carnival_pop') {
+      const notes = [1046.5, 783.99, 1567.98];
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        const t = now + idx * 0.055;
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.12, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.19);
+      });
+      return;
+    }
 
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -121,6 +186,10 @@ export class SoundManager {
   }
 
   public playSwordSummon(): void {
+    if (this.profile === 'carnival_pop') {
+      this.playLikeDing();
+      return;
+    }
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -146,6 +215,25 @@ export class SoundManager {
     if (!ctx) return;
     const now = ctx.currentTime;
 
+    if (this.profile === 'carnival_pop') {
+      // Upbeat pop-carnival major-7th synth fanfare + party popper thump
+      const chordNotes = [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98];
+      chordNotes.forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
+        const t = now + idx * 0.048;
+        osc.frequency.setValueAtTime(f, t);
+        gain.gain.setValueAtTime(0.11, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.36);
+      });
+      this.playPopper();
+      return;
+    }
+
     // Guqin-inspired ascending pentatonic arpeggio + resonant bass
     const notes = [293.66, 392.0, 440.0, 587.33, 783.99, 880.0];
     notes.forEach((f, idx) => {
@@ -160,6 +248,112 @@ export class SoundManager {
       osc.start(t);
       osc.stop(t + 0.5);
     });
+  }
+
+  // ==================== Huohua Carnival-Pop Sound Palette ====================
+
+  /** Crisp hand-clap + bright pop synth transient */
+  public playClap(step = 1): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    this.playNoise(ctx, now, 0.055, 1950 + step * 180, 0.16);
+    this.playNoise(ctx, now + 0.018, 0.065, 2400 + step * 150, 0.14);
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    const base = 660 + step * 75;
+    osc.frequency.setValueAtTime(base, now);
+    osc.frequency.exponentialRampToValueAtTime(base * 0.55, now + 0.075);
+    gain.gain.setValueAtTime(0.09, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.09);
+  }
+
+  /** Fluttering card-flick whoosh + playful synth chirp */
+  public playCardThrow(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    this.playNoise(ctx, now, 0.065, 3200, 0.12);
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(740, now);
+    osc.frequency.exponentialRampToValueAtTime(1280, now + 0.08);
+    gain.gain.setValueAtTime(0.09, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.1);
+  }
+
+  /** Punchy party-popper thump + confetti crackle */
+  public playPopper(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(165, now);
+    osc.frequency.exponentialRampToValueAtTime(48, now + 0.095);
+    gain.gain.setValueAtTime(0.22, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.12);
+
+    this.playNoise(ctx, now + 0.01, 0.12, 2850, 0.18);
+  }
+
+  /** Social livestream "Like / Notification" double ping */
+  public playLikeDing(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const notes = [1318.51, 1975.53];
+    notes.forEach((f, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      const t = now + idx * 0.055;
+      osc.frequency.setValueAtTime(f, t);
+      gain.gain.setValueAtTime(0.11, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.24);
+    });
+  }
+
+  /** Sparkling cascading firework crackles */
+  public playFireworkCrackle(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    for (let i = 0; i < 4; i++) {
+      const t = now + i * 0.032;
+      this.playNoise(ctx, t, 0.045, 2500 + i * 480, 0.11);
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1480 + i * 260, t);
+      osc.frequency.exponentialRampToValueAtTime(720, t + 0.06);
+      gain.gain.setValueAtTime(0.055, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.08);
+    }
   }
 
   private playNoise(

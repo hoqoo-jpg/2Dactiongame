@@ -5,6 +5,16 @@
     "faction": "WuWa",
     "element": "Aero",
     "weapon": "雲琅",
+    "soundProfile": "xianxia_guqin",
+    "cutinTheme": {
+      "bgColor": "#071422",
+      "topLineColor": "#5eead4",
+      "bottomLineColor": "#ffd166",
+      "titleColor": "#fef08a",
+      "subtitleColor": "#ccfbf1",
+      "strokeColor": "#042f2e",
+      "textSide": "right"
+    },
     "baseStats": {
       "maxHp": 1000,
       "atk": 135,
@@ -16,12 +26,31 @@
       "atlasImage": "assets/characters/qingxiao/sprite-sheet-alpha.png",
       "atlasJson": "assets/characters/qingxiao/aseprite.json",
       "cutin": "assets/cutins/qingxiao_ult.png",
-      "vfxSlash": "assets/vfx/qingxiao_slash.png",
-      "vfxSword": "assets/vfx/qingxiao_sword.png",
-      "vfxGiantSword": "assets/vfx/qingxiao_giant_sword.png",
-      "vfxRuneRing": "assets/vfx/qingxiao_rune_ring.png"
+      "vfx": {
+        "slash": {
+          "path": "assets/vfx/qingxiao_slash.png",
+          "type": "spritesheet",
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "frameRate": 22
+        },
+        "sword": {
+          "path": "assets/vfx/qingxiao_sword.png",
+          "type": "image"
+        },
+        "giant_sword": {
+          "path": "assets/vfx/qingxiao_giant_sword.png",
+          "type": "image"
+        },
+        "rune_ring": {
+          "path": "assets/vfx/qingxiao_rune_ring.png",
+          "type": "image"
+        }
+      }
     },
     "hud": {
+      "themeColor": "#06d6a0",
+      "accentColor": "#5eead4",
       "attackLabel": "弦劍",
       "dashLabel": "疾行",
       "jumpLabel": "御劍",
@@ -61,6 +90,16 @@
     "faction": "HSR",
     "element": "Fire",
     "weapon": "拍手器自拍手杖",
+    "soundProfile": "carnival_pop",
+    "cutinTheme": {
+      "bgColor": "#28071a",
+      "topLineColor": "#fb7185",
+      "bottomLineColor": "#facc15",
+      "titleColor": "#fef08a",
+      "subtitleColor": "#ffe4e6",
+      "strokeColor": "#500724",
+      "textSide": "left"
+    },
     "baseStats": {
       "maxHp": 960,
       "atk": 140,
@@ -72,12 +111,42 @@
       "atlasImage": "assets/characters/huohua/sprite-sheet-alpha.png",
       "atlasJson": "assets/characters/huohua/aseprite.json",
       "cutin": "assets/cutins/huohua_ult.png",
-      "vfxSlash": "assets/vfx/huohua_slash.png",
-      "vfxSword": "assets/vfx/huohua_projectile.png",
-      "vfxGiantSword": "assets/vfx/huohua_giant_firework.png",
-      "vfxRuneRing": "assets/vfx/huohua_stream_ring.png"
+      "vfx": {
+        "clap_wave": {
+          "path": "assets/vfx/huohua_clap_wave.png",
+          "type": "spritesheet",
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "frameRate": 24
+        },
+        "poker_card": {
+          "path": "assets/vfx/huohua_poker_card.png",
+          "type": "image"
+        },
+        "projectile": {
+          "path": "assets/vfx/huohua_projectile.png",
+          "type": "image"
+        },
+        "firework_blast": {
+          "path": "assets/vfx/huohua_firework_blast.png",
+          "type": "spritesheet",
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "frameRate": 22
+        },
+        "gift_box": {
+          "path": "assets/vfx/huohua_gift_box.png",
+          "type": "image"
+        },
+        "stream_ring": {
+          "path": "assets/vfx/huohua_stream_ring.png",
+          "type": "image"
+        }
+      }
     },
     "hud": {
+      "themeColor": "#fb7185",
+      "accentColor": "#facc15",
       "attackLabel": "拍手",
       "dashLabel": "閃現",
       "jumpLabel": "跳躍",
@@ -108,11 +177,11 @@
       "hurt": [60, 80, 60, 50]
     },
     "airPhysics": {
-      "airGravityScale": 0.92,
-      "airAttackGravityScale": 0.42,
-      "immortalGravityScale": 0.28,
-      "airAttackFallSpeed": 65,
-      "maxFallSpeed": 560
+      "airGravityScale": 1.0,
+      "airAttackGravityScale": 1.0,
+      "immortalGravityScale": 1.0,
+      "airAttackFallSpeed": 540,
+      "maxFallSpeed": 680
     }
   }
 }

@@ -1,0 +1,123 @@
+import Phaser from 'phaser';
+import { InputManager } from '../input/InputManager';
+import { SoundManager } from '../core/SoundManager';
+import { TestDummyEnemy } from '../entities/TestDummyEnemy';
+import { CharacterConfig, CutinPayload, HeroAnimKey, ProjectileSpec } from './types';
+
+export interface SpriteVfxOptions {
+  scale?: number;
+  angleDeg?: number;
+  flipX?: boolean;
+  tint?: number;
+  depth?: number;
+  blendMode?: Phaser.BlendModes;
+}
+
+export interface CharacterContext {
+  readonly scene: Phaser.Scene;
+  readonly config: CharacterConfig;
+  readonly soundMgr: SoundManager;
+  readonly inputManager: InputManager;
+  readonly enemy: TestDummyEnemy;
+  readonly groundY: number;
+  readonly baseScale: number;
+  readonly feetOriginY: number;
+
+  readonly playerBody: Phaser.Physics.Arcade.Body;
+  readonly playerSprite: Phaser.GameObjects.Sprite;
+  readonly playerX: number;
+  readonly playerCenterY: number;
+  readonly playerBottomY: number;
+
+  readonly facing: 1 | -1;
+  setFacing(dir: 1 | -1): void;
+
+  readonly isAttacking: boolean;
+  setAttacking(value: boolean): void;
+  readonly isDashing: boolean;
+  setDashing(value: boolean): void;
+  readonly isInvulnerable: boolean;
+  setInvulnerable(value: boolean): void;
+
+  readonly jumpCount: number;
+  setJumpCount(count: number): void;
+  readonly lowGravityUntil: number;
+  setLowGravityUntil(time: number): void;
+  readonly ultHoverUntil: number;
+  setUltHoverUntil(time: number): void;
+  resetGhostTimer(): void;
+
+  readonly energy: number;
+  readonly maxEnergy: number;
+  addEnergy(amount: number): void;
+  consumeEnergy(amount: number): boolean;
+
+  readonly s1ReadyAt: number;
+  setS1ReadyAt(time: number): void;
+  readonly s2ReadyAt: number;
+  setS2ReadyAt(time: number): void;
+  readonly s1CooldownMs: number;
+  readonly s2CooldownMs: number;
+
+  autoFaceNearestEnemy(): void;
+  hasHeroAnim(key: HeroAnimKey): boolean;
+  playHeroAnim(
+    key: HeroAnimKey,
+    repeat: number,
+    frameHooks?: Record<number, () => void>,
+    onComplete?: () => void
+  ): void;
+  setHeroStaticFrame(key: HeroAnimKey, frameIdx: number): void;
+
+  checkMeleeHit(
+    range: number,
+    damage: number,
+    toughnessDamage: number,
+    kbX: number,
+    kbY: number,
+    hitstopMs: number
+  ): boolean;
+  checkAoeHitAt(
+    cx: number,
+    cy: number,
+    radiusX: number,
+    radiusY: number,
+    damage: number,
+    toughnessDamage: number,
+    kbX: number,
+    kbY: number,
+    hitstopMs: number
+  ): boolean;
+  applyHitToEnemy(
+    damage: number,
+    toughnessDamage: number,
+    kbX: number,
+    kbY: number,
+    hitstopMs: number
+  ): void;
+
+  triggerHitstop(ms: number): void;
+  cameraZoomPunch(peakZoom?: number, holdMs?: number): void;
+  emitBanner(msg: string): void;
+  emitCutIn(payload: CutinPayload): void;
+  setOutroBuff(dmgMult: number, durationMs: number, label: string): void;
+
+  spawnProjectile(spec: ProjectileSpec): void;
+  spawnSpriteVfx(
+    texKey: string,
+    animKey: string,
+    x: number,
+    y: number,
+    opts?: SpriteVfxOptions
+  ): void;
+  spawnRingVfx(x: number, y: number, color: number, maxScale?: number): void;
+  spawnHitSpark(
+    x: number,
+    y: number,
+    dirX: number,
+    heavy?: boolean,
+    colors?: { primary: number; secondary: number }
+  ): void;
+  spawnGroundDust(x: number, y: number, count?: number, spread?: number): void;
+  spawnGhostAfterimage(tint?: number): void;
+}

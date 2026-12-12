@@ -110,40 +110,215 @@ def chroma_key_green(img: Image.Image) -> Image.Image:
     return rgba
 
 
+def _extract_components(
+    pts_iter: list[tuple[int, int]], w: int, h: int
+) -> list[dict]:
+    """Run 8-connected component clustering on an explicit pixel coordinate list."""
+    active = set(pts_iter)
+    visited: set[tuple[int, int]] = set()
+    comps: list[dict] = []
+    for start in pts_iter:
+        if start in visited:
+            continue
+        q: deque[tuple[int, int]] = deque([start])
+        visited.add(start)
+        cpts: list[tuple[int, int]] = []
+        minx = maxx = start[0]
+        miny = maxy = start[1]
+        sumx = 0
+        while q:
+            cx, cy = q.popleft()
+            cpts.append((cx, cy))
+            sumx += cx
+            if cx < minx:
+                minx = cx
+            if cx > maxx:
+                maxx = cx
+            if cy < miny:
+                miny = cy
+            if cy > maxy:
+                maxy = cy
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    if dx == 0 and dy == 0:
+                        continue
+                    nx, ny = cx + dx, cy + dy
+                    if 0 <= nx < w and 0 <= ny < h:
+                        np = (nx, ny)
+                        if np in active and np not in visited:
+                            visited.add(np)
+                            q.append(np)
+        comps.append(
+            {
+                "pts": cpts,
+                "cnt": len(cpts),
+                "minx": minx,
+                "miny": miny,
+                "maxx": maxx,
+                "maxy": maxy,
+                "cx": sumx / len(cpts),
+            }
+        )
+    return comps
+
+
 def split_strip_into_poses(rgba: Image.Image, num_frames: int) -> list[Image.Image]:
-    """Find N poses by locating vertical low-density valleys between characters."""
+    """Segment N poses via 2D connected components so overhanging weapons/hair are never sliced."""
     w, h = rgba.size
-    alpha = rgba.getchannel("A")
-    apx = alpha.load()
-    assert apx is not None
+    src_px = rgba.load()
+    assert src_px is not None
 
-    col_counts = [0] * w
-    for x in range(w):
-        cnt = 0
-        for y in range(h):
-            if apx[x, y] > 20:
-                cnt += 1
-        col_counts[x] = cnt
+    # Full-image fast BFS over alpha > 15
+    visited = bytearray(w * h)
+    comps: list[dict] = []
+    for y in range(h):
+        row_off = y * w
+        for x in range(w):
+            idx = row_off + x
+            if not visited[idx] and src_px[x, y][3] > 15:
+                q: deque[tuple[int, int]] = deque([(x, y)])
+                visited[idx] = 1
+                cpts: list[tuple[int, int]] = []
+                minx = maxx = x
+                miny = maxy = y
+                sumx = 0
+                while q:
+                    cx, cy = q.popleft()
+                    cpts.append((cx, cy))
+                    sumx += cx
+                    if cx < minx:
+                        minx = cx
+                    if cx > maxx:
+                        maxx = cx
+                    if cy < miny:
+                        miny = cy
+                    if cy > maxy:
+                        maxy = cy
+                    for dx in (-1, 0, 1):
+                        for dy in (-1, 0, 1):
+                            if dx == 0 and dy == 0:
+                                continue
+                            nx, ny = cx + dx, cy + dy
+                            if 0 <= nx < w and 0 <= ny < h:
+                                nidx = ny * w + nx
+                                if not visited[nidx] and src_px[nx, ny][3] > 15:
+                                    visited[nidx] = 1
+                                    q.append((nx, ny))
+                comps.append(
+                    {
+                        "pts": cpts,
+                        "cnt": len(cpts),
+                        "minx": minx,
+                        "miny": miny,
+                        "maxx": maxx,
+                        "maxy": maxy,
+                        "cx": sumx / len(cpts),
+                    }
+                )
 
-    # Find (num_frames - 1) split points near expected boundaries
-    cuts = [0]
-    for k in range(1, num_frames):
-        expected = round(w * k / num_frames)
-        search_r = max(24, w // (num_frames * 3))
-        lo = max(cuts[-1] + 10, expected - search_r)
-        hi = min(w - 10, expected + search_r)
-        best_x = min(range(lo, hi + 1), key=lambda x: (col_counts[x], abs(x - expected)))
-        cuts.append(best_x)
-    cuts.append(w)
+    comps.sort(key=lambda c: c["cnt"], reverse=True)
+    large = [c for c in comps if c["cnt"] >= 2500]
+    small = [c for c in comps if c["cnt"] < 2500]
+
+    # Fallback if strip resolution is very small
+    while len(large) < min(num_frames, len(comps)) and small and len(large) == 0:
+        large.append(small.pop(0))
+
+    # Split kissing poses only within the widest merged component
+    while len(large) < num_frames and large:
+        target = max(large, key=lambda c: c["maxx"] - c["minx"])
+        large.remove(target)
+        span = max(1, target["maxx"] - target["minx"] + 1)
+        others = [c["maxx"] - c["minx"] + 1 for c in large]
+        est_single = min(others) if others else span / max(2, num_frames - len(large))
+        m = max(2, round(span / max(1.0, est_single)))
+        expected = target["minx"] + round(span / m)
+        search_r = max(16, round(span / (m * 3)))
+        lo = max(target["minx"] + 8, expected - search_r)
+        hi = min(target["maxx"] - 8, expected + search_r)
+        if lo >= hi:
+            lo, hi = target["minx"] + span // 3, target["minx"] + (2 * span) // 3
+
+        col_counts: dict[int, int] = {}
+        for px_x, _ in target["pts"]:
+            if lo <= px_x <= hi:
+                col_counts[px_x] = col_counts.get(px_x, 0) + 1
+        best_x = min(range(lo, hi + 1), key=lambda x: (col_counts.get(x, 0), abs(x - expected)))
+
+        left_pts = [p for p in target["pts"] if p[0] < best_x]
+        right_pts = [p for p in target["pts"] if p[0] >= best_x]
+        sub_comps = _extract_components(left_pts, w, h) + _extract_components(right_pts, w, h)
+        sub_comps.sort(key=lambda c: c["cnt"], reverse=True)
+        for sc in sub_comps:
+            if sc["cnt"] >= 2500:
+                large.append(sc)
+            else:
+                small.append(sc)
+
+    # Sort final main poses left-to-right; limit to num_frames if extra large island existed
+    if len(large) > num_frames:
+        large.sort(key=lambda c: c["cnt"], reverse=True)
+        small.extend(large[num_frames:])
+        large = large[:num_frames]
+
+    large.sort(key=lambda c: c["cx"])
+    pose_sets: list[set[tuple[int, int]]] = [set(c["pts"]) for c in large]
+
+    # Sample body pixels to attach detached accessories (e.g. tassels/petals) to their true owner
+    body_samples = [
+        c["pts"][:: max(1, len(c["pts"]) // 400)] for c in large
+    ]
+    for sc in small:
+        if not body_samples:
+            continue
+        sc_pts = sc["pts"][:: max(1, len(sc["pts"]) // 40)]
+        best_idx = 0
+        best_d2 = float("inf")
+        for bi, b_samp in enumerate(body_samples):
+            for sx, sy in sc_pts:
+                for bx, by in b_samp:
+                    d2 = (sx - bx) * (sx - bx) + (sy - by) * (sy - by)
+                    if d2 < best_d2:
+                        best_d2 = d2
+                        best_idx = bi
+        pose_sets[best_idx].update(sc["pts"])
+
+    # Assign 1px anti-alias halo pixels adjacent to a pose without bleeding between neighbors
+    owner_map: dict[tuple[int, int], int] = {}
+    for pi, pset in enumerate(pose_sets):
+        for pt in pset:
+            owner_map[pt] = pi
+
+    halo_additions: list[list[tuple[int, int]]] = [[] for _ in pose_sets]
+    for pi, pset in enumerate(pose_sets):
+        for cx, cy in pset:
+            for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                nx, ny = cx + dx, cy + dy
+                np = (nx, ny)
+                if 0 <= nx < w and 0 <= ny < h and np not in owner_map and src_px[nx, ny][3] > 0:
+                    owner_map[np] = pi
+                    halo_additions[pi].append(np)
+    for pi, adds in enumerate(halo_additions):
+        pose_sets[pi].update(adds)
 
     poses: list[Image.Image] = []
-    for i in range(num_frames):
-        sub = rgba.crop((cuts[i], 0, cuts[i + 1], h))
-        bbox = sub.getbbox()
-        if bbox:
-            poses.append(sub.crop(bbox))
-        else:
+    for pset in pose_sets:
+        if not pset:
             poses.append(Image.new("RGBA", (1, 1), (0, 0, 0, 0)))
+            continue
+        minx = min(x for x, _ in pset)
+        miny = min(y for _, y in pset)
+        maxx = max(x for x, _ in pset)
+        maxy = max(y for _, y in pset)
+        out = Image.new("RGBA", (maxx - minx + 1, maxy - miny + 1), (0, 0, 0, 0))
+        opx = out.load()
+        assert opx is not None
+        for x, y in pset:
+            opx[x - minx, y - miny] = src_px[x, y]
+        poses.append(out)
+
+    while len(poses) < num_frames:
+        poses.append(Image.new("RGBA", (1, 1), (0, 0, 0, 0)))
     return poses
 
 
