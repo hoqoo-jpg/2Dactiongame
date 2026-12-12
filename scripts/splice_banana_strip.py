@@ -110,6 +110,91 @@ def chroma_key_green(img: Image.Image) -> Image.Image:
     return rgba
 
 
+def chroma_key_magenta(img: Image.Image) -> Image.Image:
+    """Remove #FF00FF chroma-key magenta cleanly while preserving cyan/jade ribbons and white garments."""
+    rgba = img.convert("RGBA")
+    w, h = rgba.size
+    px = rgba.load()
+    assert px is not None
+
+    visited = bytearray(w * h)
+    bg_mask = bytearray(w * h)
+
+    def is_strong_magenta(r: int, g: int, b: int) -> bool:
+        return r > 135 and b > 135 and (min(r, b) - g) > 42 and abs(r - b) < 95
+
+    q: deque[tuple[int, int]] = deque()
+    for x in range(w):
+        for y in (0, h - 1):
+            r, g, b, _ = px[x, y]
+            if is_strong_magenta(r, g, b):
+                idx = y * w + x
+                if not visited[idx]:
+                    visited[idx] = 1
+                    q.append((x, y))
+    for y in range(h):
+        for x in (0, w - 1):
+            r, g, b, _ = px[x, y]
+            if is_strong_magenta(r, g, b):
+                idx = y * w + x
+                if not visited[idx]:
+                    visited[idx] = 1
+                    q.append((x, y))
+
+    while q:
+        cx, cy = q.popleft()
+        bg_mask[cy * w + cx] = 1
+        for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
+            if 0 <= nx < w and 0 <= ny < h:
+                nidx = ny * w + nx
+                if not visited[nidx]:
+                    r, g, b, _ = px[nx, ny]
+                    if is_strong_magenta(r, g, b):
+                        visited[nidx] = 1
+                        q.append((nx, ny))
+
+    # Clear enclosed interior magenta holes (inside halo ribbon loops, between legs/arms)
+    for y in range(h):
+        for x in range(w):
+            idx = y * w + x
+            if bg_mask[idx]:
+                px[x, y] = (0, 0, 0, 0)
+                continue
+            r, g, b, _ = px[x, y]
+            if r > 145 and b > 145 and (min(r, b) - g) > 52 and abs(r - b) < 85:
+                px[x, y] = (0, 0, 0, 0)
+                bg_mask[idx] = 1
+
+    # 3-pass edge feathering & magenta despill around transparent boundaries
+    for _ in range(3):
+        to_clean: list[tuple[int, int, tuple[int, int, int, int]]] = []
+        for y in range(h):
+            for x in range(w):
+                r, g, b, a = px[x, y]
+                if a == 0:
+                    continue
+                near_bg = False
+                for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                    if 0 <= nx < w and 0 <= ny < h and px[nx, ny][3] == 0:
+                        near_bg = True
+                        break
+                if not near_bg:
+                    continue
+                mag_dom = min(r, b) - g
+                if mag_dom > 22 and min(r, b) > 105 and abs(r - b) < 105:
+                    to_clean.append((x, y, (0, 0, 0, 0)))
+                elif mag_dom > 4:
+                    cap = max(g + 2, int(min(r, b) - mag_dom * 0.92))
+                    new_r = min(r, cap)
+                    new_b = min(b, max(cap, g + 8) if b > r else cap)
+                    new_a = max(0, min(255, int(a * (1.0 - max(0, mag_dom - 6) / 36.0))))
+                    to_clean.append((x, y, (new_r, g, new_b, new_a)))
+        for x, y, val in to_clean:
+            px[x, y] = val
+
+    return rgba
+
+
 def _extract_components(
     pts_iter: list[tuple[int, int]], w: int, h: int
 ) -> list[dict]:
@@ -329,8 +414,10 @@ def splice_strip(
     num_frames: int,
     target_height: int = 206,
     feet_y: int = 232,
+    key_color: str = "green",
+    atlas_filename: str = "sprite-sheet-alpha.png",
 ) -> None:
-    atlas_img_path = atlas_dir / "sprite-sheet-alpha.png"
+    atlas_img_path = atlas_dir / atlas_filename
     ase_path = atlas_dir / "aseprite.json"
 
     atlas_img = Image.open(atlas_img_path).convert("RGBA")
@@ -389,7 +476,7 @@ def splice_strip(
             target_cx = sum(cxs) / len(cxs)
 
     raw_strip = Image.open(strip_path)
-    keyed = chroma_key_green(raw_strip)
+    keyed = chroma_key_magenta(raw_strip) if key_color == "magenta" else chroma_key_green(raw_strip)
     poses = split_strip_into_poses(keyed, num_frames)
 
     # Use a single uniform scale factor across all frames in this strip so relative heights
@@ -440,9 +527,19 @@ def main() -> None:
     parser.add_argument("--state", required=True)
     parser.add_argument("--frames", type=int, default=4)
     parser.add_argument("--target-height", type=int, default=206)
+    parser.add_argument("--key", choices=["green", "magenta"], default="green")
+    parser.add_argument("--atlas-file", default="sprite-sheet-alpha.png")
     args = parser.parse_args()
 
-    splice_strip(args.strip, args.atlas_dir, args.state, args.frames, args.target_height)
+    splice_strip(
+        args.strip,
+        args.atlas_dir,
+        args.state,
+        args.frames,
+        args.target_height,
+        key_color=args.key,
+        atlas_filename=args.atlas_file,
+    )
 
 
 if __name__ == "__main__":

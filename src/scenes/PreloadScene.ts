@@ -74,6 +74,12 @@ export class PreloadScene extends Phaser.Scene {
       this.load.aseprite(`hero_${id}`, assets.atlasImage, assets.atlasJson);
       this.load.json(`ase_${id}`, assets.atlasJson);
       this.load.image(`cutin_${id}_ult`, assets.cutin);
+      if (assets.altAtlasImage) {
+        this.load.aseprite(`hero_${id}_alt`, assets.altAtlasImage, assets.atlasJson);
+      }
+      if (assets.altCutin) {
+        this.load.image(`cutin_${id}_alt`, assets.altCutin);
+      }
       if (assets.cutinForeground) {
         this.load.image(`cutin_${id}_fg`, assets.cutinForeground);
       }

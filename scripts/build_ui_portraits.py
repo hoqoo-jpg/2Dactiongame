@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "public" / "assets" / "ui" / "portraits"
 
 SOURCES = [
-    ("qingxiao", ROOT / "input" / "base-source.png", True),
+    ("qingxiao", ROOT / "input" / "characters" / "qingxiao" / "base-source.png", True),
     ("huohua", ROOT / "input" / "characters" / "huohua" / "base-source.png", True),
     ("chisa", ROOT / "input" / "characters" / "chisa" / "base-source.png", False),
     ("silverwolf_999", ROOT / "input" / "characters" / "silverwolf_999" / "base-source.png", False),
@@ -68,7 +68,39 @@ def remove_exterior_background(img: Image.Image) -> Image.Image:
                         visited[idx] = 1
                         q.append((nx, ny))
 
-    # 1-pass subtle anti-halo defringe on edge pixels touching cleared exterior
+    # Clear enclosed flat pure-white background holes (e.g. inside halo ribbons / hair loops)
+    # without harming shaded white garments or white hair highlights.
+    hole_vis = bytearray(w * h)
+    for y in range(h):
+        for x in range(w):
+            idx = y * w + x
+            if hole_vis[idx]:
+                continue
+            r, g, b, a = pix[x, y]
+            if a > 20 and r >= 249 and g >= 249 and b >= 249 and (max(r, g, b) - min(r, g, b)) <= 5:
+                comp: list[tuple[int, int]] = []
+                hq: deque[tuple[int, int]] = deque([(x, y)])
+                hole_vis[idx] = 1
+                pure_cnt = 0
+                while hq:
+                    cx, cy = hq.popleft()
+                    comp.append((cx, cy))
+                    cr, cg, cb, _ = pix[cx, cy]
+                    if cr >= 253 and cg >= 253 and cb >= 253:
+                        pure_cnt += 1
+                    for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
+                        if 0 <= nx < w and 0 <= ny < h:
+                            nidx = ny * w + nx
+                            if not hole_vis[nidx]:
+                                nr, ng, nb, na = pix[nx, ny]
+                                if na > 20 and nr >= 249 and ng >= 249 and nb >= 249 and (max(nr, ng, nb) - min(nr, ng, nb)) <= 5:
+                                    hole_vis[nidx] = 1
+                                    hq.append((nx, ny))
+                if len(comp) >= 140 and (pure_cnt / len(comp)) >= 0.75:
+                    for hx, hy in comp:
+                        pix[hx, hy] = (0, 0, 0, 0)
+
+    # 1-pass subtle anti-halo defringe on edge pixels touching cleared exterior or holes
     for y in range(1, h - 1):
         for x in range(1, w - 1):
             r, g, b, a = pix[x, y]

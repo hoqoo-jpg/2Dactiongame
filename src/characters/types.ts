@@ -97,6 +97,8 @@ export interface CharacterConfig {
     atlasImage: string;
     atlasJson: string;
     cutin: string;
+    altAtlasImage?: string;
+    altCutin?: string;
     cutinForeground?: string;
     cutinVideo?: string;
     vfx: Record<string, VfxAssetSpec>;

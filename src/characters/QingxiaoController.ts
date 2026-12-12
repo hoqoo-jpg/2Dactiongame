@@ -24,6 +24,7 @@ export class QingxiaoController implements CharacterController {
   private spiritBobPhase = 0;
   private immortalFxActive = false;
   private immortalMoteTimer = 0;
+  private playingTianJunFinisher = false;
 
   public init(ctx: CharacterContext): void {
     this.surfSword = ctx.scene.add
@@ -48,9 +49,12 @@ export class QingxiaoController implements CharacterController {
     ctx.soundMgr.setProfile(ctx.config.soundProfile);
     this.attackComboStep = 0;
     this.airComboStep = 0;
+    this.playingTianJunFinisher = false;
   }
 
   public onExitActive(ctx: CharacterContext, _now: number): void {
+    this.playingTianJunFinisher = false;
+    ctx.setHeroForm('base');
     this.surfSword?.setVisible(false);
     this.immortalAuraSprite?.setVisible(false);
     if (this.immortalFxActive) {
@@ -286,6 +290,11 @@ export class QingxiaoController implements CharacterController {
     ctx.setInvulnerable(true);
     this.tianQingBuff = true;
     ctx.setUltHoverUntil(now + 2860);
+    const startedInImmortal = now < this.spiritActiveUntil;
+    if (startedInImmortal) {
+      this.spiritActiveUntil = Math.max(this.spiritActiveUntil, now + 3100);
+      ctx.setHeroForm('alt');
+    }
 
     // Beat 0 (0-240ms): Physically ascend onto flying sword FIRST (before hitstop pauses BattleScene!)
     ctx.setHeroStaticFrame('ult', 0);
@@ -309,10 +318,12 @@ export class QingxiaoController implements CharacterController {
       if (!ctx.scene.scene.isActive()) return;
       ctx.setHeroStaticFrame('ult', 0);
       ctx.soundMgr.playUltimate();
+      const useImmortalCutin =
+        startedInImmortal && ctx.scene.textures.exists('cutin_qingxiao_alt');
       ctx.emitCutIn({
         title: ctx.config.hud.ultTitle,
         subtitle: ctx.config.hud.ultSubtitle,
-        textureKey: 'cutin_qingxiao_ult',
+        textureKey: useImmortalCutin ? 'cutin_qingxiao_alt' : 'cutin_qingxiao_ult',
         theme: ctx.config.cutinTheme,
         videoKey: ctx.config.assets.cutinVideo ? 'cutin_qingxiao_video' : undefined,
         foregroundKey: ctx.config.assets.cutinForeground ? 'cutin_qingxiao_fg' : undefined,
@@ -780,8 +791,10 @@ export class QingxiaoController implements CharacterController {
     this.qinHeart = 0;
     this.swordSoul = 0;
     this.heartSwordIntent = 0;
+    this.playingTianJunFinisher = false;
     ctx.setS2ReadyAt(now + ctx.s2CooldownMs);
     this.spiritActiveUntil = now + 8000;
+    ctx.setHeroForm('alt');
     ctx.setAttacking(true);
     ctx.setInvulnerable(true);
     ctx.playerBody.setVelocity(0, -160);
@@ -825,6 +838,8 @@ export class QingxiaoController implements CharacterController {
     ctx.autoFaceNearestEnemy();
     this.spiritActiveUntil = 0;
     this.heartSwordIntent = 0;
+    this.playingTianJunFinisher = true;
+    ctx.setHeroForm('alt');
     ctx.setAttacking(true);
     ctx.setInvulnerable(true);
     ctx.playerBody.setVelocity(0, -180);
@@ -862,6 +877,8 @@ export class QingxiaoController implements CharacterController {
         },
       },
       () => {
+        this.playingTianJunFinisher = false;
+        ctx.setHeroForm('base');
         ctx.setAttacking(false);
         ctx.setInvulnerable(false);
       }
@@ -930,6 +947,9 @@ export class QingxiaoController implements CharacterController {
 
   private updateSpiritCompanion(ctx: CharacterContext, now: number, delta: number): void {
     if (now >= this.spiritActiveUntil) {
+      if (!this.playingTianJunFinisher && ctx.heroForm !== 'base') {
+        ctx.setHeroForm('base');
+      }
       this.cleanupSpiritOrb();
       if (this.immortalAuraSprite?.visible) {
         this.immortalAuraSprite.setVisible(false);
@@ -941,14 +961,15 @@ export class QingxiaoController implements CharacterController {
       return;
     }
 
+    if (ctx.heroForm !== 'alt') {
+      ctx.setHeroForm('alt');
+    }
+
     this.ensureSpiritOrb(ctx);
     if (!this.spiritOrb) return;
 
     if (ctx.playerSprite.postFX && !this.immortalFxActive) {
-      const cm = ctx.playerSprite.postFX.addColorMatrix();
-      cm.saturate(-0.58, false);
-      cm.brightness(1.22, true);
-      ctx.playerSprite.postFX.addGlow(0xe0f2fe, 1.6, 0, false, 0.12, 8);
+      ctx.playerSprite.postFX.addGlow(0xe0f2fe, 1.35, 0, false, 0.1, 8);
       this.immortalFxActive = true;
     }
 
@@ -959,8 +980,8 @@ export class QingxiaoController implements CharacterController {
         .setVisible(true)
         .setPosition(ctx.playerSprite.x, ctx.playerSprite.y)
         .setFlipX(ctx.playerSprite.flipX)
-        .setFrame(ctx.playerSprite.frame.name)
-        .setAlpha(0.14 + Math.sin(this.spiritBobPhase * 1.6) * 0.05);
+        .setTexture(ctx.playerSprite.texture.key, ctx.playerSprite.frame.name)
+        .setAlpha(0.12 + Math.sin(this.spiritBobPhase * 1.6) * 0.04);
     }
 
     this.immortalMoteTimer -= delta;

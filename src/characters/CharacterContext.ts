@@ -61,6 +61,8 @@ export interface CharacterContext {
   readonly s2CooldownMs: number;
 
   autoFaceNearestEnemy(): void;
+  readonly heroForm: 'base' | 'alt';
+  setHeroForm(form: 'base' | 'alt'): void;
   hasHeroAnim(key: HeroAnimKey): boolean;
   playHeroAnim(
     key: HeroAnimKey,

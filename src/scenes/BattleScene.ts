@@ -37,6 +37,7 @@ interface PartyMemberState {
 export class BattleScene extends Phaser.Scene {
   private PARTY_ORDER: CharacterId[] = ['qingxiao', 'huohua'];
   private activeCharId: CharacterId = 'qingxiao';
+  private activeHeroForm: 'base' | 'alt' = 'base';
   private stageId = 'stage1_mengzhou';
   private readonly GROUND_Y = 600;
   private readonly BASE_SCALE = 0.65;
@@ -118,6 +119,7 @@ export class BattleScene extends Phaser.Scene {
   init(data?: BattleLaunchData): void {
     this.PARTY_ORDER = [...gameState.party];
     this.activeCharId = this.PARTY_ORDER[0];
+    this.activeHeroForm = 'base';
     this.stageId = data?.stageId ?? gameState.selectedStageId ?? 'stage1_mengzhou';
     const buff = gameState.activeRelayBuff;
 
@@ -214,6 +216,12 @@ export class BattleScene extends Phaser.Scene {
       }
       if (!this.textures.exists(`portrait_${id}`)) {
         this.load.image(`portrait_${id}`, `assets/ui/portraits/${id}_bust.png`);
+      }
+      if (assets.altAtlasImage && !this.textures.exists(`hero_${id}_alt`)) {
+        this.load.aseprite(`hero_${id}_alt`, assets.altAtlasImage, assets.atlasJson);
+      }
+      if (assets.altCutin && !this.textures.exists(`cutin_${id}_alt`)) {
+        this.load.image(`cutin_${id}_alt`, assets.altCutin);
       }
       if (assets.cutinForeground && !this.textures.exists(`cutin_${id}_fg`)) {
         this.load.image(`cutin_${id}_fg`, assets.cutinForeground);
@@ -759,6 +767,7 @@ export class BattleScene extends Phaser.Scene {
 
     // 3) Swap active character
     this.activeCharId = incomingId;
+    this.activeHeroForm = 'base';
     const next = this.party[incomingId];
     this.hp = next.hp;
     this.maxHp = next.maxHp;
@@ -1296,7 +1305,7 @@ export class BattleScene extends Phaser.Scene {
       .sprite(
         this.playerSprite.x,
         this.playerSprite.y,
-        `hero_${this.activeCharId}`,
+        this.playerSprite.texture.key,
         this.playerSprite.frame.name
       )
       .setOrigin(0.5, this.FEET_ORIGIN_Y)
@@ -1345,7 +1354,6 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private registerCharacterAnims(charId: CharacterId): void {
-    const texKey = `hero_${charId}`;
     const ase = this.cache.json.get(`ase_${charId}`) as {
       frames: Array<{ filename: string; duration: number }>;
       meta: { frameTags: Array<{ name: string; from: number; to: number }> };
@@ -1353,9 +1361,25 @@ export class BattleScene extends Phaser.Scene {
     if (!ase || !ase.meta?.frameTags) return;
 
     const timingsMap = charactersData[charId].animTimings;
+    this.registerAtlasAnims(`hero_${charId}`, charId, ase, timingsMap);
 
+    const altTexKey = `hero_${charId}_alt`;
+    if (this.textures.exists(altTexKey)) {
+      this.registerAtlasAnims(altTexKey, `${charId}_alt`, ase, timingsMap);
+    }
+  }
+
+  private registerAtlasAnims(
+    texKey: string,
+    animPrefix: string,
+    ase: {
+      frames: Array<{ filename: string; duration: number }>;
+      meta: { frameTags: Array<{ name: string; from: number; to: number }> };
+    },
+    timingsMap: Record<string, number[]> | undefined
+  ): void {
     for (const tag of ase.meta.frameTags) {
-      const animKey = `${charId}_${tag.name}`;
+      const animKey = `${animPrefix}_${tag.name}`;
       if (this.anims.exists(animKey)) continue;
       const customDurations = timingsMap?.[tag.name];
       const frames: Phaser.Types.Animations.AnimationFrame[] = [];
@@ -1379,16 +1403,70 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
+  private resolveHeroAnimKey(key: HeroAnimKey): string {
+    if (this.activeHeroForm === 'alt') {
+      const altKey = `${this.activeCharId}_alt_${key}`;
+      if (this.anims.exists(altKey)) return altKey;
+    }
+    const baseKey = `${this.activeCharId}_${key}`;
+    if (this.anims.exists(baseKey)) return baseKey;
+    if (this.activeHeroForm === 'alt') {
+      const altIdle = `${this.activeCharId}_alt_idle`;
+      if (this.anims.exists(altIdle)) return altIdle;
+    }
+    return `${this.activeCharId}_idle`;
+  }
+
+  private setHeroForm(form: 'base' | 'alt'): void {
+    if (this.activeHeroForm === form) return;
+    this.activeHeroForm = form;
+    const altTexKey = `hero_${this.activeCharId}_alt`;
+    const targetTex =
+      form === 'alt' && this.textures.exists(altTexKey)
+        ? altTexKey
+        : `hero_${this.activeCharId}`;
+    if (this.playerSprite.texture.key === targetTex) return;
+
+    const currentAnim = this.playerSprite.anims.currentAnim;
+    const currentFrame = this.playerSprite.anims.currentFrame;
+    if (this.playerSprite.anims.isPlaying && currentAnim) {
+      const altPrefix = `${this.activeCharId}_alt_`;
+      const basePrefix = `${this.activeCharId}_`;
+      const baseTag = currentAnim.key.startsWith(altPrefix)
+        ? currentAnim.key.slice(altPrefix.length)
+        : currentAnim.key.startsWith(basePrefix)
+          ? currentAnim.key.slice(basePrefix.length)
+          : 'idle';
+      const targetAnimKey =
+        form === 'alt' && this.anims.exists(`${altPrefix}${baseTag}`)
+          ? `${altPrefix}${baseTag}`
+          : `${basePrefix}${baseTag}`;
+      if (this.anims.exists(targetAnimKey)) {
+        const startFrame = currentFrame ? Math.max(0, currentFrame.index - 1) : 0;
+        this.playerSprite.play({
+          key: targetAnimKey,
+          repeat: currentAnim.repeat,
+          startFrame,
+        });
+        return;
+      }
+    }
+
+    const frameName = this.playerSprite.frame?.name;
+    this.playerSprite.setTexture(targetTex, frameName);
+  }
+
   private setHeroStaticFrame(key: HeroAnimKey, frameIdx: number): void {
     this.playerSprite.off(Phaser.Animations.Events.ANIMATION_UPDATE);
     this.playerSprite.off(Phaser.Animations.Events.ANIMATION_COMPLETE);
     this.playerSprite.anims.stop();
     this.playerSprite.setScale(this.BASE_SCALE);
-    const animKey = `${this.activeCharId}_${key}`;
+    const animKey = this.resolveHeroAnimKey(key);
     const anim = this.anims.get(animKey);
     if (!anim || anim.frames.length === 0) return;
     const clamped = Phaser.Math.Clamp(frameIdx, 0, anim.frames.length - 1);
-    this.playerSprite.setFrame(anim.frames[clamped].textureFrame);
+    const targetFrame = anim.frames[clamped];
+    this.playerSprite.setTexture(targetFrame.textureKey, targetFrame.textureFrame);
   }
 
   private playHeroAnim(
@@ -1397,9 +1475,9 @@ export class BattleScene extends Phaser.Scene {
     frameHooks?: Record<number, () => void>,
     onComplete?: () => void
   ): void {
-    const namespaced = `${this.activeCharId}_${key}`;
-    const fallback = `${this.activeCharId}_idle`;
-    const resolved = this.anims.exists(namespaced) ? namespaced : fallback;
+    const resolved = this.resolveHeroAnimKey(key);
+    const expectedBase = `${this.activeCharId}_${key}`;
+    const expectedAlt = `${this.activeCharId}_alt_${key}`;
     this.playerSprite.off(Phaser.Animations.Events.ANIMATION_UPDATE);
     this.playerSprite.off(Phaser.Animations.Events.ANIMATION_COMPLETE);
     this.playerSprite.setScale(this.BASE_SCALE);
@@ -1409,7 +1487,7 @@ export class BattleScene extends Phaser.Scene {
       this.playerSprite.on(
         Phaser.Animations.Events.ANIMATION_UPDATE,
         (anim: Phaser.Animations.Animation, frame: Phaser.Animations.AnimationFrame) => {
-          if (anim.key !== resolved) return;
+          if (anim.key !== resolved && anim.key !== expectedBase && anim.key !== expectedAlt) return;
           const idx = anim.frames.indexOf(frame);
           if (idx >= 0 && frameHooks[idx] && !fired.has(idx)) {
             fired.add(idx);
@@ -1555,7 +1633,13 @@ export class BattleScene extends Phaser.Scene {
         return self.s2CooldownMs;
       },
       autoFaceNearestEnemy: () => self.autoFaceNearestEnemy(),
-      hasHeroAnim: (key: HeroAnimKey) => self.anims.exists(`${self.activeCharId}_${key}`),
+      get heroForm() {
+        return self.activeHeroForm;
+      },
+      setHeroForm: (form: 'base' | 'alt') => self.setHeroForm(form),
+      hasHeroAnim: (key: HeroAnimKey) =>
+        (self.activeHeroForm === 'alt' && self.anims.exists(`${self.activeCharId}_alt_${key}`)) ||
+        self.anims.exists(`${self.activeCharId}_${key}`),
       playHeroAnim: (key, repeat, frameHooks, onComplete) =>
         self.playHeroAnim(key, repeat, frameHooks, onComplete),
       setHeroStaticFrame: (key, frameIdx) => self.setHeroStaticFrame(key, frameIdx),
