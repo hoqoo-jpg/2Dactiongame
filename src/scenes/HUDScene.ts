@@ -78,6 +78,7 @@ export class HUDScene extends Phaser.Scene {
 
   private buttons: ActionButtonRef[] = [];
   private activeCutinCleanup: (() => void) | null = null;
+  private counterArcGfx!: Phaser.GameObjects.Graphics;
 
   constructor() {
     super('HUDScene');
@@ -85,6 +86,7 @@ export class HUDScene extends Phaser.Scene {
 
   create(): void {
     this.input.addPointer(3);
+    this.counterArcGfx = this.add.graphics().setDepth(15);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.activeCutinCleanup?.();
       this.activeCutinCleanup = null;
@@ -755,7 +757,31 @@ export class HUDScene extends Phaser.Scene {
 
     for (const b of this.buttons) {
       if (b.action === 'attack') {
-        b.label.setText(snap.buttons.attackLabel);
+        if (snap.counterWindowRatio > 0) {
+          b.label.setText('⚡反擊!').setColor('#fef08a');
+          b.subLabel.setText(`${(snap.counterWindowRatio * 1.5).toFixed(1)}s`).setColor('#fde047');
+          const pulse = 1.05 + Math.sin(this.time.now * 0.022) * 0.05;
+          if (b.pointerId === null) b.circle.setFillStyle(0x9a3412, 0.96);
+          b.circle.setStrokeStyle(5, 0xfacc15, 1).setScale(pulse);
+          this.counterArcGfx.clear();
+          this.counterArcGfx.lineStyle(5, 0xfacc15, 0.96);
+          this.counterArcGfx.beginPath();
+          this.counterArcGfx.arc(
+            b.circle.x,
+            b.circle.y,
+            b.circle.radius + 7,
+            -Math.PI / 2,
+            -Math.PI / 2 + Math.PI * 2 * snap.counterWindowRatio,
+            false
+          );
+          this.counterArcGfx.strokePath();
+        } else {
+          this.counterArcGfx.clear();
+          b.label.setText(snap.buttons.attackLabel).setColor('#ffffff');
+          b.subLabel.setText('');
+          if (b.pointerId === null) b.circle.setFillStyle(b.baseColor, 0.28);
+          b.circle.setStrokeStyle(3, b.baseColor, 0.92).setScale(1);
+        }
       } else if (b.action === 'dash') {
         b.label.setText(snap.buttons.dashLabel);
       } else if (b.action === 'jump') {

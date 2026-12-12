@@ -159,6 +159,7 @@ export class EnemyUnit {
   private chargeStartX = 0;
   private chargeEndX = 0;
   private castHealPreferred = false;
+  private aerialKnockdownTimer = 0;
   private destroyed = false;
 
   constructor(
@@ -565,8 +566,9 @@ export class EnemyUnit {
       this.parryOpen = false;
       this.telegraphGfx.clear();
       this.state = 'broken';
-      this.stateTimer = isParryCounter ? 2200 : 2500;
+      this.stateTimer = isParryCounter ? 2200 : this.isAerial ? 3000 : 2500;
       this.toughness = 0;
+      this.aerialKnockdownTimer = 0;
       this.body.setVelocity(knockbackX * 1.2, this.isAerial ? 260 : Math.min(knockbackY, -200));
       if (this.isAerial) {
         this.body.setAllowGravity(true);
@@ -589,7 +591,14 @@ export class EnemyUnit {
         this.telegraphGfx.clear();
         this.state = 'hurt';
         this.stateTimer = 260;
-        this.body.setVelocity(knockbackX * 0.65, this.isAerial ? knockbackY * 0.25 : Math.min(knockbackY * 0.45, -40));
+        if (this.isAerial && knockbackY >= 260) {
+          this.aerialKnockdownTimer = 1150;
+          this.body.setAllowGravity(true);
+          this.body.setVelocity(knockbackX * 0.55, Math.max(380, knockbackY));
+          this.spawnFloatingText(this.sprite.x, this.sprite.y - this.config.height * 0.72, '擊落!', '#fde047', 1.1);
+        } else {
+          this.body.setVelocity(knockbackX * 0.65, this.isAerial ? knockbackY * 0.25 : Math.min(knockbackY * 0.45, -40));
+        }
       } else if (guarded) {
         // Slight pushback even on block
         this.body.setVelocityX(knockbackX * 0.28);
@@ -665,8 +674,12 @@ export class EnemyUnit {
     const blocked = this.isBlocked(timeNow);
     const speedMult = blocked ? 0.45 : 1.0;
 
-    // Maintain aerial float when not broken/hurt
-    if (this.isAerial && this.state !== 'broken') {
+    if (this.aerialKnockdownTimer > 0) {
+      this.aerialKnockdownTimer = Math.max(0, this.aerialKnockdownTimer - delta);
+    }
+
+    // Maintain aerial float when not broken or knocked down
+    if (this.isAerial && this.state !== 'broken' && this.aerialKnockdownTimer <= 0) {
       this.body.setAllowGravity(false);
       const targetHoverY = this.groundY - this.hoverAltitude + Math.sin(this.hoverPhase) * 14;
       const dyHover = targetHoverY - this.sprite.y;

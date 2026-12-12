@@ -446,6 +446,9 @@ export class BattleScene extends Phaser.Scene {
 
     if (!this.isAttacking && this.inputManager.consumeAction('attack', now)) {
       if (this.bulletTimeUntil > now) {
+        this.bulletTimeUntil = 0;
+        this.time.timeScale = 1;
+        this.physics.world.timeScale = 1;
         this.activeController.onDodgeCounter(this.charContext, now);
       } else {
         this.activeController.onNormalAttack(this.charContext, now, onFloor);
@@ -468,11 +471,12 @@ export class BattleScene extends Phaser.Scene {
 
     this.playHeroAnim('dash', 0);
     this.soundMgr.playDash();
-    this.playerBody.setVelocity(this.facing * 720, 0);
+    this.playerBody.setVelocity(this.facing * 540, 0);
     if (this.playerBody.blocked.down || this.playerBody.touching.down) {
       this.spawnGroundDust(this.playerX, this.GROUND_Y, 6, 56);
     }
 
+    let triggeredEnemy: EnemyUnit | null = null;
     for (const enemy of this.waveManager.enemies) {
       if (!enemy.isAlive()) continue;
       if (enemy.state !== 'telegraph' && enemy.state !== 'attack') continue;
@@ -483,16 +487,28 @@ export class BattleScene extends Phaser.Scene {
         enemy.sprite.y
       );
       if (dist < 235) {
-        this.triggerPerfectDodge(now);
+        triggeredEnemy = enemy;
+        this.triggerPerfectDodge(now, enemy);
         break;
       }
     }
 
-    this.time.delayedCall(210, () => {
+    const endDash = () => {
       this.isDashing = false;
       this.isInvulnerable = false;
       this.playerBody.setVelocityX(0);
-    });
+      if (triggeredEnemy && triggeredEnemy.isAlive()) {
+        this.facing = triggeredEnemy.sprite.x >= this.playerX ? 1 : -1;
+        this.playerSprite.setFlipX(this.facing < 0);
+      }
+    };
+
+    if (triggeredEnemy) {
+      // Bullet-time runs at 0.35x; 34ms scene time brakes in ~97ms real time so player stays right in counter range
+      this.time.delayedCall(34, endDash);
+    } else {
+      this.time.delayedCall(165, endDash);
+    }
   }
 
   private performTagSwitch(now: number): void {
@@ -543,11 +559,40 @@ export class BattleScene extends Phaser.Scene {
     this.controllers[incomingId].onIntro(this.charContext, now);
   }
 
-  private triggerPerfectDodge(now: number): void {
+  private triggerPerfectDodge(now: number, threatEnemy?: EnemyUnit): void {
     this.energy = Math.min(this.maxEnergy, this.energy + 15);
     this.bulletTimeUntil = now + 1500;
     this.time.timeScale = 0.35;
     this.physics.world.timeScale = 0.35;
+
+    if (threatEnemy && threatEnemy.isAlive()) {
+      const tx = threatEnemy.sprite.x;
+      const ty = threatEnemy.sprite.y - 10;
+      const lockGfx = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD).setDepth(22);
+      lockGfx.lineStyle(5, 0xfb7185, 0.45);
+      lockGfx.lineBetween(this.playerX, this.playerCenterY - 8, tx, ty);
+      lockGfx.lineStyle(2, 0xfacc15, 0.95);
+      lockGfx.lineBetween(this.playerX, this.playerCenterY - 8, tx, ty);
+      // Diamond target lock reticle
+      const r = 22;
+      lockGfx.lineStyle(3, 0xfacc15, 0.95);
+      lockGfx.strokePoints(
+        [
+          new Phaser.Geom.Point(tx, ty - r),
+          new Phaser.Geom.Point(tx + r, ty),
+          new Phaser.Geom.Point(tx, ty + r),
+          new Phaser.Geom.Point(tx - r, ty),
+        ],
+        true
+      );
+      this.tweens.add({
+        targets: lockGfx,
+        alpha: 0,
+        duration: 240,
+        onComplete: () => lockGfx.destroy(),
+      });
+    }
+
     this.activeController.onPerfectDodge(this.charContext, now);
   }
 
@@ -1323,6 +1368,10 @@ export class BattleScene extends Phaser.Scene {
       outroBuffText: outroRemain > 0 ? this.outroBuffLabel : '',
       outroBuffRemainMs: outroRemain,
       combo: this.combo,
+      counterWindowRatio:
+        this.bulletTimeUntil > now
+          ? Phaser.Math.Clamp((this.bulletTimeUntil - now) / 1500, 0, 1)
+          : 0,
       wave: this.waveManager.getHudWaveState(),
       testState: {
         godMode: this.godMode,

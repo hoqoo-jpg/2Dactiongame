@@ -308,12 +308,22 @@ export class HuohuaController implements CharacterController {
               if (!ctx.scene.scene.isActive()) return;
               if (i % 3 === 0) ctx.soundMgr.playFireworkCrackle();
               if (i % 6 === 0) this.spawnGlitchEffect(ctx);
+              const airTarget =
+                i % 3 === 0
+                  ? ctx.enemies.find(
+                      (e) =>
+                        e.isAlive() &&
+                        e.isAerial &&
+                        Math.abs(e.sprite.x - ctx.playerX) <= 560
+                    ) ?? null
+                  : null;
               this.spawnBouncingFirework(
                 ctx,
                 ctx.playerX + Phaser.Math.Between(-90, 90),
                 ctx.playerCenterY - Phaser.Math.Between(35, 130),
                 22,
-                2
+                2,
+                airTarget
               );
             });
           }
@@ -689,13 +699,23 @@ export class HuohuaController implements CharacterController {
               this.punchline = Math.min(20, this.punchline + 1);
             }
           } else if (step === 2) {
-            for (const vy of [-20, 25]) {
+            const target = ctx.getPrimaryTarget(520);
+            const aimAir = target !== null && target.sprite.y < ctx.playerCenterY - 65;
+            const spawnX = ctx.playerX + ctx.facing * 42;
+            const spawnY = ctx.playerCenterY - 12;
+            const baseAngle = aimAir
+              ? Math.atan2(target.sprite.y - spawnY, target.sprite.x - spawnX)
+              : ctx.facing >= 0
+                ? 0
+                : Math.PI;
+            for (const offsetRad of [-0.09, 0.09]) {
+              const ang = baseAngle + offsetRad;
               ctx.spawnProjectile({
                 textureKey: 'vfx_huohua_poker_card',
-                x: ctx.playerX + ctx.facing * 42,
-                y: ctx.playerCenterY - 12,
-                vx: ctx.facing * 760,
-                vy,
+                x: spawnX,
+                y: spawnY,
+                vx: aimAir ? Math.cos(ang) * 780 : ctx.facing * 760,
+                vy: aimAir ? Math.sin(ang) * 780 : offsetRad < 0 ? -20 : 25,
                 behavior: 'boomerang',
                 damage: 22,
                 toughnessDamage: 6,
@@ -707,7 +727,7 @@ export class HuohuaController implements CharacterController {
                 hitRadius: 72,
                 lifeMs: 1650,
                 knockbackX: 55,
-                knockbackY: -35,
+                knockbackY: aimAir ? 260 : -35,
                 hitRingColor: 0xfb7185,
                 onHit: (hx, hy) => {
                   this.punchline = Math.min(20, this.punchline + 1);
@@ -799,6 +819,23 @@ export class HuohuaController implements CharacterController {
     this.pendingAirSlamTough = tough;
 
     ctx.soundMgr.playClap(3);
+    this.spawnClapWaveVfx(ctx, ctx.playerX + ctx.facing * 58, ctx.playerCenterY - 12, 1.12);
+    this.spawnConfettiBurst(ctx, ctx.playerX + ctx.facing * 42, ctx.playerCenterY - 10, 10);
+    const airHit = ctx.checkAoeHitAt(
+      ctx.playerX + ctx.facing * 64,
+      ctx.playerCenterY - 18,
+      180,
+      140,
+      Math.round(dmg * 0.72),
+      Math.round(tough * 0.85),
+      ctx.facing * 95,
+      420,
+      48
+    );
+    if (airHit) {
+      this.punchline = Math.min(20, this.punchline + 1);
+    }
+
     ctx.playerBody.setVelocity(ctx.facing * 110, 760);
 
     ctx.playHeroAnim(
@@ -957,14 +994,18 @@ export class HuohuaController implements CharacterController {
     startX: number,
     startY: number,
     damage: number,
-    breakDmg: number
+    breakDmg: number,
+    overrideTarget: import('../entities/EnemyUnit').EnemyUnit | null = null
   ): void {
     const alive = ctx.enemies.filter((e) => e.isAlive());
-    const picked = alive.length > 0 ? alive[Phaser.Math.Between(0, alive.length - 1)] : null;
+    const picked =
+      overrideTarget ?? (alive.length > 0 ? alive[Phaser.Math.Between(0, alive.length - 1)] : null);
     const tx = picked
       ? picked.sprite.x + Phaser.Math.Between(-50, 50)
       : ctx.playerX + ctx.facing * Phaser.Math.Between(140, 320);
-    const ty = ctx.groundY - Phaser.Math.Between(24, 72);
+    const ty = picked
+      ? picked.sprite.y + Phaser.Math.Between(-12, 18)
+      : ctx.groundY - Phaser.Math.Between(24, 72);
 
     const bomb = ctx.scene.add
       .image(startX, startY, 'vfx_huohua_projectile')
@@ -996,7 +1037,17 @@ export class HuohuaController implements CharacterController {
         ctx.spawnHitSpark(tx, ty, ctx.facing, false, this.getHitSparkColors());
         this.spawnHuohuaFireworkBlast(ctx, tx, ty, 0.85);
         this.spawnConfettiBurst(ctx, tx, ty, 5);
-        ctx.checkAoeHitAt(tx, ty, 135, 115, damage, breakDmg, ctx.facing * 45, -75, 15);
+        ctx.checkAoeHitAt(
+          tx,
+          ty,
+          135,
+          115,
+          damage,
+          breakDmg,
+          ctx.facing * 45,
+          picked?.isAerial ? 300 : -75,
+          15
+        );
       },
     });
   }
