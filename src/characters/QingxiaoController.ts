@@ -25,6 +25,8 @@ export class QingxiaoController implements CharacterController {
   private immortalFxActive = false;
   private immortalMoteTimer = 0;
   private playingTianJunFinisher = false;
+  private gentleHoverUntil = 0;
+  private gentleHoverOffsetY = 72;
 
   public init(ctx: CharacterContext): void {
     this.surfSword = ctx.scene.add
@@ -43,6 +45,8 @@ export class QingxiaoController implements CharacterController {
       .setAlpha(0.28)
       .setDepth(11)
       .setVisible(false);
+
+    this.ensureUprightGiantSwordTexture(ctx);
   }
 
   public onEnterActive(ctx: CharacterContext, _now: number): void {
@@ -50,10 +54,12 @@ export class QingxiaoController implements CharacterController {
     this.attackComboStep = 0;
     this.airComboStep = 0;
     this.playingTianJunFinisher = false;
+    this.gentleHoverUntil = 0;
   }
 
   public onExitActive(ctx: CharacterContext, _now: number): void {
     this.playingTianJunFinisher = false;
+    this.gentleHoverUntil = 0;
     ctx.setHeroForm('base');
     this.surfSword?.setVisible(false);
     this.immortalAuraSprite?.setVisible(false);
@@ -65,11 +71,20 @@ export class QingxiaoController implements CharacterController {
   }
 
   public update(ctx: CharacterContext, now: number, delta: number, onFloor: boolean): void {
+    if (now < this.gentleHoverUntil) {
+      const targetCenterY =
+        ctx.groundY -
+        (ctx.playerBody.height / 2 + this.gentleHoverOffsetY) +
+        Math.sin(now * 0.008) * 5;
+      ctx.playerBody.setVelocityX(0);
+      ctx.playerBody.setVelocityY((targetCenterY - ctx.playerBody.center.y) * 9);
+    }
     this.updateSurfSword(ctx, now, onFloor);
     this.updateSpiritCompanion(ctx, now, delta);
   }
 
   public getGravityScale(ctx: CharacterContext, now: number, onFloor: boolean): number {
+    if (now < this.gentleHoverUntil) return 0.0;
     if (onFloor) return 1.0;
     const air = ctx.config.airPhysics;
     if (now < this.spiritActiveUntil) return air.immortalGravityScale;
@@ -800,15 +815,36 @@ export class QingxiaoController implements CharacterController {
     this.playingTianJunFinisher = false;
     ctx.setS2ReadyAt(now + ctx.s2CooldownMs);
     this.spiritActiveUntil = now + 8000;
+    this.gentleHoverOffsetY = 58;
+    this.gentleHoverUntil = now + 520;
     ctx.setHeroForm('alt');
     ctx.setAttacking(true);
     ctx.setInvulnerable(true);
-    ctx.playerBody.setVelocity(0, -160);
+    ctx.playerBody.setVelocity(0, -140);
 
     const tqMult = this.consumeTianQingMultiplier(ctx);
     ctx.emitBanner(
       tqMult > 1 ? '天清・重擊弦劍 ×200% → 曇體仙身！' : '重擊・弦劍 → 曇體仙身！'
     );
+
+    let unlocked = false;
+    const releaseSkill2 = () => {
+      if (unlocked) return;
+      unlocked = true;
+      if (!this.playingTianJunFinisher) {
+        this.gentleHoverUntil = 0;
+        ctx.setAttacking(false);
+        ctx.setInvulnerable(false);
+      }
+    };
+
+    ctx.scene.time.delayedCall(520, () => {
+      if (!ctx.scene.scene.isActive() || this.playingTianJunFinisher) return;
+      releaseSkill2();
+      if (ctx.hasHeroAnim('idle')) {
+        ctx.playHeroAnim('idle', -1);
+      }
+    });
 
     ctx.playHeroAnim(
       'skill2',
@@ -833,62 +869,140 @@ export class QingxiaoController implements CharacterController {
           this.fireSpiritCompanionSword(ctx);
         },
       },
-      () => {
-        ctx.setAttacking(false);
-        ctx.setInvulnerable(false);
-      }
+      releaseSkill2
     );
   }
 
   private performTianJunFinisher(ctx: CharacterContext): void {
+    if (this.playingTianJunFinisher) return;
     ctx.autoFaceNearestEnemy();
+    const now = ctx.scene.time.now;
     this.spiritActiveUntil = 0;
     this.heartSwordIntent = 0;
     this.playingTianJunFinisher = true;
+    this.gentleHoverOffsetY = 74;
+    this.gentleHoverUntil = now + 1140;
     ctx.setHeroForm('alt');
     ctx.setAttacking(true);
     ctx.setInvulnerable(true);
-    ctx.playerBody.setVelocity(0, -180);
 
-    ctx.soundMgr.playUltimate();
     const tqMult = this.consumeTianQingMultiplier(ctx);
-    ctx.emitBanner(tqMult > 1 ? '天清・天鈞蕩煞 ×200%！' : '天鈞蕩煞・曇體仙身！');
+    ctx.emitBanner(tqMult > 1 ? '天清・弦音碎玉，劍起坤輿 ×200%！' : '弦音碎玉，劍起坤輿！');
 
-    const primary = ctx.getPrimaryTarget();
-    const targetX = primary ? primary.sprite.x : ctx.playerX + ctx.facing * 180;
+    const getTargetX = () => {
+      const target = ctx.getPrimaryTarget();
+      return target ? target.sprite.x : ctx.playerX + ctx.facing * 200;
+    };
 
-    ctx.playHeroAnim(
-      'skill2',
-      0,
-      {
-        1: () => {
-          this.spawnGoldenRuneCircle(ctx, targetX, ctx.groundY - 315, 0.95, true, 560);
-          this.spawnVerticalTianJunSword(ctx, targetX);
-        },
-        2: () => {
-          ctx.soundMgr.playBreak();
-          ctx.scene.cameras.main.flash(220, 190, 255, 240);
-          ctx.scene.cameras.main.shake(260, 0.016);
-          ctx.cameraZoomPunch(1.12, 140);
-          this.spawnGoldenRuneCircle(ctx, targetX, ctx.groundY - 6, 1.1, true, 560);
-          this.spawnGiantSwordQiAura(ctx, targetX, ctx.groundY, 820);
-          ctx.spawnGroundDust(targetX, ctx.groundY, 10, 95);
-          ctx.spawnRingVfx(targetX, ctx.groundY - 30, 0x5eead4);
-          const lockTarget = ctx.getPrimaryTarget();
-          const amplified = Math.round(
-            165 * (lockTarget ? lockTarget.getMindLockMultiplier() : 1) * tqMult
-          );
-          ctx.checkMeleeHit(320, amplified, 58, ctx.facing * 180, -340, 120);
-          ctx.addEnergy(25);
-        },
-      },
-      () => {
-        this.playingTianJunFinisher = false;
+    // Beat 1 (0-480ms): Light mid-air hover + guqin plucking + ground resonance array
+    ctx.setHeroStaticFrame('atk4', 0);
+    ctx.soundMgr.playSwordSummon();
+    this.spawnGuqinStringsVfx(ctx, ctx.playerX + ctx.facing * 28, ctx.playerCenterY - 6);
+    ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY + 26, 0x5eead4, 1.35);
+    this.spawnGoldenRuneCircle(ctx, getTargetX(), ctx.groundY - 6, 1.15, true, 640, 8, 0.72);
+
+    ctx.scene.time.delayedCall(140, () => {
+      if (!ctx.scene.scene.isActive() || !this.playingTianJunFinisher) return;
+      ctx.setHeroStaticFrame('atk4', 1);
+      ctx.soundMgr.playSwordSummon();
+      this.spawnGuqinStringsVfx(ctx, ctx.playerX + ctx.facing * 32, ctx.playerCenterY - 12);
+      ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY - 6, 0x7dd3fc, 1.45);
+    });
+
+    // 5 homing flying swords fanning out in a sweeping curve around floating Qingxiao
+    const homingBarrage: Array<{
+      delay: number;
+      ox: number;
+      oy: number;
+      vx: number;
+      vy: number;
+      tint: number;
+    }> = [
+      { delay: 110, ox: -36, oy: -42, vx: -180, vy: -320, tint: 0x5eead4 },
+      { delay: 185, ox: -8, oy: -64, vx: 220, vy: -380, tint: 0x7dd3fc },
+      { delay: 260, ox: 28, oy: -48, vx: 420, vy: -240, tint: 0xfef08a },
+      { delay: 335, ox: 42, oy: -18, vx: 480, vy: -110, tint: 0x5eead4 },
+      { delay: 410, ox: 18, oy: 10, vx: 380, vy: -60, tint: 0x7dd3fc },
+    ];
+    for (const swordSpec of homingBarrage) {
+      ctx.scene.time.delayedCall(swordSpec.delay, () => {
+        if (!ctx.scene.scene.isActive() || !this.playingTianJunFinisher) return;
+        ctx.soundMgr.playSlash(2);
+        this.spawnFlyingSword(
+          ctx,
+          ctx.playerX + swordSpec.ox * ctx.facing,
+          ctx.playerCenterY + swordSpec.oy,
+          swordSpec.vx * ctx.facing,
+          swordSpec.vy,
+          true,
+          Math.round(24 * tqMult),
+          7,
+          18,
+          swordSpec.tint,
+          0.3
+        );
+      });
+    }
+
+    ctx.scene.time.delayedCall(340, () => {
+      if (!ctx.scene.scene.isActive() || !this.playingTianJunFinisher) return;
+      ctx.setHeroStaticFrame('atk4', 2);
+      const tx = getTargetX();
+      ctx.spawnHitSpark(tx, ctx.groundY - 12, ctx.facing, true, {
+        primary: 0x5eead4,
+        secondary: 0xfef08a,
+      });
+    });
+
+    // Beat 2 (520ms): Upward earth-piercing giant crystal sword directly beneath the enemy's feet
+    ctx.scene.time.delayedCall(520, () => {
+      if (!ctx.scene.scene.isActive() || !this.playingTianJunFinisher) return;
+      const eruptX = getTargetX();
+      ctx.setHeroStaticFrame('skill2', 1);
+      ctx.soundMgr.playUltimate();
+      this.spawnUpwardKunYuSword(ctx, eruptX);
+
+      ctx.scene.time.delayedCall(45, () => {
+        if (!ctx.scene.scene.isActive() || !this.playingTianJunFinisher) return;
+        ctx.soundMgr.playBreak();
+        ctx.scene.cameras.main.flash(220, 185, 250, 255);
+        ctx.scene.cameras.main.shake(280, 0.018);
+        ctx.cameraZoomPunch(1.13, 150);
+        this.spawnGoldenRuneCircle(ctx, eruptX, ctx.groundY - 6, 1.4, true, 780, 8, 0.95);
+        this.spawnGiantSwordQiAura(ctx, eruptX, ctx.groundY, 880);
+        ctx.spawnGroundDust(eruptX, ctx.groundY, 14, 125);
+        ctx.spawnRingVfx(eruptX, ctx.groundY - 36, 0x5eead4, 2.2);
+        ctx.spawnRingVfx(eruptX, ctx.groundY - 18, 0x7dd3fc, 1.65);
+
+        const lockTarget = ctx.getPrimaryTarget();
+        const amplified = Math.round(
+          175 * (lockTarget ? lockTarget.getMindLockMultiplier() : 1) * tqMult
+        );
+        ctx.checkAoeHitAt(eruptX, ctx.groundY - 130, 210, 240, amplified, 58, ctx.facing * 90, -440, 120);
+        ctx.addEnergy(25);
+      });
+    });
+
+    ctx.scene.time.delayedCall(820, () => {
+      if (!ctx.scene.scene.isActive() || !this.playingTianJunFinisher) return;
+      ctx.setHeroStaticFrame('skill2', 2);
+    });
+
+    // Beat 3 (1040-1240ms): Release hover and restore base form & input cleanly
+    ctx.scene.time.delayedCall(1040, () => {
+      if (!ctx.scene.scene.isActive() || !this.playingTianJunFinisher) return;
+      ctx.setHeroStaticFrame('skill2', 3);
+    });
+
+    ctx.scene.time.delayedCall(1240, () => {
+      this.playingTianJunFinisher = false;
+      this.gentleHoverUntil = 0;
+      if (ctx.scene.scene.isActive()) {
         ctx.setHeroForm('base');
-        ctx.setAttacking(false);
-        ctx.setInvulnerable(false);
       }
-    );
+      ctx.setAttacking(false);
+      ctx.setInvulnerable(false);
+    });
   }
 
   private consumeTianQingMultiplier(ctx: CharacterContext): number {
@@ -901,7 +1015,11 @@ export class QingxiaoController implements CharacterController {
   private updateSurfSword(ctx: CharacterContext, now: number, onFloor: boolean): void {
     if (!this.surfSword) return;
     const active =
-      !onFloor || ctx.isDashing || now < this.spiritActiveUntil || now < ctx.ultHoverUntil;
+      !onFloor ||
+      ctx.isDashing ||
+      now < this.spiritActiveUntil ||
+      now < ctx.ultHoverUntil ||
+      now < this.gentleHoverUntil;
     this.surfSword.setVisible(active);
     if (!active) return;
 
@@ -1121,35 +1239,120 @@ export class QingxiaoController implements CharacterController {
     });
   }
 
-  private spawnVerticalTianJunSword(ctx: CharacterContext, targetX: number): void {
+  private ensureUprightGiantSwordTexture(ctx: CharacterContext): string {
+    const upKey = 'vfx_qingxiao_giant_sword_up';
+    if (!ctx.scene.textures.exists(upKey) && ctx.scene.textures.exists('vfx_qingxiao_giant_sword')) {
+      const tex = ctx.scene.textures.get('vfx_qingxiao_giant_sword');
+      const srcImg = tex.getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+      if (srcImg) {
+        const w = srcImg.width || 447;
+        const h = srcImg.height || 1024;
+        const canvasTex = ctx.scene.textures.createCanvas(upKey, w, h);
+        if (canvasTex) {
+          const c2d = canvasTex.getContext();
+          c2d.save();
+          c2d.translate(0, h);
+          c2d.scale(1, -1);
+          c2d.drawImage(srcImg, 0, 0, w, h);
+          c2d.restore();
+          canvasTex.refresh();
+        }
+      }
+    }
+    return ctx.scene.textures.exists(upKey) ? upKey : 'vfx_qingxiao_giant_sword';
+  }
+
+  private spawnUpwardKunYuSword(ctx: CharacterContext, eruptX: number): void {
+    const texKey = this.ensureUprightGiantSwordTexture(ctx);
+    const floorClipY = ctx.groundY + 12;
     const sword = ctx.scene.add
-      .image(targetX, -60, 'vfx_qingxiao_giant_sword')
-      .setOrigin(0.5, 1.0)
-      .setScale(0.72)
+      .image(eruptX, ctx.groundY + 10, texKey)
+      .setOrigin(0.5, 0.0)
+      .setScale(0.76, 0.86)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(18);
 
+    const updateGroundCrop = () => {
+      if (!sword.scene) return;
+      const visibleH = Math.max(
+        2,
+        Math.min(sword.height, Math.floor((floorClipY - sword.y) / sword.scaleY))
+      );
+      sword.setCrop(0, 0, sword.width, visibleH);
+    };
+    updateGroundCrop();
+
+    // 4 sky-piercing cyan-white vertical light beams matching IMG_5829.png
+    const beamOffsets = [-34, -10, 12, 36];
+    beamOffsets.forEach((bx, idx) => {
+      const beam = ctx.scene.add
+        .rectangle(eruptX + bx, ctx.groundY, idx === 1 || idx === 2 ? 12 : 6, 720, 0xbae6fd, 0.72)
+        .setOrigin(0.5, 1.0)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setDepth(17)
+        .setScale(1, 0.15);
+      ctx.scene.tweens.add({
+        targets: beam,
+        scaleY: 1.05,
+        alpha: 0,
+        duration: 560,
+        delay: idx * 24,
+        ease: 'Cubic.easeOut',
+        onComplete: () => beam.destroy(),
+      });
+    });
+
+    // 2 helical golden-cyan energy ribbon arcs wrapping the erupting pillar
+    const arcGfx = ctx.scene.add.graphics({ x: eruptX, y: ctx.groundY }).setBlendMode(Phaser.BlendModes.ADD).setDepth(19);
+    for (let s = 0; s < 2; s++) {
+      const dir = s === 0 ? 1 : -1;
+      arcGfx.lineStyle(3.2, s === 0 ? 0xfef08a : 0x5eead4, 0.92);
+      arcGfx.beginPath();
+      arcGfx.moveTo(-110 * dir, 0);
+      for (let i = 1; i <= 12; i++) {
+        const t = i / 12;
+        const ax = Math.sin(t * Math.PI * 1.65) * 96 * dir;
+        const ay = -t * 430;
+        arcGfx.lineTo(ax, ay);
+      }
+      arcGfx.strokePath();
+    }
+    ctx.scene.tweens.add({
+      targets: arcGfx,
+      scaleY: 1.12,
+      alpha: 0,
+      duration: 520,
+      ease: 'Cubic.easeOut',
+      onComplete: () => arcGfx.destroy(),
+    });
+
     ctx.scene.tweens.add({
       targets: sword,
-      y: ctx.groundY + 10,
-      duration: 160,
-      ease: 'Expo.easeIn',
+      y: ctx.groundY - 460,
+      scaleX: 0.88,
+      scaleY: 0.9,
+      duration: 150,
+      ease: 'Expo.easeOut',
+      onUpdate: updateGroundCrop,
       onComplete: () => {
+        updateGroundCrop();
         ctx.scene.tweens.add({
           targets: sword,
-          scaleX: 0.78,
-          scaleY: 0.7,
+          scaleX: 0.93,
+          scaleY: 0.87,
           yoyo: true,
           duration: 120,
           repeat: 2,
+          onUpdate: updateGroundCrop,
           onComplete: () => {
             ctx.scene.tweens.add({
               targets: sword,
               alpha: 0,
-              scaleX: 0.95,
-              delay: 220,
-              duration: 520,
+              scaleX: 1.06,
+              delay: 240,
+              duration: 460,
               ease: 'Cubic.easeOut',
+              onUpdate: updateGroundCrop,
               onComplete: () => sword.destroy(),
             });
           },

@@ -678,7 +678,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
-    if (!this.isAttacking && this.inputManager.isHeavyAttackTriggered(now)) {
+    if (!this.isDashing && this.inputManager.isHeavyAttackTriggered(now)) {
       this.activeController.onHeavyAttack(this.charContext, now, onFloor);
       return;
     }

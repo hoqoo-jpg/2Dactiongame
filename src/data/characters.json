@@ -18,9 +18,9 @@
         "preset": "sword_manifest",
         "durationMs": 1120,
         "fadeOutMs": 380,
-        "startScale": 1.22,
+        "startScale": 1.08,
         "endScale": 1.0,
-        "panX": -20
+        "panX": -14
       }
     },
     "baseStats": {
@@ -114,9 +114,9 @@
         "preset": "carnival_stage",
         "durationMs": 1120,
         "fadeOutMs": 380,
-        "startScale": 1.2,
+        "startScale": 1.08,
         "endScale": 1.0,
-        "panX": 16
+        "panX": 12
       }
     },
     "baseStats": {

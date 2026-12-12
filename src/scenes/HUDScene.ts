@@ -1058,19 +1058,12 @@ export class HUDScene extends Phaser.Scene {
           ? c2d.createLinearGradient(0, 0, 256, 0)
           : c2d.createLinearGradient(256, 0, 0, 0);
 
-      if (textSide === 'left') {
-        grad.addColorStop(0.0, `rgba(${col.red},${col.green},${col.blue},0.50)`);
-        grad.addColorStop(0.26, `rgba(${col.red},${col.green},${col.blue},0.34)`);
-        grad.addColorStop(0.46, `rgba(${col.red},${col.green},${col.blue},0.12)`);
-        grad.addColorStop(0.62, `rgba(${col.red},${col.green},${col.blue},0)`);
-        grad.addColorStop(1.0, `rgba(${col.red},${col.green},${col.blue},0)`);
-      } else {
-        grad.addColorStop(0.0, `rgba(${col.red},${col.green},${col.blue},0.42)`);
-        grad.addColorStop(0.26, `rgba(${col.red},${col.green},${col.blue},0.24)`);
-        grad.addColorStop(0.46, `rgba(${col.red},${col.green},${col.blue},0.08)`);
-        grad.addColorStop(0.62, `rgba(${col.red},${col.green},${col.blue},0)`);
-        grad.addColorStop(1.0, `rgba(${col.red},${col.green},${col.blue},0)`);
-      }
+      grad.addColorStop(0.0, `rgba(${col.red},${col.green},${col.blue},1.0)`);
+      grad.addColorStop(0.24, `rgba(${col.red},${col.green},${col.blue},0.96)`);
+      grad.addColorStop(0.42, `rgba(${col.red},${col.green},${col.blue},0.42)`);
+      grad.addColorStop(0.58, `rgba(${col.red},${col.green},${col.blue},0.08)`);
+      grad.addColorStop(0.68, `rgba(${col.red},${col.green},${col.blue},0)`);
+      grad.addColorStop(1.0, `rgba(${col.red},${col.green},${col.blue},0)`);
 
       c2d.fillStyle = grad;
       c2d.fillRect(0, 0, 256, 8);
@@ -1094,8 +1087,8 @@ export class HUDScene extends Phaser.Scene {
 
     const w = this.scale.width;
     const h = this.scale.height;
-    const cy = h * 0.44;
-    const bandH = Math.min(220, Math.round(h * 0.44));
+    const cy = Math.round(h * 0.45);
+    const bandH = Math.round(Phaser.Math.Clamp(h * 0.44, 240, 320));
     const vpScale = Math.min(1, h / 640);
 
     const bgNum = hexToNumber(theme.bgColor);
@@ -1123,11 +1116,21 @@ export class HUDScene extends Phaser.Scene {
     maskGfx.fillRect(0, cy - bandH / 2, w, bandH);
     const bandMask = maskGfx.createGeometryMask();
 
+    const isLeftText = theme.textSide === 'left';
+    const heightScale = bandH / 360;
+    const coverScale = (w + Math.abs(panX) * 2 + 16) / 1280;
+
     let art: Phaser.GameObjects.Image | null = null;
     let baseArtScale = 1;
+    let artEndX = w / 2 + panX;
     if (this.textures.exists(textureKey)) {
-      art = this.add.image(w / 2, cy, textureKey);
-      baseArtScale = Math.max((w + Math.abs(panX) * 2 + 16) / 1280, bandH / 360);
+      baseArtScale = Math.min(coverScale, heightScale * 1.12);
+      const displayedEndW = 1280 * baseArtScale * endScale;
+      artEndX = isLeftText
+        ? Math.max(w / 2, w - displayedEndW / 2 + Math.abs(panX) + 6)
+        : Math.min(w / 2, displayedEndW / 2 - Math.abs(panX) - 6);
+      const artStartX = artEndX - panX;
+      art = this.add.image(artStartX, cy, textureKey);
       art.setScale(baseArtScale * startScale);
       art.setMask(bandMask);
       bandItems.push(art);
@@ -1149,8 +1152,7 @@ export class HUDScene extends Phaser.Scene {
       bandItems.push(videoObj);
     }
 
-    const isLeftText = theme.textSide === 'left';
-    const textX = Math.round(w * (isLeftText ? 0.29 : 0.7));
+    const textX = Math.round(w * (isLeftText ? 0.26 : 0.72));
     const gradKey = this.ensureCutinGradientTexture(theme.bgColor, theme.textSide);
     const scrim = this.add.image(w / 2, cy, gradKey).setDisplaySize(w + 80, bandH);
     bandItems.push(scrim);
@@ -1193,12 +1195,12 @@ export class HUDScene extends Phaser.Scene {
     const fgKey = payload.foregroundKey ?? motion.foregroundKey;
     if (fgKey && this.textures.exists(fgKey)) {
       const fgImg = this.add
-        .image(w / 2, cy, fgKey)
-        .setScale(Math.max(w / 1280, bandH / 360) * 1.04);
+        .image(art ? artEndX : w / 2, cy, fgKey)
+        .setScale((art ? baseArtScale : Math.max(w / 1280, bandH / 360)) * 1.04);
       overflowContainer.add(fgImg);
       this.tweens.add({
         targets: fgImg,
-        scale: fgImg.scaleX * 1.08,
+        scale: fgImg.scaleX * 1.06,
         y: cy - 6,
         duration: Math.max(400, durationMs - fadeOutMs),
         ease: 'Sine.easeOut',
@@ -1407,7 +1409,7 @@ export class HUDScene extends Phaser.Scene {
           this.tweens.add({
             targets: art,
             scale: baseArtScale * endScale,
-            x: w / 2 + panX,
+            x: artEndX,
             duration: Math.max(350, activeMs + fadeOutMs * 0.5),
             ease: 'Cubic.easeOut',
           });
@@ -1421,11 +1423,11 @@ export class HUDScene extends Phaser.Scene {
             this.tweens.killTweensOf(cutinArt);
             cutinArt.setTexture(phase2TargetKey);
             const curScale = cutinArt.scaleX;
-            cutinArt.setScale(curScale * 1.045);
+            cutinArt.setScale(curScale * 1.035);
             this.tweens.add({
               targets: cutinArt,
               scale: baseArtScale * endScale,
-              x: w / 2 + panX,
+              x: artEndX,
               duration: Math.max(260, activeMs - settleDelay + fadeOutMs * 0.5),
               ease: 'Cubic.easeOut',
             });

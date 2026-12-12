@@ -23,7 +23,8 @@ export class InputManager {
   private virtualMoveX = 0;
   private attackHeldVirtual = false;
   private skill1HeldVirtual = false;
-  private attackHoldStart = 0;
+  private attackWasHeld = false;
+  private attackHoldStartMs = 0;
   private attackHoldTriggered = false;
   private buffer: BufferedAction[] = [];
   private readonly BUFFER_WINDOW_MS = 220;
@@ -70,18 +71,25 @@ export class InputManager {
         b.expiresAt = now + this.BUFFER_WINDOW_MS;
       }
     }
-    if (this.attackHeldVirtual && this.attackHoldStart < 0) {
-      this.attackHoldStart = now;
+
+    const isAttackHeld =
+      this.attackHeldVirtual || this.keys.attack.some((k) => k.isDown);
+    if (isAttackHeld) {
+      if (!this.attackWasHeld) {
+        this.attackWasHeld = true;
+        this.attackHoldStartMs = performance.now();
+        this.attackHoldTriggered = false;
+      }
+    } else {
+      this.attackWasHeld = false;
+      this.attackHoldStartMs = 0;
+      this.attackHoldTriggered = false;
     }
 
     const checkJustDown = (list: Phaser.Input.Keyboard.Key[], action: ActionName) => {
       for (const k of list) {
         if (Phaser.Input.Keyboard.JustDown(k)) {
           this.pushAction(action, now);
-          if (action === 'attack') {
-            this.attackHoldStart = now;
-            this.attackHoldTriggered = false;
-          }
         }
       }
     };
@@ -109,8 +117,6 @@ export class InputManager {
     });
     if (action === 'attack') {
       this.attackHeldVirtual = true;
-      this.attackHoldStart = -1;
-      this.attackHoldTriggered = false;
     } else if (action === 'skill1') {
       this.skill1HeldVirtual = true;
     }
@@ -136,14 +142,22 @@ export class InputManager {
     return Math.abs(this.virtualMoveX) > 0.15 ? this.virtualMoveX : 0;
   }
 
-  public isHeavyAttackTriggered(now: number): boolean {
+  public isHeavyAttackTriggered(_now: number): boolean {
     const isHeld =
       this.attackHeldVirtual || this.keys.attack.some((k) => k.isDown);
     if (!isHeld) {
+      this.attackWasHeld = false;
+      this.attackHoldStartMs = 0;
       this.attackHoldTriggered = false;
       return false;
     }
-    if (!this.attackHoldTriggered && now - this.attackHoldStart >= 350) {
+    const wallNow = performance.now();
+    if (!this.attackWasHeld) {
+      this.attackWasHeld = true;
+      this.attackHoldStartMs = wallNow;
+      this.attackHoldTriggered = false;
+    }
+    if (!this.attackHoldTriggered && wallNow - this.attackHoldStartMs >= 300) {
       this.attackHoldTriggered = true;
       return true;
     }
