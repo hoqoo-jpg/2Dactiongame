@@ -324,15 +324,125 @@ def split_strip_into_poses(rgba: Image.Image, num_frames: int) -> list[Image.Ima
         if lo >= hi:
             lo, hi = target["minx"] + span // 3, target["minx"] + (2 * span) // 3
 
-        col_counts: dict[int, int] = {}
-        for px_x, _ in target["pts"]:
+        target_set = set(target["pts"])
+        band_w = hi - lo + 1
+        opaque = bytearray(band_w * h)
+        for px_x, px_y in target["pts"]:
             if lo <= px_x <= hi:
-                col_counts[px_x] = col_counts.get(px_x, 0) + 1
-        best_x = min(range(lo, hi + 1), key=lambda x: (col_counts.get(x, 0), abs(x - expected)))
+                opaque[px_y * band_w + (px_x - lo)] = 1
 
-        left_pts = [p for p in target["pts"] if p[0] < best_x]
-        right_pts = [p for p in target["pts"] if p[0] >= best_x]
-        sub_comps = _extract_components(left_pts, w, h) + _extract_components(right_pts, w, h)
+        INF = 10**9
+        total = band_w * h
+        dist = [INF] * total
+        parent = [-1] * total
+        dq: deque[int] = deque()
+        seeds = sorted(range(lo, hi + 1), key=lambda sx: abs(sx - expected))
+        for want_cost in (0, 1):
+            for sx in seeds:
+                lx = sx - lo
+                if opaque[lx] == want_cost:
+                    dist[lx] = want_cost
+                    dq.append(lx)
+
+        best_end = -1
+        while dq:
+            u = dq.popleft()
+            du = dist[u]
+            uy = u // band_w
+            if uy == h - 1:
+                best_end = u
+                break
+            ux = u - uy * band_w
+            # Strict 4-connected seam separates 8-connected components without diagonal leaks
+            if uy + 1 < h:
+                v = u + band_w
+                w_cost = opaque[v]
+                nc = du + w_cost
+                if nc < dist[v]:
+                    dist[v] = nc
+                    parent[v] = u
+                    if w_cost == 0:
+                        dq.appendleft(v)
+                    else:
+                        dq.append(v)
+            if ux > 0:
+                v = u - 1
+                w_cost = opaque[v]
+                nc = du + w_cost
+                if nc < dist[v]:
+                    dist[v] = nc
+                    parent[v] = u
+                    if w_cost == 0:
+                        dq.appendleft(v)
+                    else:
+                        dq.append(v)
+            if ux + 1 < band_w:
+                v = u + 1
+                w_cost = opaque[v]
+                nc = du + w_cost
+                if nc < dist[v]:
+                    dist[v] = nc
+                    parent[v] = u
+                    if w_cost == 0:
+                        dq.appendleft(v)
+                    else:
+                        dq.append(v)
+            if uy > 0:
+                v = u - band_w
+                w_cost = opaque[v]
+                nc = du + w_cost
+                if nc < dist[v]:
+                    dist[v] = nc
+                    parent[v] = u
+                    if w_cost == 0:
+                        dq.appendleft(v)
+                    else:
+                        dq.append(v)
+
+        sub_comps: list[dict] = []
+        cut_pts: list[tuple[int, int]] = []
+        if best_end != -1:
+            seam_pts: list[tuple[int, int]] = []
+            cur = best_end
+            while cur != -1:
+                seam_pts.append((lo + (cur % band_w), cur // band_w))
+                cur = parent[cur]
+            cut_pts = [p for p in seam_pts if p in target_set]
+            cut_set = set(cut_pts)
+            remaining_pts = [p for p in target["pts"] if p not in cut_set]
+            sub_comps = _extract_components(remaining_pts, w, h)
+
+        large_subs = [sc for sc in sub_comps if sc["cnt"] >= 2500]
+        if len(large_subs) >= 2:
+            if cut_pts:
+                # Re-attach removed bridge pixels to the nearest large sub-component
+                samples: list[tuple[dict, list[tuple[int, int]]]] = []
+                for sc in large_subs:
+                    step = max(1, len(sc["pts"]) // 800)
+                    samples.append((sc, sc["pts"][::step]))
+                for px_x, px_y in cut_pts:
+                    best_sc = min(
+                        samples,
+                        key=lambda item: min((px_x - sx) ** 2 + (px_y - sy) ** 2 for sx, sy in item[1]),
+                    )[0]
+                    best_sc["pts"].append((px_x, px_y))
+                for sc in large_subs:
+                    sc["cnt"] = len(sc["pts"])
+                    sc["minx"] = min(p[0] for p in sc["pts"])
+                    sc["maxx"] = max(p[0] for p in sc["pts"])
+                    sc["miny"] = min(p[1] for p in sc["pts"])
+                    sc["maxy"] = max(p[1] for p in sc["pts"])
+                    sc["cx"] = sum(p[0] for p in sc["pts"]) / sc["cnt"]
+        else:
+            col_counts: dict[int, int] = {}
+            for px_x, _ in target["pts"]:
+                if lo <= px_x <= hi:
+                    col_counts[px_x] = col_counts.get(px_x, 0) + 1
+            best_x = min(range(lo, hi + 1), key=lambda x: (col_counts.get(x, 0), abs(x - expected)))
+            left_pts = [p for p in target["pts"] if p[0] < best_x]
+            right_pts = [p for p in target["pts"] if p[0] >= best_x]
+            sub_comps = _extract_components(left_pts, w, h) + _extract_components(right_pts, w, h)
+
         sub_comps.sort(key=lambda c: c["cnt"], reverse=True)
         for sc in sub_comps:
             if sc["cnt"] >= 2500:

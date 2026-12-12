@@ -75,7 +75,7 @@
     "skills": {
       "skill1CdMs": 6000,
       "skill2CdMs": 12000,
-      "immortalDurationMs": 8000,
+      "immortalDurationMs": 10000,
       "dashCdMs": 550
     },
     "animTimings": {

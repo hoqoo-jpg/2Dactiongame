@@ -4,10 +4,10 @@ Generate pixel-synced white-hair 曇體仙身 atlas (sprite-sheet-immortal-alpha
 from Qingxiao's normal sprite-sheet-alpha.png using pure Pillow + colorsys + bisect (no numpy).
 
 Automatically samples HSV (H, S, V) quantile curves from native white-hair Row 9 (skill2)
-and Row 10 (ult) of sprite-sheet-immortal-alpha.png and matches:
+of sprite-sheet-immortal-alpha.png and matches:
   1) Sky-blue hair band (192..254 deg) -> native silver-white hair shading & tint
   2) Teal/jade dress & ribbon band (158..192 deg) -> native deeper jade-teal shading contrast
-while preserving warm skin tones, gold accents, dark ink lineart, and untouched native Rows 9 & 10.
+while preserving warm skin tones, gold accents, dark ink lineart, dark-wood Guqin, and untouched native Row 9.
 """
 
 from __future__ import annotations
@@ -23,8 +23,7 @@ DST_ATLAS = ROOT / "public" / "assets" / "characters" / "qingxiao" / "sprite-she
 
 ROW_H = 256
 NATIVE_SKILL2_Y0 = 9 * ROW_H   # 2304
-NATIVE_ULT_Y0 = 10 * ROW_H     # 2560
-NATIVE_ULT_Y1 = 11 * ROW_H     # 2816
+NATIVE_SKILL2_Y1 = 10 * ROW_H  # 2560
 
 
 def _smoothstep(edge0: float, edge1: float, x: float) -> float:
@@ -35,7 +34,7 @@ def _smoothstep(edge0: float, edge1: float, x: float) -> float:
 
 
 def _is_native_row(y: int) -> bool:
-    return NATIVE_SKILL2_Y0 <= y < NATIVE_ULT_Y1
+    return NATIVE_SKILL2_Y0 <= y < NATIVE_SKILL2_Y1
 
 
 def _build_cdf_lut(src_vals: list[float], dst_vals: list[float], bins: int = 256) -> list[float]:
@@ -114,22 +113,21 @@ def convert_with_quantile_transfer(src_path: Path, dst_path: Path) -> None:
     if dst_ref.size != (w, h):
         raise ValueError(f"Atlas size mismatch: src={src_im.size}, dst={dst_ref.size}")
 
-    # Preserve untouched native Row 9 (skill2) and Row 10 (ult)
-    native_row9 = dst_ref.crop((0, NATIVE_SKILL2_Y0, w, NATIVE_ULT_Y0))
-    native_row10 = dst_ref.crop((0, NATIVE_ULT_Y0, w, NATIVE_ULT_Y1))
+    # Preserve untouched native Row 9 (skill2)
+    native_row9 = dst_ref.crop((0, NATIVE_SKILL2_Y0, w, NATIVE_SKILL2_Y1))
 
     src_px = src_im.load()
     ref_px = dst_ref.load()
     assert src_px is not None and ref_px is not None
 
-    # 1. Sample native silver-white hair & teal dress/ribbon distributions from Rows 9 & 10
+    # 1. Sample native silver-white hair & teal dress/ribbon distributions from Row 9
     dst_hair_h: list[float] = []
     dst_hair_s: list[float] = []
     dst_hair_v: list[float] = []
     dst_teal_s: list[float] = []
     dst_teal_v: list[float] = []
 
-    for y in range(NATIVE_SKILL2_Y0, NATIVE_ULT_Y1):
+    for y in range(NATIVE_SKILL2_Y0, NATIVE_SKILL2_Y1):
         for x in range(w):
             r, g, b, a = ref_px[x, y]
             if a <= 120:
@@ -248,9 +246,8 @@ def convert_with_quantile_transfer(src_path: Path, dst_path: Path) -> None:
                 )
                 teal_converted += 1
 
-    # 4. Splice preserved native Rows 9 & 10 cleanly
+    # 4. Splice preserved native Row 9 cleanly
     out_im.paste(native_row9, (0, NATIVE_SKILL2_Y0))
-    out_im.paste(native_row10, (0, NATIVE_ULT_Y0))
     out_im.save(dst_path, "PNG")
 
     print(
@@ -258,11 +255,11 @@ def convert_with_quantile_transfer(src_path: Path, dst_path: Path) -> None:
         f"hair px={hair_converted}, teal px={teal_converted}"
     )
 
-    # Quantitative verification comparing transferred rows against native Rows 9 & 10
+    # Quantitative verification comparing transferred rows against native Row 9
     row0 = _sample_stats(out_im, 0, ROW_H)
     row4 = _sample_stats(out_im, 4 * ROW_H, 5 * ROW_H)
-    nat = _sample_stats(out_im, NATIVE_SKILL2_Y0, NATIVE_ULT_Y1)
-    for label, stats in [("Row 0 (idle)", row0), ("Row 4 (atk1)", row4), ("Rows 9-10 (native)", nat)]:
+    nat = _sample_stats(out_im, NATIVE_SKILL2_Y0, NATIVE_SKILL2_Y1)
+    for label, stats in [("Row 0 (idle)", row0), ("Row 4 (atk1)", row4), ("Row 9 (native)", nat)]:
         hh, hs, hv, hc = stats["hair"]
         th, ts, tv, tc = stats["teal"]
         print(

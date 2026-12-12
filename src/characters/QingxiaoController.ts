@@ -25,6 +25,7 @@ export class QingxiaoController implements CharacterController {
   private immortalFxActive = false;
   private immortalMoteTimer = 0;
   private playingTianJunFinisher = false;
+  private pendingImmortalTransform = false;
   private gentleHoverUntil = 0;
   private gentleHoverOffsetY = 72;
 
@@ -54,11 +55,13 @@ export class QingxiaoController implements CharacterController {
     this.attackComboStep = 0;
     this.airComboStep = 0;
     this.playingTianJunFinisher = false;
+    this.pendingImmortalTransform = false;
     this.gentleHoverUntil = 0;
   }
 
   public onExitActive(ctx: CharacterContext, _now: number): void {
     this.playingTianJunFinisher = false;
+    this.pendingImmortalTransform = false;
     this.gentleHoverUntil = 0;
     ctx.setHeroForm('base');
     this.surfSword?.setVisible(false);
@@ -130,11 +133,13 @@ export class QingxiaoController implements CharacterController {
   }
 
   public onHeavyAttack(ctx: CharacterContext, now: number, onFloor: boolean): void {
-    if (now < this.spiritActiveUntil) {
-      this.performTianJunFinisher(ctx);
-      return;
-    }
-    if (this.qinHeart >= 100 && this.swordSoul >= 100) {
+    const inImmortal = now < this.spiritActiveUntil;
+    if (inImmortal) {
+      if (this.heartSwordIntent >= 100) {
+        this.performTianJunFinisher(ctx);
+        return;
+      }
+    } else if (this.qinHeart >= 100 && this.swordSoul >= 100) {
       this.performSkill2(ctx, now);
       return;
     }
@@ -145,6 +150,7 @@ export class QingxiaoController implements CharacterController {
     ctx.soundMgr.playSlash(4);
     const tqMult = this.consumeTianQingMultiplier(ctx);
 
+    let hit = false;
     if (onFloor) {
       // 踏劍升空
       ctx.playerBody.setVelocityY(-560);
@@ -152,13 +158,17 @@ export class QingxiaoController implements CharacterController {
       ctx.setLowGravityUntil(ctx.scene.time.now + 500);
       this.spawnJadeInkSlash(ctx, ctx.playerX + ctx.facing * 60, ctx.playerCenterY - 24, 0x22d3ee, 1.35, -30);
       ctx.spawnRingVfx(ctx.playerX, ctx.playerBottomY - 10, 0x5eead4);
-      ctx.checkMeleeHit(155, Math.round(68 * tqMult), 28, ctx.facing * 85, -450, 75);
+      hit = ctx.checkMeleeHit(155, Math.round(68 * tqMult), 28, ctx.facing * 85, -450, 75);
     } else {
       // 凌空墜劍
       ctx.setLowGravityUntil(0);
       ctx.playerBody.setVelocityY(820);
       this.spawnJadeInkSlash(ctx, ctx.playerX, ctx.playerCenterY + 24, 0xfef08a, 1.45, 90);
-      ctx.checkMeleeHit(165, Math.round(82 * tqMult), 34, ctx.facing * 160, 140, 75);
+      hit = ctx.checkMeleeHit(165, Math.round(82 * tqMult), 34, ctx.facing * 160, 140, 75);
+    }
+
+    if (hit && inImmortal) {
+      this.heartSwordIntent = Math.min(100, this.heartSwordIntent + 20);
     }
 
     ctx.scene.time.delayedCall(340, () => {
@@ -184,7 +194,11 @@ export class QingxiaoController implements CharacterController {
 
     const hit = ctx.checkMeleeHit(210, 74, 26, ctx.facing * 180, -120, 75);
     if (hit) {
-      this.swordSoul = Math.min(100, this.swordSoul + 30);
+      if (now < this.spiritActiveUntil) {
+        this.heartSwordIntent = Math.min(100, this.heartSwordIntent + 35);
+      } else {
+        this.swordSoul = Math.min(100, this.swordSoul + 30);
+      }
     }
 
     ctx.scene.time.delayedCall(240, () => {
@@ -202,6 +216,7 @@ export class QingxiaoController implements CharacterController {
     ctx.setDashing(true);
     ctx.resetGhostTimer();
 
+    const inImmortal = now < this.spiritActiveUntil;
     const isLingXiao =
       !onFloor ||
       (now <= this.attackComboWindowUntil &&
@@ -231,9 +246,10 @@ export class QingxiaoController implements CharacterController {
             if (
               ctx.checkMeleeHit(185, 68, 22, ctx.facing * 160, -340, 60, (enemy) =>
                 enemy.addMindLock(1)
-              )
+              ) &&
+              !inImmortal
             ) {
-              this.swordSoul = Math.min(100, this.swordSoul + 25);
+              this.swordSoul = Math.min(100, this.swordSoul + 30);
             }
           } else {
             ctx.emitBanner('浮聲一剎・行罰');
@@ -243,9 +259,10 @@ export class QingxiaoController implements CharacterController {
             if (
               ctx.checkMeleeHit(195, 62, 22, ctx.facing * 200, -90, 55, (enemy) =>
                 enemy.addMindLock(1)
-              )
+              ) &&
+              !inImmortal
             ) {
-              this.qinHeart = Math.min(100, this.qinHeart + 25);
+              this.qinHeart = Math.min(100, this.qinHeart + 45);
             }
           }
 
@@ -264,7 +281,7 @@ export class QingxiaoController implements CharacterController {
                 arrayY + o.oy,
                 ctx.facing * 600,
                 0,
-                true,
+                inImmortal,
                 42,
                 12,
                 35,
@@ -288,12 +305,17 @@ export class QingxiaoController implements CharacterController {
 
   public onSkill2(ctx: CharacterContext, now: number): void {
     if (now < this.spiritActiveUntil) {
-      this.performTianJunFinisher(ctx);
+      if (this.heartSwordIntent >= 100) {
+        this.performTianJunFinisher(ctx);
+      } else {
+        ctx.emitBanner(`心劍意未滿（${this.heartSwordIntent}/100，普攻／閃避反擊積蓄）`);
+      }
       return;
     }
-    const dualReady = this.qinHeart >= 100 && this.swordSoul >= 100;
-    if (dualReady || now >= ctx.s2ReadyAt) {
+    if (this.qinHeart >= 100 && this.swordSoul >= 100) {
       this.performSkill2(ctx, now);
+    } else {
+      ctx.emitBanner(`琴心(${this.qinHeart})／劍韻(${this.swordSoul}) 需皆滿 100 才可結仙身`);
     }
   }
 
@@ -534,6 +556,7 @@ export class QingxiaoController implements CharacterController {
   }
 
   public onOutro(ctx: CharacterContext, _now: number): void {
+    this.pendingImmortalTransform = false;
     this.spiritActiveUntil = 0;
     this.heartSwordIntent = 0;
     ctx.autoFaceNearestEnemy();
@@ -549,7 +572,6 @@ export class QingxiaoController implements CharacterController {
     const themeColor = hexToNumber(ctx.config.hud.themeColor);
     const accentColor = hexToNumber(ctx.config.hud.accentColor);
     const s1RemainMs = Math.max(0, ctx.s1ReadyAt - now);
-    const s2RemainMs = Math.max(0, ctx.s2ReadyAt - now);
     const spiritRemainMs = Math.max(0, this.spiritActiveUntil - now);
     const inImmortal = spiritRemainMs > 0;
     const dualReady = this.qinHeart >= 100 && this.swordSoul >= 100;
@@ -582,7 +604,7 @@ export class QingxiaoController implements CharacterController {
         strokeColor: 0xfef08a,
         displayText:
           this.heartSwordIntent >= 100
-            ? '心劍意滿！按 蕩煞 / 長按斬 施放天鈞蕩煞'
+            ? '心劍意滿！按 天鈞 / 長按斬 施放弦音碎玉'
             : `曇體仙身 ${(spiritRemainMs / 1000).toFixed(1)}s  |  心劍意 ${this.heartSwordIntent}/100`,
       },
       statusBadge: {
@@ -607,15 +629,13 @@ export class QingxiaoController implements CharacterController {
         skill2Label: inImmortal ? ctx.config.hud.skill2ActiveLabel : ctx.config.hud.skill2Label,
         skill2SubText: inImmortal
           ? this.heartSwordIntent >= 100
-            ? 'READY'
-            : `${(spiritRemainMs / 1000).toFixed(0)}s`
+            ? '天鈞!'
+            : `心意${this.heartSwordIntent}`
           : dualReady
-            ? '滿槽!'
-            : s2RemainMs > 0
-              ? `${(s2RemainMs / 1000).toFixed(1)}s`
-              : '',
-        skill2Highlight: inImmortal || dualReady,
-        skill2Ready: inImmortal || dualReady || s2RemainMs <= 0,
+            ? '變身!'
+            : `${Math.min(this.qinHeart, this.swordSoul)}%`,
+        skill2Highlight: inImmortal ? this.heartSwordIntent >= 100 : dualReady,
+        skill2Ready: inImmortal ? this.heartSwordIntent >= 100 : dualReady,
         ultLabel: ctx.config.hud.ultLabel,
       },
     };
@@ -721,7 +741,10 @@ export class QingxiaoController implements CharacterController {
 
           if (hit) {
             if (inImmortal) {
-              this.heartSwordIntent = Math.min(100, this.heartSwordIntent + 25);
+              this.heartSwordIntent = Math.min(
+                100,
+                this.heartSwordIntent + (isFinisher ? 30 : 20)
+              );
             } else if (isHiddenSword) {
               this.qinHeart = Math.min(100, this.qinHeart + (isFinisher ? 35 : 25));
             } else {
@@ -778,7 +801,12 @@ export class QingxiaoController implements CharacterController {
               tough,
               30,
               0x7dd3fc,
-              0.28
+              0.28,
+              () => {
+                if (ctx.scene.scene.isActive() && ctx.scene.time.now < this.spiritActiveUntil) {
+                  this.heartSwordIntent = Math.min(100, this.heartSwordIntent + 20);
+                }
+              }
             );
           } else {
             if (step === 2) {
@@ -790,7 +818,7 @@ export class QingxiaoController implements CharacterController {
             const hit = ctx.checkMeleeHit(160, dmg, tough, ctx.facing * 80, -140, 35);
             if (hit) {
               if (inImmortal) {
-                this.heartSwordIntent = Math.min(100, this.heartSwordIntent + 25);
+                this.heartSwordIntent = Math.min(100, this.heartSwordIntent + 20);
               } else {
                 this.swordSoul = Math.min(100, this.swordSoul + 20);
               }
@@ -813,11 +841,12 @@ export class QingxiaoController implements CharacterController {
     this.swordSoul = 0;
     this.heartSwordIntent = 0;
     this.playingTianJunFinisher = false;
+    this.pendingImmortalTransform = true;
     ctx.setS2ReadyAt(now + ctx.s2CooldownMs);
-    this.spiritActiveUntil = now + 8000;
+    const immortalMs = ctx.config.skills.immortalDurationMs || 10000;
     this.gentleHoverOffsetY = 58;
     this.gentleHoverUntil = now + 520;
-    ctx.setHeroForm('alt');
+    ctx.setHeroForm('base');
     ctx.setAttacking(true);
     ctx.setInvulnerable(true);
     ctx.playerBody.setVelocity(0, -140);
@@ -831,12 +860,39 @@ export class QingxiaoController implements CharacterController {
     const releaseSkill2 = () => {
       if (unlocked) return;
       unlocked = true;
+      this.pendingImmortalTransform = false;
       if (!this.playingTianJunFinisher) {
         this.gentleHoverUntil = 0;
         ctx.setAttacking(false);
         ctx.setInvulnerable(false);
       }
     };
+
+    // Activate Blue-hair Row 9 F1 hover gather first before transforming into Immortal alt
+    ctx.setHeroStaticFrame('skill2', 1);
+    ctx.soundMgr.playSwordSummon();
+    this.spawnGuqinStringsVfx(ctx, ctx.playerX, ctx.playerCenterY - 10);
+    ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY, 0x34d399);
+
+    ctx.scene.time.delayedCall(160, () => {
+      if (!ctx.scene.scene.isActive() || this.playingTianJunFinisher || !this.pendingImmortalTransform) return;
+      this.pendingImmortalTransform = false;
+      this.spiritActiveUntil = ctx.scene.time.now + immortalMs;
+      ctx.setHeroForm('alt');
+      ctx.setHeroStaticFrame('skill2', 2);
+      ctx.scene.cameras.main.flash(140, 200, 250, 255);
+      ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY, 0xfef08a, 1.45);
+      ctx.scene.cameras.main.shake(120, 0.006);
+      ctx.checkMeleeHit(230, Math.round(75 * tqMult), 28, ctx.facing * 150, -240, 65, (enemy) =>
+        enemy.addMindLock(3)
+      );
+      this.ensureSpiritOrb(ctx);
+    });
+
+    ctx.scene.time.delayedCall(360, () => {
+      if (!ctx.scene.scene.isActive() || this.playingTianJunFinisher) return;
+      ctx.setHeroStaticFrame('skill2', 3);
+    });
 
     ctx.scene.time.delayedCall(520, () => {
       if (!ctx.scene.scene.isActive() || this.playingTianJunFinisher) return;
@@ -845,32 +901,6 @@ export class QingxiaoController implements CharacterController {
         ctx.playHeroAnim('idle', -1);
       }
     });
-
-    ctx.playHeroAnim(
-      'skill2',
-      0,
-      {
-        1: () => {
-          ctx.soundMgr.playSwordSummon();
-          this.spawnGuqinStringsVfx(ctx, ctx.playerX, ctx.playerCenterY - 10);
-          ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY, 0x34d399);
-        },
-        2: () => {
-          ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY, 0xfef08a);
-          ctx.scene.cameras.main.shake(120, 0.006);
-          if (
-            ctx.checkMeleeHit(230, Math.round(75 * tqMult), 28, ctx.facing * 150, -240, 65, (enemy) =>
-              enemy.addMindLock(3)
-            )
-          ) {
-            // MindLock applied per hit enemy
-          }
-          this.ensureSpiritOrb(ctx);
-          this.fireSpiritCompanionSword(ctx);
-        },
-      },
-      releaseSkill2
-    );
   }
 
   private performTianJunFinisher(ctx: CharacterContext): void {
@@ -894,8 +924,8 @@ export class QingxiaoController implements CharacterController {
       return target ? target.sprite.x : ctx.playerX + ctx.facing * 200;
     };
 
-    // Beat 1 (0-480ms): Light mid-air hover + guqin plucking + ground resonance array
-    ctx.setHeroStaticFrame('atk4', 0);
+    // Beat 1 (0-480ms): Light mid-air hover + physical dark-wood Guqin F0/F1 + ground resonance array
+    ctx.setHeroStaticFrame('skill2', 0);
     ctx.soundMgr.playSwordSummon();
     this.spawnGuqinStringsVfx(ctx, ctx.playerX + ctx.facing * 28, ctx.playerCenterY - 6);
     ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY + 26, 0x5eead4, 1.35);
@@ -903,7 +933,7 @@ export class QingxiaoController implements CharacterController {
 
     ctx.scene.time.delayedCall(140, () => {
       if (!ctx.scene.scene.isActive() || !this.playingTianJunFinisher) return;
-      ctx.setHeroStaticFrame('atk4', 1);
+      ctx.setHeroStaticFrame('skill2', 1);
       ctx.soundMgr.playSwordSummon();
       this.spawnGuqinStringsVfx(ctx, ctx.playerX + ctx.facing * 32, ctx.playerCenterY - 12);
       ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY - 6, 0x7dd3fc, 1.45);
@@ -946,7 +976,6 @@ export class QingxiaoController implements CharacterController {
 
     ctx.scene.time.delayedCall(340, () => {
       if (!ctx.scene.scene.isActive() || !this.playingTianJunFinisher) return;
-      ctx.setHeroStaticFrame('atk4', 2);
       const tx = getTargetX();
       ctx.spawnHitSpark(tx, ctx.groundY - 12, ctx.facing, true, {
         primary: 0x5eead4,
@@ -954,11 +983,11 @@ export class QingxiaoController implements CharacterController {
       });
     });
 
-    // Beat 2 (520ms): Upward earth-piercing giant crystal sword directly beneath the enemy's feet
+    // Beat 2 (520ms): Skyward Yunlang raise F2 + earth-piercing giant crystal sword beneath enemy feet
     ctx.scene.time.delayedCall(520, () => {
       if (!ctx.scene.scene.isActive() || !this.playingTianJunFinisher) return;
       const eruptX = getTargetX();
-      ctx.setHeroStaticFrame('skill2', 1);
+      ctx.setHeroStaticFrame('skill2', 2);
       ctx.soundMgr.playUltimate();
       this.spawnUpwardKunYuSword(ctx, eruptX);
 
@@ -983,18 +1012,13 @@ export class QingxiaoController implements CharacterController {
       });
     });
 
-    ctx.scene.time.delayedCall(820, () => {
-      if (!ctx.scene.scene.isActive() || !this.playingTianJunFinisher) return;
-      ctx.setHeroStaticFrame('skill2', 2);
-    });
-
-    // Beat 3 (1040-1240ms): Release hover and restore base form & input cleanly
-    ctx.scene.time.delayedCall(1040, () => {
+    // Beat 3 (840-1120ms): Calm recovery pose F3 -> release hover and restore base form cleanly
+    ctx.scene.time.delayedCall(840, () => {
       if (!ctx.scene.scene.isActive() || !this.playingTianJunFinisher) return;
       ctx.setHeroStaticFrame('skill2', 3);
     });
 
-    ctx.scene.time.delayedCall(1240, () => {
+    ctx.scene.time.delayedCall(1120, () => {
       this.playingTianJunFinisher = false;
       this.gentleHoverUntil = 0;
       if (ctx.scene.scene.isActive()) {
@@ -1182,7 +1206,8 @@ export class QingxiaoController implements CharacterController {
     toughnessDamage: number,
     hitstopMs: number,
     tint: number,
-    scale: number
+    scale: number,
+    onHit?: Parameters<CharacterContext['spawnProjectile']>[0]['onHit']
   ): void {
     ctx.spawnProjectile({
       textureKey: 'vfx_qingxiao_sword',
@@ -1199,6 +1224,7 @@ export class QingxiaoController implements CharacterController {
       lifeMs: 1100,
       impactRingColor: 0x5eead4,
       hitRingColor: 0x99f6e4,
+      onHit,
     });
   }
 
