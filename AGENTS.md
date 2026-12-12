@@ -5,7 +5,7 @@
 ## 1. 必讀設計文件（Single Source of Truth）
 * [docs/game_design_blueprint.md](docs/game_design_blueprint.md)：9 位角色（2026 原作考據）、4 大實機關卡、6 套敵人 AI 原型、雙陣營分流與路線圖唯一總藍圖。
 * [phaser_3_sprite_gen.md](phaser_3_sprite_gen.md)：Phaser 3 引擎技術規格、養成／圖鑑／成就與資產管線。
-* [docs/qingxiao_skills.md](docs/qingxiao_skills.md) / [docs/huohua_skills.md](docs/huohua_skills.md)：已實裝角色逐幀規格。
+* [docs/qingxiao_skills.md](docs/qingxiao_skills.md) / [docs/huohua_skills.md](docs/huohua_skills.md)：已實裝角色逐幀規格；[docs/chisa_skills.md](docs/chisa_skills.md) / [docs/chisa_sprite_vfx_prompts.md](docs/chisa_sprite_vfx_prompts.md)：千咲待實裝規格與 12 排精靈／VFX 提示詞定稿。
 
 ## 2. 核心防同質化鐵律
 1. **雙陣營分工**：
@@ -29,4 +29,4 @@
 * **精靈圖與 VFX**：角色表維持 `1536×3072` RGBA（`4×12`, 單格 `384×256`）搭配 `aseprite.json`；VFX 使用純黑底 `#000000` RGB PNG（邊緣像素必須為純黑 `0`，4 幀橫條 `1024×256`）配合 `BlendModes.ADD`。本機 Python 圖像腳本使用 **Pillow**（環境未裝 `numpy`）。
 * **建置驗證**：若缺 `node_modules` 先執行 `npm install`，提交前務必通過 `npm run build`（`tsc --noEmit && vite build`，遵守 `strict` 與 `noUnusedLocals` / `noUnusedParameters`）。
 * **跨 Skill 優先權與禁區**：通用模板實戰精華（紅白預警、零 Blur VFX、Boss 三拍進場、7 層視差與平台手感）已改寫並整合進 `2dactiongame-project-guide` 第 9 章；本專案**嚴禁**套用 16-bit 像素風提示詞、`pixelArt: true`、`Scale.FIT`／`640×360`、或額外掛載 DOM `nipplejs`（維持原生 Canvas `createFloatingJoystick`）。
-* **目前進度（2026-12）**：✅ Phase 1–3 全段已完成驗證（雙角色策略架構 ＋ 火花 v4 修復 ＋ 5 種白盒 AI 敵人原型／紅白預警／5 波驗證場，`TestDummyEnemy` 已退役；並實裝手機優先橫屏 HUD、右緣 `⇄` 切人卡、`🧪 測試` 可收合行動端戰鬥測試台 `MobileTestDrawer`、Hitstop/高延遲免疫虛擬觸控緩衝，且已入庫 [銀狼 LV.999 原畫](input/characters/silverwolf_999/base-source.png)）；⏳ 下一步為 Phase 4（第 3 位測試角千咲／飲月／銀狼精靈動畫產出 ＋ Stage 1 夢州視差地圖＆Boss 戰）。
+* **目前進度（2026-12）**：✅ Phase 1–3 全段已完成驗證（雙角色策略架構 ＋ 火花 v4 修復 ＋ 5 種白盒 AI 敵人原型／紅白預警／5 波驗證場，`TestDummyEnemy` 已退役；並實裝手機優先橫屏 HUD、右緣 `⇄` 切人卡、`🧪 測試` 可收合行動端戰鬥測試台 `MobileTestDrawer`、Hitstop/高延遲免疫虛擬觸控緩衝，且已入庫 [銀狼 LV.999 原畫](input/characters/silverwolf_999/base-source.png) 及定案 [千咲原畫](input/characters/chisa/base-source.png)（`0.91×` 曇切比例）與 [千咲招式／精靈規劃書](docs/chisa_skills.md)）；⏳ 下一步為 Phase 4（千咲／飲月／銀狼精靈動畫與 VFX 產出實裝 ＋ Stage 1 夢州視差地圖＆Boss 戰）。
