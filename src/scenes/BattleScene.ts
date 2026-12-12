@@ -20,6 +20,8 @@ import {
   VfxAssetSpec,
   hexToNumber,
 } from '../characters/types';
+import { BattleLaunchData, gameState } from '../core/GameState';
+import { getStageEntry } from '../data/rosterCatalog';
 import rawCharactersData from '../data/characters.json';
 
 const charactersData = rawCharactersData as unknown as CharactersRegistry;
@@ -33,11 +35,16 @@ interface PartyMemberState {
 }
 
 export class BattleScene extends Phaser.Scene {
-  private readonly PARTY_ORDER: CharacterId[] = ['qingxiao', 'huohua'];
+  private PARTY_ORDER: CharacterId[] = ['qingxiao', 'huohua'];
   private activeCharId: CharacterId = 'qingxiao';
+  private stageId = 'stage1_mengzhou';
   private readonly GROUND_Y = 600;
   private readonly BASE_SCALE = 0.65;
   private readonly FEET_ORIGIN_Y = 232 / 256;
+
+  private readonly DASH_MAX_CHARGES = 2;
+  private readonly DASH_RECHARGE_MS = 1100;
+  private readonly DASH_CHAIN_GAP_MS = 240;
 
   private inputManager!: InputManager;
   private soundMgr = new SoundManager();
@@ -86,13 +93,87 @@ export class BattleScene extends Phaser.Scene {
   private s1ReadyAt = 0;
   private s2ReadyAt = 0;
   private dashReadyAt = 0;
+  private dashCharges = 2;
+  private dashRechargeElapsed = 0;
 
   private hitstopUntil = 0;
   private bulletTimeUntil = 0;
   private ghostTimer = 0;
 
+  private battleEnded = false;
+  private battleStartTimeMs = 0;
+  private totalDamageDealt = 0;
+  private maxComboReached = 0;
+  private breakCount = 0;
+  private parryCount = 0;
+  private perfectDodgeCount = 0;
+  private tagSwitchCount = 0;
+  private damageTakenTotal = 0;
+  private wavesClearedCount = 0;
+
   constructor() {
     super('BattleScene');
+  }
+
+  init(data?: BattleLaunchData): void {
+    this.PARTY_ORDER = [...gameState.party];
+    this.activeCharId = this.PARTY_ORDER[0];
+    this.stageId = data?.stageId ?? gameState.selectedStageId ?? 'stage1_mengzhou';
+    const buff = gameState.activeRelayBuff;
+
+    const startEnergy = Math.min(this.maxEnergy, 45 + (buff?.startEnergyBonus ?? 0));
+    const qMax = charactersData.qingxiao.baseStats.maxHp;
+    const hMax = charactersData.huohua.baseStats.maxHp;
+    const qHp = Math.min(qMax, Math.round(qMax * (buff ? 0.78 + buff.healRatio : 1)));
+    const hHp = Math.min(hMax, Math.round(hMax * (buff ? 0.78 + buff.healRatio : 1)));
+
+    this.party = {
+      qingxiao: { hp: qHp, maxHp: qMax, energy: startEnergy, s1ReadyAt: 0, s2ReadyAt: 0 },
+      huohua: { hp: hHp, maxHp: hMax, energy: startEnergy, s1ReadyAt: 0, s2ReadyAt: 0 },
+    };
+
+    const lead = this.party[this.activeCharId];
+    this.hp = lead.hp;
+    this.maxHp = lead.maxHp;
+    this.energy = lead.energy;
+
+    this.combo = 0;
+    this.comboResetTimer = 0;
+    this.facing = 1;
+    this.jumpCount = 0;
+    this.wasOnFloor = true;
+    this.isDashing = false;
+    this.isAttacking = false;
+    this.isHurt = false;
+    this.isInvulnerable = false;
+    this.hurtInvulUntil = 0;
+    this.hurtStunUntil = 0;
+    this.godMode = false;
+    this.lowGravityUntil = 0;
+    this.ultHoverUntil = 0;
+    this.s1ReadyAt = 0;
+    this.s2ReadyAt = 0;
+    this.dashReadyAt = 0;
+    this.dashCharges = this.DASH_MAX_CHARGES;
+    this.dashRechargeElapsed = 0;
+    this.hitstopUntil = 0;
+    this.bulletTimeUntil = 0;
+    this.ghostTimer = 0;
+    this.switchReadyAt = 0;
+    this.outroDmgMult = 1;
+    this.outroBuffUntil = 0;
+    this.outroBuffLabel = '';
+
+    this.battleEnded = false;
+    this.battleStartTimeMs = 0;
+    this.totalDamageDealt = 0;
+    this.maxComboReached = 0;
+    this.breakCount = 0;
+    this.parryCount = 0;
+    this.perfectDodgeCount = 0;
+    this.tagSwitchCount = 0;
+    this.damageTakenTotal = 0;
+    this.wavesClearedCount = 0;
   }
 
   private get charCfg(): CharacterConfig {
@@ -111,10 +192,6 @@ export class BattleScene extends Phaser.Scene {
     return this.charCfg.skills.skill2CdMs;
   }
 
-  private get dashCooldownMs(): number {
-    return this.charCfg.skills.dashCdMs;
-  }
-
   private get playerX(): number {
     return this.playerBody.center.x;
   }
@@ -126,18 +203,28 @@ export class BattleScene extends Phaser.Scene {
   preload(): void {
     for (const id of this.PARTY_ORDER) {
       const assets = charactersData[id].assets;
-      this.load.aseprite(`hero_${id}`, assets.atlasImage, assets.atlasJson);
-      this.load.json(`ase_${id}`, assets.atlasJson);
-      this.load.image(`cutin_${id}_ult`, assets.cutin);
-      if (assets.cutinForeground) {
+      if (!this.textures.exists(`hero_${id}`)) {
+        this.load.aseprite(`hero_${id}`, assets.atlasImage, assets.atlasJson);
+      }
+      if (!this.cache.json.exists(`ase_${id}`)) {
+        this.load.json(`ase_${id}`, assets.atlasJson);
+      }
+      if (!this.textures.exists(`cutin_${id}_ult`)) {
+        this.load.image(`cutin_${id}_ult`, assets.cutin);
+      }
+      if (!this.textures.exists(`portrait_${id}`)) {
+        this.load.image(`portrait_${id}`, `assets/ui/portraits/${id}_bust.png`);
+      }
+      if (assets.cutinForeground && !this.textures.exists(`cutin_${id}_fg`)) {
         this.load.image(`cutin_${id}_fg`, assets.cutinForeground);
       }
-      if (assets.cutinVideo) {
+      if (assets.cutinVideo && !this.cache.video.exists(`cutin_${id}_video`)) {
         this.load.video(`cutin_${id}_video`, assets.cutinVideo, true);
       }
 
       for (const [vfxKey, vfxSpec] of Object.entries(assets.vfx) as Array<[string, VfxAssetSpec]>) {
         const texKey = `vfx_${id}_${vfxKey}`;
+        if (this.textures.exists(texKey)) continue;
         if (vfxSpec.type === 'spritesheet') {
           this.load.spritesheet(texKey, vfxSpec.path, {
             frameWidth: vfxSpec.frameWidth,
@@ -196,6 +283,8 @@ export class BattleScene extends Phaser.Scene {
 
     this.physics.add.collider(this.playerCollider, this.ground);
 
+    this.battleStartTimeMs = this.time.now;
+
     this.waveManager = new WaveManager(this, this.GROUND_Y, {
       onStrikePlayer: (payload) => this.onEnemyStrike(payload),
       onProjectileHitPlayer: (dmg, kbx, kby, sourceX) =>
@@ -212,11 +301,19 @@ export class BattleScene extends Phaser.Scene {
       onRegisterGroundCollider: (sprite) => {
         this.physics.add.collider(sprite, this.ground);
       },
-      onWaveAnnounced: (_waveIndex, def) => {
+      onWaveAnnounced: (waveIndex, def) => {
+        if (waveIndex > 1) {
+          this.wavesClearedCount = Math.max(this.wavesClearedCount, waveIndex - 1);
+        }
         this.game.events.emit('hud:banner', `${def.title} — ${def.subtitle}`);
       },
       onParryTelegraph: (px, py) => {
         this.spawnRingVfx(px, py, 0xfde047, 2.2);
+      },
+      onAllWavesCleared: () => {
+        if (this.battleEnded) return;
+        this.wavesClearedCount = this.waveManager.getHudWaveState().totalWaves;
+        this.finishBattleAndShowResult(true);
       },
     });
 
@@ -239,25 +336,58 @@ export class BattleScene extends Phaser.Scene {
     this.activeController.onEnterActive(this.charContext, this.time.now);
     this.playHeroAnim('idle', -1);
 
-    this.game.events.on('hud:move', (x: number) => {
+    const onHudMove = (x: number) => {
       this.inputManager.setVirtualMoveX(x);
-    });
-    this.game.events.on('hud:action', (action: ActionName) => {
+    };
+    const onHudAction = (action: ActionName) => {
       this.soundMgr.unlock();
       this.inputManager.triggerVirtualAction(action, this.time.now);
-    });
-    this.game.events.on('hud:attackRelease', () => {
+    };
+    const onHudAttackRelease = () => {
       this.inputManager.releaseVirtualAttack();
-    });
-    this.game.events.on('hud:skill1Release', () => {
+    };
+    const onHudSkill1Release = () => {
       this.inputManager.releaseVirtualSkill1();
-    });
-    this.game.events.on('hud:selectWave', (waveNum: number) => {
+    };
+    const onHudSelectWave = (waveNum: number) => {
       this.soundMgr.unlock();
       this.waveManager.startWave(waveNum, this.playerX);
-    });
-    this.game.events.on('hud:testAction', (payload: TestActionPayload) => {
+    };
+    const onHudTestAction = (payload: TestActionPayload) => {
       this.handleTestAction(payload);
+    };
+    const onHudFinishBattle = () => {
+      this.finishBattleAndShowResult(true);
+    };
+    const onHudReturnHub = () => {
+      this.returnToHub();
+    };
+
+    this.game.events.on('hud:move', onHudMove);
+    this.game.events.on('hud:action', onHudAction);
+    this.game.events.on('hud:attackRelease', onHudAttackRelease);
+    this.game.events.on('hud:skill1Release', onHudSkill1Release);
+    this.game.events.on('hud:selectWave', onHudSelectWave);
+    this.game.events.on('hud:testAction', onHudTestAction);
+    this.game.events.on('hud:finishBattle', onHudFinishBattle);
+    this.game.events.on('hud:returnHub', onHudReturnHub);
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      try {
+        this.game.events.off('hud:move', onHudMove);
+        this.game.events.off('hud:action', onHudAction);
+        this.game.events.off('hud:attackRelease', onHudAttackRelease);
+        this.game.events.off('hud:skill1Release', onHudSkill1Release);
+        this.game.events.off('hud:selectWave', onHudSelectWave);
+        this.game.events.off('hud:testAction', onHudTestAction);
+        this.game.events.off('hud:finishBattle', onHudFinishBattle);
+        this.game.events.off('hud:returnHub', onHudReturnHub);
+        if (this.time) this.time.timeScale = 1;
+        if (this.physics?.world) this.physics.world.timeScale = 1;
+        this.waveManager?.destroy();
+      } catch (err) {
+        console.error('[BattleScene.SHUTDOWN]', err);
+      }
     });
 
     this.input.keyboard?.on('keydown', (ev: KeyboardEvent) => {
@@ -269,10 +399,90 @@ export class BattleScene extends Phaser.Scene {
 
     this.scene.launch('HUDScene');
     this.waveManager.startWave(1, 420);
+    if (gameState.activeRelayBuff) {
+      const badge = gameState.activeRelayBuff.shortBadge;
+      this.time.delayedCall(1100, () => {
+        if (this.scene.isActive() && !this.battleEnded) {
+          this.game.events.emit('hud:banner', `${badge} 特調增益生效中！`);
+        }
+      });
+    }
     this.emitHudSnapshot();
   }
 
+  private finishBattleAndShowResult(victory: boolean): void {
+    if (this.battleEnded) return;
+    this.battleEnded = true;
+    this.hitstopUntil = 0;
+    this.bulletTimeUntil = 0;
+    this.time.timeScale = 1;
+    if (this.physics?.world) {
+      this.physics.world.timeScale = 1;
+    }
+    this.soundMgr.unlock();
+
+    const waveState = this.waveManager.getHudWaveState();
+    const aliveZeroBonus = waveState.aliveCount === 0 ? 1 : 0;
+    const cleared = victory
+      ? waveState.totalWaves
+      : Math.max(this.wavesClearedCount, waveState.waveIndex - 1 + aliveZeroBonus);
+
+    gameState.buildAndStoreReport({
+      stageId: this.stageId,
+      victory,
+      durationMs: Math.max(1000, this.time.now - this.battleStartTimeMs),
+      totalDamage: this.totalDamageDealt,
+      maxCombo: Math.max(this.maxComboReached, this.combo),
+      breakCount: this.breakCount,
+      parryCount: this.parryCount,
+      perfectDodgeCount: this.perfectDodgeCount,
+      tagSwitchCount: this.tagSwitchCount,
+      damageTaken: this.damageTakenTotal,
+      wavesCleared: cleared,
+      totalWaves: waveState.totalWaves,
+    });
+
+    const gameRef = this.game;
+    window.setTimeout(() => {
+      try {
+        const mgr = gameRef.scene;
+        if (mgr.isActive('HUDScene') || mgr.isPaused('HUDScene')) {
+          mgr.stop('HUDScene');
+        }
+        mgr.stop('BattleScene');
+        mgr.start('ResultScene');
+      } catch (err) {
+        console.error('[BattleScene.finishBattleAndShowResult]', err);
+      }
+    }, 0);
+  }
+
+  private returnToHub(): void {
+    if (this.battleEnded) return;
+    this.battleEnded = true;
+    this.hitstopUntil = 0;
+    this.bulletTimeUntil = 0;
+    this.time.timeScale = 1;
+    if (this.physics?.world) {
+      this.physics.world.timeScale = 1;
+    }
+    const gameRef = this.game;
+    window.setTimeout(() => {
+      try {
+        const mgr = gameRef.scene;
+        if (mgr.isActive('HUDScene') || mgr.isPaused('HUDScene')) {
+          mgr.stop('HUDScene');
+        }
+        mgr.stop('BattleScene');
+        mgr.start('HubScene');
+      } catch (err) {
+        console.error('[BattleScene.returnToHub]', err);
+      }
+    }, 0);
+  }
+
   update(_time: number, delta: number): void {
+    if (this.battleEnded) return;
     const now = this.time.now;
 
     if (now < this.hitstopUntil) {
@@ -280,6 +490,21 @@ export class BattleScene extends Phaser.Scene {
       return;
     } else if (this.physics.world.isPaused) {
       this.physics.world.resume();
+    }
+
+    if (this.dashCharges < this.DASH_MAX_CHARGES) {
+      const speedMult = gameState.activeRelayBuff?.dashRechargeMult ?? 1;
+      this.dashRechargeElapsed += delta * speedMult;
+      while (
+        this.dashCharges < this.DASH_MAX_CHARGES &&
+        this.dashRechargeElapsed >= this.DASH_RECHARGE_MS
+      ) {
+        this.dashRechargeElapsed -= this.DASH_RECHARGE_MS;
+        this.dashCharges += 1;
+      }
+      if (this.dashCharges >= this.DASH_MAX_CHARGES) {
+        this.dashRechargeElapsed = 0;
+      }
     }
 
     this.inputManager.update(now);
@@ -401,7 +626,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
-    if (now >= this.dashReadyAt && this.inputManager.consumeAction('dash', now)) {
+    if (this.dashCharges > 0 && now >= this.dashReadyAt && this.inputManager.consumeAction('dash', now)) {
       this.performDash(now);
       return;
     }
@@ -457,7 +682,8 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private performDash(now: number): void {
-    this.dashReadyAt = now + this.dashCooldownMs;
+    this.dashCharges = Math.max(0, this.dashCharges - 1);
+    this.dashReadyAt = now + this.DASH_CHAIN_GAP_MS;
     this.isDashing = true;
     this.isAttacking = false;
     this.isInvulnerable = true;
@@ -512,6 +738,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private performTagSwitch(now: number): void {
+    this.tagSwitchCount += 1;
     this.switchReadyAt = now + this.switchCooldownMs;
     const outgoingId = this.activeCharId;
     const nextIndex = (this.PARTY_ORDER.indexOf(outgoingId) + 1) % this.PARTY_ORDER.length;
@@ -560,7 +787,15 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private triggerPerfectDodge(now: number, threatEnemy?: EnemyUnit): void {
-    this.energy = Math.min(this.maxEnergy, this.energy + 15);
+    this.perfectDodgeCount += 1;
+    const extraEnergy = gameState.activeRelayBuff?.perfectDodgeEnergyBonus ?? 0;
+    this.energy = Math.min(this.maxEnergy, this.energy + 15 + extraEnergy);
+    if (this.dashCharges < this.DASH_MAX_CHARGES) {
+      this.dashCharges = Math.min(this.DASH_MAX_CHARGES, this.dashCharges + 1);
+      if (this.dashCharges >= this.DASH_MAX_CHARGES) {
+        this.dashRechargeElapsed = 0;
+      }
+    }
     this.bulletTimeUntil = now + 1500;
     this.time.timeScale = 0.35;
     this.physics.world.timeScale = 0.35;
@@ -682,11 +917,14 @@ export class BattleScene extends Phaser.Scene {
   ): void {
     if (!target.isAlive()) return;
     const teamMult = this.time.now < this.outroBuffUntil ? this.outroDmgMult : 1;
-    const boosted = Math.round(damage * teamMult);
+    const brewDmgMult = gameState.activeRelayBuff?.damageMult ?? 1;
+    const brewBreakMult = gameState.activeRelayBuff?.breakMult ?? 1;
+    const boosted = Math.round(damage * teamMult * brewDmgMult);
+    const boostedTough = Math.round(toughnessDamage * brewBreakMult);
     const isParry = target.isParryable();
     const result = target.takeHit(
       isParry ? Math.round(boosted * 1.6) : boosted,
-      isParry ? 50 : toughnessDamage,
+      isParry ? Math.round(50 * brewBreakMult) : boostedTough,
       kbX,
       kbY,
       isParry,
@@ -695,6 +933,10 @@ export class BattleScene extends Phaser.Scene {
 
     this.combo += 1;
     this.comboResetTimer = 3200;
+    this.totalDamageDealt += result.hpDamage;
+    this.maxComboReached = Math.max(this.maxComboReached, this.combo);
+    if (isParry) this.parryCount += 1;
+    if (result.broke) this.breakCount += 1;
     this.energy = Math.min(this.maxEnergy, this.energy + (isParry ? 25 : 7));
 
     const hitDir = Math.sign(kbX || this.facing) || 1;
@@ -771,6 +1013,7 @@ export class BattleScene extends Phaser.Scene {
 
     const armor = this.activeController.getSuperArmorConfig(now);
     const incoming = Math.round(damage * (armor.active ? armor.damageMultiplier : 1));
+    this.damageTakenTotal += incoming;
     this.hp = Math.max(100, this.hp - incoming);
     this.soundMgr.playHit(!armor.active);
     this.playerSprite.setTintFill(armor.active ? armor.flashColor : 0xff4d6d);
@@ -1372,6 +1615,15 @@ export class BattleScene extends Phaser.Scene {
         this.bulletTimeUntil > now
           ? Phaser.Math.Clamp((this.bulletTimeUntil - now) / 1500, 0, 1)
           : 0,
+      dashCharges: this.dashCharges,
+      dashMaxCharges: this.DASH_MAX_CHARGES,
+      dashRechargeRatio:
+        this.dashCharges < this.DASH_MAX_CHARGES
+          ? Phaser.Math.Clamp(this.dashRechargeElapsed / this.DASH_RECHARGE_MS, 0, 1)
+          : 1,
+      stageTitle: getStageEntry(this.stageId).shortTitle,
+      streakMult: gameState.getStreakMultiplier(),
+      activeBuffBadge: gameState.activeRelayBuff?.shortBadge ?? '',
       wave: this.waveManager.getHudWaveState(),
       testState: {
         godMode: this.godMode,

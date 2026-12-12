@@ -263,16 +263,32 @@ export class MobileTestDrawer {
       () => this.emitAction({ type: 'clearEnemies' })
     );
 
+    const finishBtn = this.makeButton(
+      0,
+      166,
+      348,
+      44,
+      '🏁 模擬通關 → 結算茶歇頁',
+      0x1e1b2e,
+      0xe8c77b,
+      '#fef08a',
+      '14px',
+      () => {
+        this.close();
+        this.scene.game.events.emit('hud:finishBattle');
+      }
+    );
+
     const tipBox = this.scene.add
-      .rectangle(0, 198, 712, 74, 0x0f172a, 0.94)
+      .rectangle(0, 224, 712, 62, 0x0f172a, 0.94)
       .setStrokeStyle(1.5, 0x334155, 0.95);
     this.tipText = this.scene.add
-      .text(-342, 198, '', {
+      .text(-342, 224, '', {
         fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
-        fontSize: '14px',
+        fontSize: '13px',
         color: '#e2e8f0',
-        wordWrap: { width: 684 },
-        lineSpacing: 4,
+        wordWrap: { width: 684, useAdvancedWrap: true },
+        lineSpacing: 3,
       })
       .setOrigin(0, 0.5);
 
@@ -285,6 +301,8 @@ export class MobileTestDrawer {
       resetBtn.label,
       clearBtn.bg,
       clearBtn.label,
+      finishBtn.bg,
+      finishBtn.label,
       tipBox,
       this.tipText,
     ]);

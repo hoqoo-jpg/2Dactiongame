@@ -1,0 +1,465 @@
+import { CharacterId, Faction } from '../characters/types';
+
+export type RosterCharacterId =
+  | CharacterId
+  | 'chisa'
+  | 'suisui'
+  | 'xin'
+  | 'camellya'
+  | 'silverwolf_999'
+  | 'danheng_il'
+  | 'aha';
+
+export interface SkillPreviewItem {
+  slot: string;
+  name: string;
+  desc: string;
+}
+
+export interface RosterCharacterEntry {
+  id: RosterCharacterId;
+  name: string;
+  faction: Faction;
+  factionLabel: string;
+  element: string;
+  weapon: string;
+  roleTag: string;
+  playable: boolean;
+  previewOnly: boolean;
+  portraitKey?: string;
+  standKey?: string;
+  themeColor: number;
+  accentColor: number;
+  summary: string;
+  mechanicsGuide: string[];
+  skillsPreview: SkillPreviewItem[];
+}
+
+export interface StageCatalogEntry {
+  id: string;
+  title: string;
+  shortTitle: string;
+  factionTheme: string;
+  wavesCount: number;
+  playable: boolean;
+  bossName: string;
+  summary: string;
+  accentColor: number;
+}
+
+export interface RelayBrewSpec {
+  id: string;
+  name: string;
+  icon: string;
+  factionTag: string;
+  shortBadge: string;
+  desc: string;
+  accentColor: number;
+  healRatio: number;
+  startEnergyBonus: number;
+  damageMult: number;
+  breakMult: number;
+  dashRechargeMult: number;
+  perfectDodgeEnergyBonus: number;
+}
+
+export interface ManualItemSpec {
+  badge: string;
+  title: string;
+  detail: string;
+  accentColor: number;
+}
+
+export const ROSTER_CATALOG: readonly RosterCharacterEntry[] = [
+  // WuWa 5 slots
+  {
+    id: 'qingxiao',
+    name: '清宵',
+    faction: 'WuWa',
+    factionLabel: '《鳴潮》動作身法派',
+    element: '氣動',
+    weapon: '迅刀「雲琅」',
+    roleTag: '制空御劍／彈刀主C',
+    playable: true,
+    previewOnly: false,
+    portraitKey: 'portrait_qingxiao',
+    standKey: 'stand_qingxiao',
+    themeColor: 0x38f2d1,
+    accentColor: 0xe8c77b,
+    summary: '長按踏劍升空，擁有唯一 3 段空中劍舞與八卦飛劍大陣，擅長精準彈刀與壓制制空敵人。',
+    mechanicsGuide: [
+      '雙資源【琴心 / 劍韻】：藏劍（1/4段撥弦）疊琴心，執劍（2/3段連斬）疊劍韻；雙滿可開【仙身】獲 60% 減傷與協戰飛劍。',
+      '制空專長：長按普攻（或空中放浮聲）進入御劍懸浮狀態，高空追打「空裔」並打斷飛彈。',
+      '天鈞蕩煞：仙身開啟後再次點按「仙身」或長按普攻，喚出青玉巨劍貫地大破韌。',
+    ],
+    skillsPreview: [
+      { slot: '普攻', name: '化弦為劍', desc: '藏劍飛劍 ⇄ 執劍連斬 4 段；長按踏劍挑空，空中 3 段劍舞' },
+      { slot: 'S1', name: '浮聲一剎', desc: '地面推射 3 追蹤飛劍；空中或連段派生「凌霄」御劍追擊' },
+      { slot: 'S2', name: '無相仙身', desc: '琴心劍韻雙滿開 8s 護體劍環；滿意再按釋放《天鈞蕩煞》' },
+      { slot: '絕招', name: '滄瀾萬劍', desc: '御劍騰空開啟八卦劍陣齊射，青玉巨劍斜插貫穿全場' },
+    ],
+  },
+  {
+    id: 'chisa',
+    name: '千咲',
+    faction: 'WuWa',
+    factionLabel: '《鳴潮》動作身法派',
+    element: '湮滅',
+    weapon: '長刃「命理崩毀之弦」',
+    roleTag: '剪刀電鋸聚怪減防',
+    playable: false,
+    previewOnly: true,
+    portraitKey: 'portrait_chisa',
+    themeColor: 0xf43f5e,
+    accentColor: 0xfda4af,
+    summary: ' Phase 4 即將登場！雙手操控巨剪變形電鋸吸附敵群，掛載「虛無絞痕」無視防禦並兼顧治療。',
+    mechanicsGuide: [
+      '命弦・本流 ⇄ 電鋸熱力：普通剪刀連斬積累鋸環殘響，滿槽咬合變形進入高吸附電鋸絞殺。',
+      'S1 解弦之眼：突進聚怪並掛「虛無絞痕」（無視 18% 防禦），擊殺目標重置冷卻。',
+    ],
+    skillsPreview: [
+      { slot: '普攻', name: '俱寂 ⇄ 鋸環', desc: '剪刀 2 段俐落裁切；電鋸態長按持續高速絞殺並疊護盾' },
+      { slot: 'S1', name: '碎面構圖', desc: '張開巨剪突進聚怪掛虛無絞痕，擊殺即刷新冷卻' },
+      { slot: 'S2', name: '齒軌輪回', desc: '鋸環咬合變形高速電鋸，停滯周遭目標防熄火' },
+      { slot: '絕招', name: '即刻・歸無', desc: '巨型湮滅剪刀橫向「喀嚓」剪開空間斷裂帶並全隊回血' },
+    ],
+  },
+  {
+    id: 'suisui',
+    name: '穗穗',
+    faction: 'WuWa',
+    factionLabel: '《鳴潮》動作身法派',
+    element: '冷凝',
+    weapon: '音感儀「折枝水扇」',
+    roleTag: '水墨領域＆後台治療',
+    playable: false,
+    previewOnly: false,
+    themeColor: 0x38bdf8,
+    accentColor: 0x7dd3fc,
+    summary: '揮扇展開 30 秒水墨《山河水境》領域，延奏切人後化入背景畫卷持續協助隊友回血與掛霜。',
+    mechanicsGuide: ['水雲息積滿變身《醒春潮》，切換後台時仍於背景畫卷持續釋放水波治療。'],
+    skillsPreview: [
+      { slot: '普攻', name: '解春風', desc: '水扇 4 段水波微聚怪，第 4 段回復水雲息' },
+      { slot: 'S1', name: '翠落畫屏', desc: '輕盈突刺掛霜漸；滿槽變身進入大範圍《濯雨時》' },
+      { slot: '絕招', name: '康衢之謠', desc: '展開 30 秒水墨領域並開啟延奏《淥水盈盈》背景協戰' },
+    ],
+  },
+  {
+    id: 'xin',
+    name: '心',
+    faction: 'WuWa',
+    factionLabel: '《鳴潮》動作身法派',
+    element: '導電',
+    weapon: '音感儀「玉闕玄華」',
+    roleTag: '心狐穿梭＆雙階段解放',
+    playable: false,
+    previewOnly: false,
+    themeColor: 0xa78bfa,
+    accentColor: 0xfde047,
+    summary: '兩段共鳴解放角色：一段展開《萬象神宮》進入啟明狀態，二段化萬千雷火核爆全場並繞後點名後排。',
+    mechanicsGuide: ['「心狐」高速繞後穿梭脫敏回血，專屬破解躲在後方遠程狙擊的後排敵人。'],
+    skillsPreview: [
+      { slot: '普攻', name: '萬象生輝', desc: '操縱玄機方陣引爆「活字心鎖」產生全場導電波紋' },
+      { slot: 'S1', name: '步月回心', desc: '化為心狐高速繞後回血，滿照臨之心放《萬障連衡》' },
+      { slot: '絕招', name: '萬象神宮', desc: '一段展開神宮結界，二段《萬火懸天》傾瀉全屏雷火' },
+    ],
+  },
+  {
+    id: 'camellya',
+    name: '椿',
+    faction: 'WuWa',
+    factionLabel: '《鳴潮》動作身法派',
+    element: '湮滅',
+    weapon: '迅刀「白椿 / 紅椿」',
+    roleTag: '藤蔓懸空陀螺狂戰',
+    playable: false,
+    previewOnly: false,
+    themeColor: 0xe11d48,
+    accentColor: 0xfb7185,
+    summary: '白椿地面突刺 ⇄ 紅椿藤蔓吊掛 360° 懸空旋轉絞殺，高風險高頻切碎地面與中空敵群。',
+    mechanicsGuide: ['長按普攻在紅椿態維持高速陀螺花瓣旋斬，集滿紅椿・蕾高躍施放《一日花》。'],
+    skillsPreview: [
+      { slot: '普攻', name: '育種 ⇄ 紅椿', desc: '突刺連擊與藤蔓懸空 360° 花瓣旋斬無縫切換' },
+      { slot: 'S1', name: '輪舞', desc: '射出緋紅藤蔓貼近目標並切換白／紅雙姿態' },
+      { slot: '絕招', name: '芳華綻燼', desc: '滿屏荊棘藤蔓綑綁中心引爆黑紅血色山茶花核爆' },
+    ],
+  },
+
+  // HSR 4 slots
+  {
+    id: 'huohua',
+    name: '火花',
+    faction: 'HSR',
+    factionLabel: '《崩鐵》命途規則派',
+    element: '火・歡愉',
+    weapon: '拍手器自拍手杖',
+    roleTag: '純地面煙火＆隊伍爆傷輔',
+    playable: true,
+    previewOnly: false,
+    portraitKey: 'portrait_huohua',
+    standKey: 'stand_huohua',
+    themeColor: 0xfb7185,
+    accentColor: 0xfacc15,
+    summary: '純地面舞台狂歡主場！連打直播陷阱狂疊全隊爆傷光環，靠拍掌擊落波與鎖空煙火轟炸全場。',
+    mechanicsGuide: [
+      '雙資源【笑點 / 爆點】：笑點 ≥ 10 為全隊提供最高 +80% 暴傷光環；爆點抵消連線互動消耗。',
+      '對空手段：空中點按「拍手」先打出紅色拍掌波擊落懸空目標；普攻 2 段迴旋撲克會自動斜上追蹤空中敵人；S2「返場」每 3 發煙火優先鎖定高空目標擊落！',
+      '極限閃避秘技【拉黑】：閃避後敵人掛「🚫 已拉黑」緩速定身並直接補充資源。',
+    ],
+    skillsPreview: [
+      { slot: '普攻', name: '啞火了嗎', desc: '掌印波→斜空撲克→彈跳禮盒→砸地鞭炮；空中拍掌波直接擊落空裔' },
+      { slot: 'S1', name: '火星花連線', desc: '開直播 PK 條狂刷互動陷阱疊 20 層，按普攻結算煙火海' },
+      { slot: 'S2', name: '好戲返場', desc: '滿 10 笑點觸發 SIGNAL OVERLOAD 轟出 20 連彈跳愛心煙火' },
+      { slot: '絕招', name: '萬我狂歡', desc: '地面聚光燈舞台沖天煙火＋巨型黑白兔頭驚喜盒震撼撐爆全場' },
+    ],
+  },
+  {
+    id: 'silverwolf_999',
+    name: '銀狼 LV.999',
+    faction: 'HSR',
+    factionLabel: '《崩鐵》命途規則派',
+    element: '虛數・歡愉',
+    weapon: '雙像素光刃＆街機',
+    roleTag: '街機百段彈射對單主C',
+    playable: false,
+    previewOnly: true,
+    portraitKey: 'portrait_silverwolf_999',
+    themeColor: 0x818cf8,
+    accentColor: 0x22d3ee,
+    summary: '滿級形態原畫已入庫！累積隱藏分開啟復古 8-bit 電玩結界，普攻變為跨波次保留的 100 段折返彈射與盲盒抽獎。',
+    mechanicsGuide: [
+      '隱藏分系統：全隊產笑點時等量轉化，達 60 點開啟《獎勵關：狼尊時刻》並全場跳字像素化。',
+      '跨波次彈射不浪費：若當前波次清空仍有剩餘彈射段數，將保留至下一波繼續打出！',
+    ],
+    skillsPreview: [
+      { slot: '普攻', name: 'Shoot屬性', desc: '雙像素光刃＋數位彈丸；長按擲怪味豆產笑點，空中斜射拉扯' },
+      { slot: 'S1', name: '大爆發', desc: '全屏數位掃描波一口氣為全隊產出 5 點笑點暖機' },
+      { slot: 'S2', name: '操作回放', desc: '常態急疊 +15 隱藏分；結界態升級為 6 段崩壞級數位彈射' },
+      { slot: '絕招', name: '狼尊時刻', desc: '戰場切換霓虹電玩網格結界，打出百段彈射與頭號補給盲盒' },
+    ],
+  },
+  {
+    id: 'danheng_il',
+    name: '丹恆·飲月',
+    faction: 'HSR',
+    factionLabel: '《崩鐵》命途規則派',
+    element: '虛數・毀滅',
+    weapon: '雲吟水槍',
+    roleTag: '站樁 3 珠全屏蒼龍穿甲',
+    playable: false,
+    previewOnly: false,
+    themeColor: 0x2dd4bf,
+    accentColor: 0xfacc15,
+    summary: '消耗 1–3 顆「逆鱗」龍珠將普攻蓄階至全屏 7 段貫穿《盤拏耀躍》，無視重盾減傷並禁錮破韌目標。',
+    mechanicsGuide: ['S1 每點一次亮起 1 顆龍珠（最多 3 珠），蓄滿轟出全遊戲最強直線穿甲水炮。'],
+    skillsPreview: [
+      { slot: '普攻', name: '澤芝 / 盤拏', desc: '依龍珠數依序升級瞬華、天矢陰與 7 段蒼龍穿甲炮' },
+      { slot: 'S1', name: '龍力自在', desc: '點亮懸浮龍珠改寫下次普攻，提供短暫蓄階霸體' },
+      { slot: '絕招', name: '劫水濯世', desc: '水平巨型青玉蒼龍貫穿全場 3 段破韌並補滿 2 層逆鱗' },
+    ],
+  },
+  {
+    id: 'aha',
+    name: '星神☆阿哈',
+    faction: 'HSR',
+    factionLabel: '《崩鐵》命途規則派',
+    element: '量子・歡愉',
+    weapon: '星神舞台權杖',
+    roleTag: '歡愉升格＆滿月真傷核輔',
+    playable: false,
+    previewOnly: false,
+    themeColor: 0xf472b6,
+    accentColor: 0xfef08a,
+    summary: 'Stage 4 終局隱藏解鎖角色！標記搭檔為「歡愉令使」、記帳 25%「歡愉負債」並開啟《歡愉萬相》讓全隊升格。',
+    mechanicsGuide: ['集滿 8 點願力升起巨型微笑滿月舞台，使火花與銀狼 LV.999 觸發超規格原作連動！'],
+    skillsPreview: [
+      { slot: 'S1', name: '阿哈認證™', desc: '召喚後台搭檔幻影全體追擊並賦予【歡愉令使】增幅' },
+      { slot: 'S2', name: '微笑滿月', desc: '清算敵人頭頂 20% 累積總傷真實傷害與歡愉負債' },
+      { slot: '絕招', name: '宇宙笑點爆炸', desc: '展開世紀末魔術劇院舞台，啟動 12s 全隊【歡愉萬相】升格' },
+    ],
+  },
+];
+
+export const PLAYABLE_CHARACTER_IDS: readonly CharacterId[] = ['qingxiao', 'huohua'];
+
+export const STAGE_CATALOG: readonly StageCatalogEntry[] = [
+  {
+    id: 'stage1_mengzhou',
+    title: 'Stage 1｜瑝瓏・夢州：玄方城 → 夢樞天羅',
+    shortTitle: 'Stage 1 · 玄方城',
+    factionTheme: '《鳴潮》夢州雲海景觀（5 波白盒實戰檢定場）',
+    wavesCount: 5,
+    playable: true,
+    bossName: '天傀劫煞・無瑕的末途（規劃中）',
+    summary: '5 層夢州奇峰視差與玄方城古風機傀檢定場，實測清宵制空彈刀與火花地面清雜配合。',
+    accentColor: 0x38f2d1,
+  },
+  {
+    id: 'stage2_duomension',
+    title: 'Stage 2｜二相樂園：二維市 → 慶典列車頂',
+    shortTitle: 'Stage 2 · 二維市',
+    factionTheme: '《崩鐵》波普霓虹純境',
+    wavesCount: 4,
+    playable: false,
+    bossName: '合金機鎧・帕姆王',
+    summary: '海原電視塔、塗鴉波普街與慶典列車車頂高速奔襲戰（預定 Phase 5 實裝）。',
+    accentColor: 0xfb7185,
+  },
+  {
+    id: 'stage3_rift',
+    title: 'Stage 3｜雙界時隙：穗波市 × 鱗淵境',
+    shortTitle: 'Stage 3 · 雙界時隙',
+    factionTheme: '鳴潮 × 崩鐵跨界重疊區',
+    wavesCount: 4,
+    playable: false,
+    bossName: '無歸的謬誤（建木侵蝕形態）',
+    summary: '琥珀櫻花廢都穗波市與仙舟建木根系交匯，千咲、椿與飲月聯合迎戰高防金人與殘象。',
+    accentColor: 0xc084fc,
+  },
+  {
+    id: 'stage4_starship',
+    title: 'Stage 4｜點星船「瞬息歡愉」・星海大劇院',
+    shortTitle: 'Stage 4 · 星海大劇院',
+    factionTheme: '終局高難／隱藏星神解鎖關',
+    wavesCount: 4,
+    playable: false,
+    bossName: '耽溺神顱 ＆ 火花大會@Official',
+    summary: '全 9 人流派終極考驗舞台，首次通關解鎖隱藏終局角色【星神☆阿哈】。',
+    accentColor: 0xe8c77b,
+  },
+];
+
+export const RELAY_BREW_CATALOG: readonly RelayBrewSpec[] = [
+  {
+    id: 'mengzhou_cloud_tea',
+    name: '夢州玉露雲霧清茶',
+    icon: '🍵',
+    factionTag: '鳴潮共鳴特調',
+    shortBadge: '🍵 雲霧清茶',
+    desc: '全隊立即回復 35% 生命；極限閃避額外再補 +15 共鳴能量，且閃避回充加快 25%。',
+    accentColor: 0x38f2d1,
+    healRatio: 0.35,
+    startEnergyBonus: 15,
+    damageMult: 1.08,
+    breakMult: 1.12,
+    dashRechargeMult: 1.25,
+    perfectDodgeEnergyBonus: 15,
+  },
+  {
+    id: 'elation_fizz_soda',
+    name: '二相歡愉跳跳蘇打',
+    icon: '🍹',
+    factionTag: '崩鐵歡愉特調',
+    shortBadge: '🍹 歡愉蘇打',
+    desc: '下場戰鬥開局直充 +40 共鳴能量；全隊攻擊傷害 +18% 且對敵人削韌效率 +20%。',
+    accentColor: 0xfb7185,
+    healRatio: 0.15,
+    startEnergyBonus: 40,
+    damageMult: 1.18,
+    breakMult: 1.2,
+    dashRechargeMult: 1.0,
+    perfectDodgeEnergyBonus: 5,
+  },
+  {
+    id: 'jade_resonance_brew',
+    name: '玄方天工破甲冰萃',
+    icon: '💠',
+    factionTag: '雙界調和配方',
+    shortBadge: '💠 天工冰萃',
+    desc: '重構武器破韌效率大增 +35%，閃避充能加快 20% 並於開局回復 25% 隊伍生命。',
+    accentColor: 0xe8c77b,
+    healRatio: 0.25,
+    startEnergyBonus: 20,
+    damageMult: 1.12,
+    breakMult: 1.35,
+    dashRechargeMult: 1.2,
+    perfectDodgeEnergyBonus: 8,
+  },
+  {
+    id: 'star_rail_espresso',
+    name: '星穹列車濃縮特飲',
+    icon: '☕',
+    factionTag: '星海躍遷配方',
+    shortBadge: '☕ 列車特飲',
+    desc: '爆發流專屬！全隊總傷害 +24%，開局獲得 +30 共鳴能量，快速開啟雙人大招輪轉。',
+    accentColor: 0xc084fc,
+    healRatio: 0.2,
+    startEnergyBonus: 30,
+    damageMult: 1.24,
+    breakMult: 1.1,
+    dashRechargeMult: 1.1,
+    perfectDodgeEnergyBonus: 6,
+  },
+];
+
+export const MANUAL_BASIC_ITEMS: readonly ManualItemSpec[] = [
+  {
+    badge: '搖桿 / A·D',
+    title: '浮動虛擬搖桿移動',
+    detail: '點擊左半螢幕任意位置即可生成浮動搖桿控制左右奔跑與轉向；單手滑動即可貼近或拉開身位。',
+    accentColor: 0x38f2d1,
+  },
+  {
+    badge: '攻 / 長按 J',
+    title: '連段普攻與長按重擊',
+    detail: '連點普攻打出角色專屬 4 段連招；長按 0.35s 觸發特殊重擊（清宵踏劍挑空／火花彩帶禮炮），空中亦可下拍擊落。',
+    accentColor: 0x38bdf8,
+  },
+  {
+    badge: '閃避 2 層 / K',
+    title: '雙充能閃避 ＋ ⚡反擊! 視窗',
+    detail: '擁有 2 層閃避充能（約 1.1s 回充 1 層）；在敵方紅白預警瞬間閃避觸發子彈時間並立即返還 1 層充能，同時主攻擊鈕化為金紅「⚡反擊!」，點擊立即發動高傷突襲反擊。',
+    accentColor: 0xe8c77b,
+  },
+  {
+    badge: '⇄ 切換 / Q',
+    title: '變奏入場 ⇄ 延奏離場協奏',
+    detail: '點擊右緣「⇄ 切人卡」立即讓副手施放變奏入場技銜接連段，退場角色同步給予全隊短時間延奏增傷 Buff。',
+    accentColor: 0xfb7185,
+  },
+];
+
+export const MANUAL_ENEMY_ITEMS: readonly ManualItemSpec[] = [
+  {
+    badge: '紅白預警 < < <',
+    title: '普通危險前搖（推薦極限閃避）',
+    detail: '出現紅白方向箭頭或紅圈時代表敵人即將重擊或突進，看準起手按閃避即可觸發極限閃避＋「⚡反擊!」窗口。',
+    accentColor: 0xf43f5e,
+  },
+  {
+    badge: '金光 ✦可彈刀',
+    title: '紅光決鬥者必殺連斬（推薦正面迎擊彈刀）',
+    detail: '當敵人紅白箭頭中閃出金色「✦可彈刀」瞬間按下普攻或技能即可觸發 PARRY 彈刀：巨額削韌、時間頓幀與回滿大量共鳴能量！',
+    accentColor: 0xfacc15,
+  },
+  {
+    badge: '高空盤旋・空裔',
+    title: '空中機動單位（擊落墜地對策）',
+    detail: '使用清宵二段跳／浮聲凌霄，或以火花「空中拍掌下拍波 / 普攻 2 段斜飛撲克 / S2 返場」擊中皆可出現金色「擊落!」墜地並延長 3 秒破韌倒地。',
+    accentColor: 0x38bdf8,
+  },
+  {
+    badge: '正面重盾 / 後排狙擊',
+    title: '減傷重盾衛士 ＆ 治療狙擊師',
+    detail: '重盾衛士正面減傷 70%，建議雙閃避繞背背刺或積攢破韌條；後排狙擊師躲在角落蓄力狙擊並替友軍補血，請優先拉黑或切入打斷。',
+    accentColor: 0xc084fc,
+  },
+];
+
+export function getRosterEntry(id: RosterCharacterId): RosterCharacterEntry {
+  return ROSTER_CATALOG.find((c) => c.id === id) ?? ROSTER_CATALOG[0];
+}
+
+export function getStageEntry(id: string): StageCatalogEntry {
+  return STAGE_CATALOG.find((s) => s.id === id) ?? STAGE_CATALOG[0];
+}
+
+export function getDuoSynergyText(leadId: RosterCharacterId, subId: RosterCharacterId): string {
+  const pair = [leadId, subId].sort().join('+');
+  if (pair === 'huohua+qingxiao') {
+    return '跨界連攜：清宵制空彈刀破韌 ⇄ 火花笑點全隊暴傷 +80%・清群收割（協奏增傷 +20%）';
+  }
+  const lead = getRosterEntry(leadId);
+  const sub = getRosterEntry(subId);
+  return `跨界連攜：${lead.name}（${lead.roleTag}） ⇄ ${sub.name}（${sub.roleTag}）`;
+}

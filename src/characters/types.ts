@@ -229,6 +229,12 @@ export interface HudSnapshot extends CharacterHudSlice {
   outroBuffRemainMs: number;
   combo: number;
   counterWindowRatio: number;
+  dashCharges: number;
+  dashMaxCharges: number;
+  dashRechargeRatio: number;
+  stageTitle: string;
+  streakMult: number;
+  activeBuffBadge: string;
   wave: import('../entities/EnemyTypes').HudWaveState;
   testState: import('../entities/EnemyTypes').HudTestState;
 }

@@ -91,6 +91,7 @@ export interface WaveManagerCallbacks {
   onRegisterGroundCollider: (sprite: Phaser.Physics.Arcade.Sprite) => void;
   onWaveAnnounced: (waveIndex: number, def: WaveDefinition) => void;
   onParryTelegraph?: (x: number, y: number) => void;
+  onAllWavesCleared?: () => void;
 }
 
 export class WaveManager {
@@ -249,6 +250,11 @@ export class WaveManager {
     if (this.autoAdvanceTimer > 0) {
       this.autoAdvanceTimer -= delta;
       if (this.autoAdvanceTimer <= 0) {
+        if (this.currentWaveIdx >= WHITEBOX_WAVES.length - 1 && this.callbacks.onAllWavesCleared) {
+          this.autoAdvanceTimer = 0;
+          this.callbacks.onAllWavesCleared();
+          return;
+        }
         const nextWave = ((this.currentWaveIdx + 1) % WHITEBOX_WAVES.length) + 1;
         this.startWave(nextWave, playerX);
       }

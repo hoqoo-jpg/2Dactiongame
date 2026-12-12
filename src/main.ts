@@ -1,6 +1,10 @@
 import Phaser from 'phaser';
+import { PreloadScene } from './scenes/PreloadScene';
+import { TitleScene } from './scenes/TitleScene';
+import { HubScene } from './scenes/HubScene';
 import { BattleScene } from './scenes/BattleScene';
 import { HUDScene } from './scenes/HUDScene';
+import { ResultScene } from './scenes/ResultScene';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -22,7 +26,7 @@ const config: Phaser.Types.Core.GameConfig = {
       debug: false,
     },
   },
-  scene: [BattleScene, HUDScene],
+  scene: [PreloadScene, TitleScene, HubScene, BattleScene, HUDScene, ResultScene],
 };
 
 const game = new Phaser.Game(config);
