@@ -1205,8 +1205,17 @@ export class HUDScene extends Phaser.Scene {
       });
     }
 
+    const phase2Key = payload.phase2TextureKey;
+    const hasPhase2 = Boolean(art && phase2Key && this.textures.exists(phase2Key));
+    const phase2Delay = payload.phase2DelayMs ?? 420;
+    const settleDelay = Math.max(80, phase2Delay - 180);
+
     const focusX = w * (isLeftText ? 0.69 : 0.31);
-    const activeMs = Math.max(450, durationMs - 180 - fadeOutMs);
+    const activeMs = Math.max(
+      450,
+      durationMs - 180 - fadeOutMs,
+      hasPhase2 ? settleDelay + 360 : 0
+    );
 
     const spawnPresetOverflow = () => {
       if (motion.preset === 'sword_manifest') {
@@ -1401,6 +1410,41 @@ export class HUDScene extends Phaser.Scene {
             x: w / 2 + panX,
             duration: Math.max(350, activeMs + fadeOutMs * 0.5),
             ease: 'Cubic.easeOut',
+          });
+        }
+
+        if (hasPhase2 && art && phase2Key) {
+          const cutinArt = art;
+          const phase2TargetKey = phase2Key;
+          trackTimer(settleDelay, () => {
+            if (cleanedUp || !this.scene.isActive() || !cutinArt.active) return;
+            this.tweens.killTweensOf(cutinArt);
+            cutinArt.setTexture(phase2TargetKey);
+            const curScale = cutinArt.scaleX;
+            cutinArt.setScale(curScale * 1.045);
+            this.tweens.add({
+              targets: cutinArt,
+              scale: baseArtScale * endScale,
+              x: w / 2 + panX,
+              duration: Math.max(260, activeMs - settleDelay + fadeOutMs * 0.5),
+              ease: 'Cubic.easeOut',
+            });
+
+            const flashRect = this.add
+              .rectangle(w / 2, cy, w + 80, bandH, 0xe0f2fe, 0.62)
+              .setBlendMode(Phaser.BlendModes.ADD)
+              .setMask(bandMask);
+            const artIdx = bandContainer.getIndex(cutinArt);
+            bandContainer.addAt(flashRect, artIdx >= 0 ? artIdx + 1 : bandContainer.length);
+            this.tweens.add({
+              targets: flashRect,
+              alpha: 0,
+              duration: 150,
+              ease: 'Cubic.easeOut',
+              onComplete: () => {
+                if (flashRect.scene) flashRect.destroy();
+              },
+            });
           });
         }
 

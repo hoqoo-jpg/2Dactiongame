@@ -36,6 +36,7 @@
       "cutin": "assets/cutins/qingxiao_ult.png",
       "altAtlasImage": "assets/characters/qingxiao/sprite-sheet-immortal-alpha.png",
       "altCutin": "assets/cutins/qingxiao_immortal_ult.png",
+      "altCutinPhase2": "assets/cutins/qingxiao_immortal_ult_open.png",
       "vfx": {
         "slash": {
           "path": "assets/vfx/qingxiao_slash.png",

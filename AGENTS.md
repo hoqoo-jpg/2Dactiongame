@@ -6,6 +6,7 @@
 * [docs/game_design_blueprint.md](docs/game_design_blueprint.md)：9 位角色（2026 原作考據）、4 大實機關卡、6 套敵人 AI 原型、雙陣營分流與路線圖唯一總藍圖。
 * [phaser_3_sprite_gen.md](phaser_3_sprite_gen.md)：Phaser 3 引擎技術規格、養成／圖鑑／成就與資產管線。
 * [docs/qingxiao_skills.md](docs/qingxiao_skills.md) / [docs/huohua_skills.md](docs/huohua_skills.md)：已實裝角色逐幀規格；[docs/chisa_skills.md](docs/chisa_skills.md) / [docs/chisa_sprite_vfx_prompts.md](docs/chisa_sprite_vfx_prompts.md)：千咲待實裝規格與 12 排精靈／VFX 提示詞定稿。
+* [docs/references/](docs/references/)：`hub_roster_fusion_v2.jpg`、`result_relay_fusion_v2.jpg`、`stage1_battle_design_v2.jpg`：已核准之《鳴潮》×《崩鐵》融合選角／星軌中繼站／Stage 1 夢州戰場視覺構圖基準。
 
 ## 2. 核心防同質化鐵律
 1. **雙陣營分工**：
@@ -26,7 +27,9 @@
   * 新增音效優先擴充 `SoundManager.ts` 的對應 `soundProfile`（`xianxia_guqin`、`carnival_pop` 等），勿混用他陣營音色。
 
 ## 4. 資產與環境指令
+* **原畫 `base-source.png` 嚴禁純白底 `#FFFFFF`**：所有未來新生成之角色原畫／立繪與精靈橫條一律禁止使用白底！藍／青／綠／金／白／黑系角色（如清宵、飲月、穗穗、心）一律使用 **`#FF00FF` 純洋紅幕**；紅／粉／紫／黑／白系角色（如火花、千咲、銀狼 LV.999、椿、阿哈）一律使用 **`#00FF00` 純綠幕**（`scripts/build_ui_portraits.py` 已支援自動辨識洋紅／綠幕／舊白底）。
 * **精靈圖與 VFX**：角色表維持 `1536×3072` RGBA（`4×12`, 單格 `384×256`）搭配 `aseprite.json`；VFX 使用純黑底 `#000000` RGB PNG（邊緣像素必須為純黑 `0`，4 幀橫條 `1024×256`）配合 `BlendModes.ADD`。本機 Python 圖像腳本使用 **Pillow**（環境未裝 `numpy`）。
 * **建置驗證**：若缺 `node_modules` 先執行 `npm install`，提交前務必通過 `npm run build`（`tsc --noEmit && vite build`，遵守 `strict` 與 `noUnusedLocals` / `noUnusedParameters`）。
 * **跨 Skill 優先權與禁區**：通用模板實戰精華（紅白預警、零 Blur VFX、Boss 三拍進場、7 層視差與平台手感）已改寫並整合進 `2dactiongame-project-guide` 第 9 章；本專案**嚴禁**套用 16-bit 像素風提示詞、`pixelArt: true`、`Scale.FIT`／`640×360`、或額外掛載 DOM `nipplejs`（維持原生 Canvas `createFloatingJoystick`）。
-* **目前進度（2026-12）**：✅ Phase 1–3 全段已完成驗證（雙角色策略架構 ＋ 火花 v4 修復 ＋ 5 種白盒 AI 敵人原型／紅白預警／5 波驗證場，`TestDummyEnemy` 已退役；並實裝手機優先橫屏 HUD、右緣 `⇄` 切人卡、`🧪 測試` 可收合行動端戰鬥測試台 `MobileTestDrawer`、Hitstop/高延遲免疫虛擬觸控緩衝，且已入庫 [銀狼 LV.999 原畫](input/characters/silverwolf_999/base-source.png) 及定案 [千咲原畫](input/characters/chisa/base-source.png)（`0.91×` 曇切比例）與 [千咲招式／精靈規劃書](docs/chisa_skills.md)）；⏳ 下一步為 Phase 4（千咲／飲月／銀狼精靈動畫與 VFX 產出實裝 ＋ Stage 1 夢州視差地圖＆Boss 戰）。
+* **目前進度（2026-12）**：✅ Phase 1–3 全段（5 原型白盒 AI、手機優先橫屏 HUD、`MobileTestDrawer`）＋ **融合 UI 骨架全流程**（`PreloadScene → TitleScene → HubScene ⇄ BattleScene → ResultScene`、2 層閃避 HUD、星軌中繼站共鳴茶歇 2 選 1）＋ **清宵 Option B 雙形態升級**（洋紅幕重製 12 排不斷裂飄帶＆雲琅＋分位數色彩遷移白髮仙身圖集＋雙節拍閉目結劍訣印→睜眼星芒瞳仙身 Cut-in）＋ **定案參考圖入庫**（`docs/references/*_v2.jpg`），並已備妥 [銀狼 LV.999 原畫](input/characters/silverwolf_999/base-source.png) 與 [千咲原畫](input/characters/chisa/base-source.png)／[千咲規劃書](docs/chisa_skills.md)；⏳ 下一步為 Phase 4（千咲／飲月／銀狼精靈動畫與 VFX 產出實裝 ＋ Stage 1 夢州視差地圖＆Boss 戰）。
+

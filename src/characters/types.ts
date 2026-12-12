@@ -59,6 +59,8 @@ export interface CutinPayload {
   title: string;
   subtitle: string;
   textureKey: string;
+  phase2TextureKey?: string;
+  phase2DelayMs?: number;
   theme: CutinTheme;
   videoKey?: string;
   foregroundKey?: string;
@@ -97,8 +99,10 @@ export interface CharacterConfig {
     atlasImage: string;
     atlasJson: string;
     cutin: string;
+    cutinPhase2?: string;
     altAtlasImage?: string;
     altCutin?: string;
+    altCutinPhase2?: string;
     cutinForeground?: string;
     cutinVideo?: string;
     vfx: Record<string, VfxAssetSpec>;

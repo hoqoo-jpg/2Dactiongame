@@ -442,3 +442,10 @@
 3. **Stage 1 敵人輪廓東方機傀化**：地面重盾與戰傀統一採「瑝瓏青玉白瓷＋暗金銅紋＋雲紋關節＋東方斗笠／面具甲冑＋懸浮共鳴核」，與 Stage 2 崩鐵塗鴉／特攝機甲拉開跨界差異。
 4. **手機實戰 HUD 升級**：保留避開底邊系統手勢條的弧形按鍵安全區，並實裝左上角雙圈角色圓形頭像與 **「2 層閃避充能＋極限閃避立刻返還 1 層」雙弧條顯示**。
 5. **9 格編隊引導與雙陣營連攜說明**：9 格名單明確分標 **`《鳴潮》動作身法派 (5)`** 與 **`《崩鐵》命途規則派 (4)`**，左側站台即時顯示當前雙人跨界連攜增益說明與技能預覽。
+
+#### 已永久入庫之定案參考圖（`docs/references/`）
+為確保跨對話可永久查閱已核准之視覺排版與 Stage 1 美術定案，三張 v2 參考圖已永久收錄於倉庫：
+* **選角與雙陣營編隊 Hub（`v2`）**：[hub_roster_fusion_v2.jpg](references/hub_roster_fusion_v2.jpg)
+* **星軌中繼站 · 共鳴茶歇與結算頁（`v2`）**：[result_relay_fusion_v2.jpg](references/result_relay_fusion_v2.jpg)
+* **Stage 1 夢州戰場佈局與東方機傀敵人（`v2`）**：[stage1_battle_design_v2.jpg](references/stage1_battle_design_v2.jpg)
+

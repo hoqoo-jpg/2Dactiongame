@@ -220,8 +220,14 @@ export class BattleScene extends Phaser.Scene {
       if (assets.altAtlasImage && !this.textures.exists(`hero_${id}_alt`)) {
         this.load.aseprite(`hero_${id}_alt`, assets.altAtlasImage, assets.atlasJson);
       }
+      if (assets.cutinPhase2 && !this.textures.exists(`cutin_${id}_ult_phase2`)) {
+        this.load.image(`cutin_${id}_ult_phase2`, assets.cutinPhase2);
+      }
       if (assets.altCutin && !this.textures.exists(`cutin_${id}_alt`)) {
         this.load.image(`cutin_${id}_alt`, assets.altCutin);
+      }
+      if (assets.altCutinPhase2 && !this.textures.exists(`cutin_${id}_alt_phase2`)) {
+        this.load.image(`cutin_${id}_alt_phase2`, assets.altCutinPhase2);
       }
       if (assets.cutinForeground && !this.textures.exists(`cutin_${id}_fg`)) {
         this.load.image(`cutin_${id}_fg`, assets.cutinForeground);

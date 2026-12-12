@@ -173,7 +173,7 @@
 | :--- | :--- | :--- | :--- |
 | **角色本體 12 排雙形態圖集** | `public/assets/characters/qingxiao/sprite-sheet-alpha.png`<br>`public/assets/characters/qingxiao/sprite-sheet-immortal-alpha.png` | `384×256` 12 排洋紅幕去背（`aseprite.json` 共用） | ✅ **已定稿（Option B）**：常態藍髮 12 排（雲琅專武＋完整連貫青玉飄帶）；【曇體仙身】白髮圖集採同幀銀白髮轉換＋原生生成白髮 `skill2` 與 `ult` 雙排，所有原始橫條留檔於 `input/characters/qingxiao/banana_strips/` |
 | **執劍式新月刀光** | `public/assets/vfx/qingxiao_slash.png` | `1024×256`（`4×1` 幀，純黑底 `ADD`） | ✅ **已定稿**（22 FPS 手繪水墨刀光） |
-| **必殺技 Cut-in 雙形態橫幅** | `public/assets/cutins/qingxiao_ult.png`<br>`public/assets/cutins/qingxiao_immortal_ult.png` | `1280×360` 橫幅插畫 | ✅ **已定稿**：常態藍髮 / 【曇體仙身】覺醒白髮星芒瞳專屬 Cut-in 依即時形態自動切換 |
+| **必殺技 Cut-in 雙形態橫幅** | `public/assets/cutins/qingxiao_ult.png`<br>`public/assets/cutins/qingxiao_immortal_ult.png`<br>`public/assets/cutins/qingxiao_immortal_ult_open.png` | `1280×360` 橫幅插畫 | ✅ **已定稿**：常態藍髮 / 【曇體仙身】雙節拍覺醒（`0ms` 閉目雙手結劍訣印 → `420ms` 亮閃睜眼星芒瞳）依即時形態自動切換 |
 | **雲琅飛劍／御劍精靈圖** | `public/assets/vfx/qingxiao_sword.png` | `512×155`（純黑底 `#000000` + `ADD`） | ✅ **已定稿**（腳下御劍、護體繞身飛劍、追蹤飛劍與大招 12 列陣劍） |
 | **天鈞／滄瀾巨劍精靈圖** | `public/assets/vfx/qingxiao_giant_sword.png` | `447×1024`（純黑底 `#000000` + `ADD`） | ✅ **已定稿**（原點設於劍尖 `(0.5, 1.0)`，落地脈動停留 `0.85s`） |
 | **金色符文與水墨氣浪環** | `public/assets/vfx/qingxiao_rune_ring.png` | `510×512`（純黑底 `#000000` + `ADD`） | ✅ **已定稿**（支援 `squashed` 透視平鋪與豎立展開兩種模式） |

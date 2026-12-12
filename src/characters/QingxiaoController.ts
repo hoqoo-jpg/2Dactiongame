@@ -320,10 +320,16 @@ export class QingxiaoController implements CharacterController {
       ctx.soundMgr.playUltimate();
       const useImmortalCutin =
         startedInImmortal && ctx.scene.textures.exists('cutin_qingxiao_alt');
+      const immortalPhase2Key =
+        useImmortalCutin && ctx.scene.textures.exists('cutin_qingxiao_alt_phase2')
+          ? 'cutin_qingxiao_alt_phase2'
+          : undefined;
       ctx.emitCutIn({
         title: ctx.config.hud.ultTitle,
         subtitle: ctx.config.hud.ultSubtitle,
         textureKey: useImmortalCutin ? 'cutin_qingxiao_alt' : 'cutin_qingxiao_ult',
+        phase2TextureKey: immortalPhase2Key,
+        phase2DelayMs: 420,
         theme: ctx.config.cutinTheme,
         videoKey: ctx.config.assets.cutinVideo ? 'cutin_qingxiao_video' : undefined,
         foregroundKey: ctx.config.assets.cutinForeground ? 'cutin_qingxiao_fg' : undefined,
