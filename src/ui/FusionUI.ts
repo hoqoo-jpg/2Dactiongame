@@ -305,8 +305,11 @@ export function createFusionButton(
 
   const gfx = scene.add.graphics();
   const redraw = (hover: boolean) => {
+    if (!gfx.scene) return;
     gfx.clear();
-    const activeFill = hover ? Phaser.Display.Color.ValueToColor(fillColor).lighten(14).color : fillColor;
+    const activeFill = hover
+      ? Phaser.Display.Color.IntegerToColor(fillColor).lighten(14).color
+      : fillColor;
     drawChamferedRect(
       gfx,
       0,
@@ -365,32 +368,26 @@ export function createFusionButton(
 
   hitZone.on('pointerover', () => {
     redraw(true);
-    scene.tweens.killTweensOf(container);
-    scene.tweens.add({ targets: container, scale: 1.03, duration: 90, ease: 'Sine.easeOut' });
+    if (container.scene) container.setScale(1.03);
   });
   hitZone.on('pointerout', () => {
     redraw(false);
-    scene.tweens.killTweensOf(container);
-    scene.tweens.add({ targets: container, scale: 1, duration: 100, ease: 'Sine.easeOut' });
+    if (container.scene) container.setScale(1);
   });
   hitZone.on('pointerdown', (
     _p: Phaser.Input.Pointer,
     _lx: number,
     _ly: number,
-    ev: Phaser.Types.Input.EventData
+    ev?: Phaser.Types.Input.EventData
   ) => {
-    ev.stopPropagation();
-    scene.tweens.killTweensOf(container);
-    container.setScale(0.96);
-    scene.tweens.add({
-      targets: container,
-      scale: 1,
-      duration: 120,
-      ease: 'Back.easeOut',
-      onComplete: () => {
-        opts.onClick?.();
-      },
-    });
+    ev?.stopPropagation();
+    redraw(true);
+    if (container.scene) container.setScale(0.95);
+    opts.onClick?.();
+  });
+  hitZone.on('pointerup', () => {
+    redraw(false);
+    if (container.scene) container.setScale(1);
   });
 
   container.add([gfx, mainText, subText, hitZone]);
