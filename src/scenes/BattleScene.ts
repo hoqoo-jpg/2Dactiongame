@@ -22,6 +22,7 @@ import {
 } from '../characters/types';
 import { BattleLaunchData, gameState } from '../core/GameState';
 import { getStageEntry } from '../data/rosterCatalog';
+import { Stage1MengzhouMap } from '../world/Stage1MengzhouMap';
 import rawCharactersData from '../data/characters.json';
 
 const charactersData = rawCharactersData as unknown as CharactersRegistry;
@@ -60,6 +61,7 @@ export class BattleScene extends Phaser.Scene {
   private playerSprite!: Phaser.GameObjects.Sprite;
 
   private ground!: Phaser.Physics.Arcade.StaticGroup;
+  private stageMap: Stage1MengzhouMap | null = null;
 
   private party: Record<CharacterId, PartyMemberState> = {
     qingxiao: { hp: 1000, maxHp: 1000, energy: 45, s1ReadyAt: 0, s2ReadyAt: 0 },
@@ -249,6 +251,20 @@ export class BattleScene extends Phaser.Scene {
         }
       }
     }
+
+    const stage1Textures: Array<[string, string]> = [
+      ['stage1_sky_peaks', 'assets/parallax/stage1/sky_peaks.jpg'],
+      ['stage1_xuanfang_city', 'assets/parallax/stage1/xuanfang_city.png'],
+      ['stage1_armillary', 'assets/parallax/stage1/armillary.png'],
+      ['stage1_terrace_floor', 'assets/parallax/stage1/terrace_floor.png'],
+      ['stage1_fg_bamboo_left', 'assets/parallax/stage1/fg_bamboo_left.png'],
+      ['stage1_fg_bamboo_right', 'assets/parallax/stage1/fg_bamboo_right.png'],
+    ];
+    for (const [key, path] of stage1Textures) {
+      if (!this.textures.exists(key)) {
+        this.load.image(key, path);
+      }
+    }
   }
 
   create(): void {
@@ -258,7 +274,7 @@ export class BattleScene extends Phaser.Scene {
     this.input.on('pointerdown', () => this.soundMgr.unlock());
     this.input.keyboard?.on('keydown', () => this.soundMgr.unlock());
 
-    this.createParallaxBackground();
+    this.stageMap = new Stage1MengzhouMap(this, this.GROUND_Y, 2400);
     this.createGround();
 
     for (const id of this.PARTY_ORDER) {
@@ -398,6 +414,8 @@ export class BattleScene extends Phaser.Scene {
         this.game.events.off('hud:returnHub', onHudReturnHub);
         if (this.time) this.time.timeScale = 1;
         if (this.physics?.world) this.physics.world.timeScale = 1;
+        this.stageMap?.destroy();
+        this.stageMap = null;
         this.waveManager?.destroy();
       } catch (err) {
         console.error('[BattleScene.SHUTDOWN]', err);
@@ -596,6 +614,14 @@ export class BattleScene extends Phaser.Scene {
       (rx, ry, col) => this.spawnRingVfx(rx, ry, col)
     );
     this.waveManager.update(delta, this.playerX, this.playerCenterY, now, this.isDashing);
+    this.stageMap?.update(
+      now,
+      delta,
+      this.playerX,
+      this.playerBody.bottom,
+      this.playerBody,
+      onFloor
+    );
     this.emitHudSnapshot();
   }
 
@@ -1329,32 +1355,9 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  private createParallaxBackground(): void {
-    const sky = this.add.graphics().setScrollFactor(0);
-    sky.fillGradientStyle(0x0b0d1b, 0x0b0d1b, 0x1b223c, 0x2a1e38, 1);
-    sky.fillRect(-400, -400, 3200, 2000);
-
-    this.add.circle(960, 170, 68, 0xf8e9c8, 0.18).setScrollFactor(0.05);
-    this.add.circle(960, 170, 44, 0xfff3d6, 0.35).setScrollFactor(0.05);
-
-    const farMtn = this.add.graphics().setScrollFactor(0.2);
-    farMtn.fillStyle(0x161c30, 1);
-    for (let x = -100; x < 2600; x += 280) {
-      farMtn.fillTriangle(x, this.GROUND_Y, x + 150, 290, x + 310, this.GROUND_Y);
-    }
-
-    const midPillars = this.add.graphics().setScrollFactor(0.45);
-    midPillars.fillStyle(0x212740, 0.9);
-    for (let x = 160; x < 2400; x += 420) {
-      midPillars.fillRect(x, 240, 42, this.GROUND_Y - 240);
-      midPillars.fillRect(x - 14, 228, 70, 18);
-    }
-  }
-
   private createGround(): void {
     this.ground = this.physics.add.staticGroup();
-    const groundRect = this.add.rectangle(1200, this.GROUND_Y + 300, 2400, 600, 0x181c2b);
-    groundRect.setStrokeStyle(3, 0x3f4b6e);
+    const groundRect = this.add.rectangle(1200, this.GROUND_Y + 300, 2600, 600, 0x000000, 0);
     this.physics.add.existing(groundRect, true);
     this.ground.add(groundRect);
   }

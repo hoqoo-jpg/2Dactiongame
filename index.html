@@ -11,6 +11,12 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="2DActionRPG" />
     <meta name="theme-color" content="#0b0d1b" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap"
+      rel="stylesheet"
+    />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>跨界橫向動作 RPG — Phaser 3</title>
     <link
@@ -67,7 +73,7 @@
         z-index: 9999;
         background: rgba(11, 13, 20, 0.94);
         color: #f4f1ea;
-        font-family: system-ui, -apple-system, 'Noto Sans TC', sans-serif;
+        font-family: 'Chakra Petch', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
         flex-direction: column;
         align-items: center;
         justify-content: center;
@@ -98,6 +104,14 @@
     </style>
   </head>
   <body>
+    <div
+      aria-hidden="true"
+      style="position:fixed;left:-9999px;top:-9999px;opacity:0;pointer-events:none;white-space:nowrap;"
+    >
+      <span style="font-family:'Noto Serif TC',serif;font-weight:700;">星潮共鳴雙界戰記戰役結算清宵火花千咲銀狼玄方城夢州天羅出擊戰鬥</span>
+      <span style="font-family:'Noto Sans TC',sans-serif;font-weight:700;">雙人編隊據點整備戰鬥手冊琴心劍韻笑點爆點極限閃避信標撤離星軌躍遷</span>
+      <span style="font-family:'Chakra Petch',sans-serif;font-weight:700;font-style:italic;">0123456789% HIT BREAK STAGE MAX COMBO SABC+×</span>
+    </div>
     <div id="app"></div>
     <div id="portrait-overlay" aria-live="polite">
       <div class="icon">📱↻</div>

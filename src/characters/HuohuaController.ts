@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { CharacterContext } from './CharacterContext';
 import { CharacterController, SuperArmorConfig } from './CharacterController';
 import { CharacterHudSlice, HeroAnimKey, hexToNumber } from './types';
+import { FONT_DISPLAY, FONT_UI } from '../ui/fonts';
 
 export class HuohuaController implements CharacterController {
   public readonly id = 'huohua' as const;
@@ -1151,7 +1152,7 @@ export class HuohuaController implements CharacterController {
         const y = 110 + (i % 4) * 58 + Phaser.Math.Between(-12, 12);
         const dm = ctx.scene.add
           .text(w + 40, y, text, {
-            fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+            fontFamily: FONT_UI,
             fontSize: `${Phaser.Math.Between(20, 28)}px`,
             fontStyle: 'bold',
             color: colors[i % colors.length],
@@ -1237,7 +1238,7 @@ export class HuohuaController implements CharacterController {
   ): void {
     const tag = ctx.scene.add
       .text(x, y, text, {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_UI,
         fontSize: '16px',
         fontStyle: 'bold',
         color,
@@ -1259,7 +1260,7 @@ export class HuohuaController implements CharacterController {
   private spawnBlockedBubble(ctx: CharacterContext, x: number, y: number): void {
     const bubble = ctx.scene.add
       .text(x, y, '🚫 已拉黑', {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_UI,
         fontSize: '16px',
         fontStyle: 'bold',
         color: '#ffffff',
@@ -1293,9 +1294,9 @@ export class HuohuaController implements CharacterController {
     const cy = ctx.scene.scale.height * 0.28;
     const warn = ctx.scene.add
       .text(cx, cy, '⚡ SIGNAL OVERLOAD! 99999+ ⚡', {
-        fontFamily: 'monospace, system-ui, sans-serif',
+        fontFamily: FONT_DISPLAY,
         fontSize: '26px',
-        fontStyle: 'bold',
+        fontStyle: 'bold italic',
         color: '#fef08a',
         backgroundColor: '#be123c',
         stroke: '#000000',

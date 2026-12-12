@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { HudSnapshot } from '../characters/types';
 import { EnemyArchetype, TestActionPayload } from '../entities/EnemyTypes';
+import { FONT_MONO, FONT_TITLE, FONT_UI } from '../ui/fonts';
 
 interface DrawerButton {
   bg: Phaser.GameObjects.Rectangle;
@@ -74,7 +75,7 @@ export class MobileTestDrawer {
 
     const headerTitle = this.scene.add
       .text(-354, -236, '🧪 行動端戰鬥測試台', {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_TITLE,
         fontSize: '20px',
         fontStyle: 'bold',
         color: '#facc15',
@@ -83,7 +84,7 @@ export class MobileTestDrawer {
 
     this.statusBadge = this.scene.add
       .text(120, -236, 'W1 · 存活 0/0', {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_MONO,
         fontSize: '14px',
         fontStyle: 'bold',
         color: '#7dd3fc',
@@ -109,7 +110,7 @@ export class MobileTestDrawer {
 
     const waveHeading = this.scene.add
       .text(-354, -182, '預設 5 波驗證場（點擊立即切換）', {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_UI,
         fontSize: '13px',
         fontStyle: 'bold',
         color: '#94a3b8',
@@ -141,7 +142,7 @@ export class MobileTestDrawer {
 
     const spawnHeading = this.scene.add
       .text(-354, -90, '單體敵人速召（在前方生成 1 隻指定原型）', {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_UI,
         fontSize: '13px',
         fontStyle: 'bold',
         color: '#94a3b8',
@@ -176,7 +177,7 @@ export class MobileTestDrawer {
 
     const toolHeading = this.scene.add
       .text(-354, 2, '戰鬥捷徑與測試開關', {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_UI,
         fontSize: '13px',
         fontStyle: 'bold',
         color: '#94a3b8',
@@ -284,7 +285,7 @@ export class MobileTestDrawer {
       .setStrokeStyle(1.5, 0x334155, 0.95);
     this.tipText = this.scene.add
       .text(-342, 224, '', {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_UI,
         fontSize: '13px',
         color: '#e2e8f0',
         wordWrap: { width: 684, useAdvancedWrap: true },
@@ -327,7 +328,7 @@ export class MobileTestDrawer {
 
     const label = this.scene.add
       .text(x, y, text, {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_UI,
         fontSize,
         fontStyle: 'bold',
         color: textColor,

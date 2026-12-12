@@ -12,6 +12,7 @@ import {
   createFusionButton,
   drawChamferedRect,
 } from './FusionUI';
+import { FONT_MONO, FONT_TITLE, FONT_UI } from './fonts';
 
 type ManualTab = 'basics' | 'party' | 'enemies';
 
@@ -112,7 +113,7 @@ export class CombatManualModal {
 
     const title = this.scene.add
       .text(-378, -222, '📖 雙界作戰手冊 & 實戰指南', {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_TITLE,
         fontSize: '21px',
         fontStyle: 'bold',
         color: FUSION_COLORS.textGold,
@@ -223,7 +224,7 @@ export class CombatManualModal {
 
         const badge = this.scene.add
           .text(-360, y - 13, item.badge, {
-            fontFamily: 'monospace, "Noto Sans TC", sans-serif',
+            fontFamily: FONT_MONO,
             fontSize: '12px',
             fontStyle: 'bold',
             color: '#0f172a',
@@ -234,7 +235,7 @@ export class CombatManualModal {
 
         const title = this.scene.add
           .text(-210, y - 13, item.title, {
-            fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+            fontFamily: FONT_UI,
             fontSize: '15px',
             fontStyle: 'bold',
             color: FUSION_COLORS.textWhite,
@@ -243,7 +244,7 @@ export class CombatManualModal {
 
         const detail = this.scene.add
           .text(-360, y + 13, item.detail, {
-            fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+            fontFamily: FONT_UI,
             fontSize: '12px',
             color: '#cbd5e1',
             wordWrap: { width: 716, useAdvancedWrap: true },
@@ -259,7 +260,7 @@ export class CombatManualModal {
     const [leadId, subId] = gameState.party;
     const duoSynergy = this.scene.add
       .text(0, -112, getDuoSynergyText(leadId, subId), {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_UI,
         fontSize: '13px',
         fontStyle: 'bold',
         color: FUSION_COLORS.textGold,
@@ -297,7 +298,7 @@ export class CombatManualModal {
 
       const head = this.scene.add
         .text(c.cx - 166, panelCy - panelH / 2 + 22, `${c.tag}・${entry.name}（${entry.roleTag}）`, {
-          fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+          fontFamily: FONT_TITLE,
           fontSize: '15px',
           fontStyle: 'bold',
           color: `#${entry.themeColor.toString(16).padStart(6, '0')}`,
@@ -308,7 +309,7 @@ export class CombatManualModal {
       const bullets = entry.mechanicsGuide.map((line) => `• ${line}`).join('\n');
       const body = this.scene.add
         .text(c.cx - 166, panelCy - panelH / 2 + 44, bullets, {
-          fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+          fontFamily: FONT_UI,
           fontSize: '12px',
           color: '#e2e8f0',
           wordWrap: { width: 334, useAdvancedWrap: true },

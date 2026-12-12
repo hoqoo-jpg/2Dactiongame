@@ -3,12 +3,15 @@ import { ActionName } from '../input/InputManager';
 import { CutinPayload, HudSnapshot, hexToNumber } from '../characters/types';
 import { MobileTestDrawer } from './MobileTestDrawer';
 import { CombatManualModal } from '../ui/CombatManualModal';
+import { FONT_DISPLAY, FONT_MONO, FONT_TITLE, FONT_UI } from '../ui/fonts';
+import { FUSION_COLORS, drawChamferedRect } from '../ui/FusionUI';
 
 interface ActionButtonRef {
   action: ActionName;
   offsetX: number;
   offsetY: number;
   baseColor: number;
+  outerRing: Phaser.GameObjects.Arc;
   circle: Phaser.GameObjects.Arc;
   label: Phaser.GameObjects.Text;
   subLabel: Phaser.GameObjects.Text;
@@ -16,6 +19,7 @@ interface ActionButtonRef {
 }
 
 export class HUDScene extends Phaser.Scene {
+  private topLeftPanelGfx!: Phaser.GameObjects.Graphics;
   private avatarRingOuter!: Phaser.GameObjects.Arc;
   private avatarRingInner!: Phaser.GameObjects.Arc;
   private avatarBg!: Phaser.GameObjects.Arc;
@@ -96,6 +100,7 @@ export class HUDScene extends Phaser.Scene {
   private readonly joyRadius = 72;
 
   private buttons: ActionButtonRef[] = [];
+  private lastCombo = 0;
   private activeCutinCleanup: (() => void) | null = null;
   private counterArcGfx!: Phaser.GameObjects.Graphics;
   private dashArcGfx!: Phaser.GameObjects.Graphics;
@@ -107,10 +112,12 @@ export class HUDScene extends Phaser.Scene {
   create(): void {
     this.input.addPointer(3);
     this.buttons = [];
+    this.lastCombo = 0;
     this.lastActivePortraitKey = '';
     this.lastStandbyPortraitKey = '';
     this.joyPointerId = null;
 
+    this.topLeftPanelGfx = this.add.graphics().setDepth(-1);
     this.counterArcGfx = this.add.graphics().setDepth(15);
     this.dashArcGfx = this.add.graphics().setDepth(15);
 
@@ -129,7 +136,7 @@ export class HUDScene extends Phaser.Scene {
     this.hpBg = this.add.rectangle(180, 38, 248, 15, 0x0b0d14, 0.88).setStrokeStyle(1.8, 0x475569);
     this.hpFill = this.add.rectangle(32, 38, 244, 11, 0x38f2d1).setOrigin(0, 0.5);
     this.hpText = this.add.text(36, 16, '清宵  HP 1000 / 1000', {
-      fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+      fontFamily: FONT_TITLE,
       fontSize: '14px',
       fontStyle: 'bold',
       color: '#f4f1ea',
@@ -138,7 +145,7 @@ export class HUDScene extends Phaser.Scene {
     this.energyBg = this.add.rectangle(160, 62, 218, 11, 0x0b0d14, 0.88).setStrokeStyle(1.8, 0x475569);
     this.energyFill = this.add.rectangle(32, 62, 0, 7, 0xe8c77b).setOrigin(0, 0.5);
     this.energyText = this.add.text(36, 71, '共鳴能量 45 / 100', {
-      fontFamily: 'monospace',
+      fontFamily: FONT_MONO,
       fontSize: '11px',
       color: '#fde047',
     });
@@ -147,7 +154,7 @@ export class HUDScene extends Phaser.Scene {
     this.qinBg = this.add.rectangle(0, 0, 106, 10, 0x0b0d14, 0.88).setStrokeStyle(1.5, 0xfef08a, 0.7);
     this.qinFill = this.add.rectangle(0, 0, 0, 6, 0xfef08a).setOrigin(0, 0.5);
     this.qinText = this.add.text(0, 0, '', {
-      fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+      fontFamily: FONT_UI,
       fontSize: '11px',
       color: '#fef08a',
     });
@@ -155,7 +162,7 @@ export class HUDScene extends Phaser.Scene {
     this.soulBg = this.add.rectangle(0, 0, 106, 10, 0x0b0d14, 0.88).setStrokeStyle(1.5, 0x5eead4, 0.7);
     this.soulFill = this.add.rectangle(0, 0, 0, 6, 0x5eead4).setOrigin(0, 0.5);
     this.soulText = this.add.text(0, 0, '', {
-      fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+      fontFamily: FONT_UI,
       fontSize: '11px',
       color: '#5eead4',
     });
@@ -168,7 +175,7 @@ export class HUDScene extends Phaser.Scene {
     this.intentFill = this.add.rectangle(0, 0, 0, 8, 0x38bdf8).setOrigin(0, 0.5).setVisible(false);
     this.intentText = this.add
       .text(0, 0, '', {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_UI,
         fontSize: '11px',
         fontStyle: 'bold',
         color: '#fef08a',
@@ -177,7 +184,7 @@ export class HUDScene extends Phaser.Scene {
 
     this.tianQingBadge = this.add
       .text(0, 0, '', {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_UI,
         fontSize: '11px',
         fontStyle: 'bold',
         color: '#7dd3fc',
@@ -188,7 +195,7 @@ export class HUDScene extends Phaser.Scene {
 
     this.outroBadge = this.add
       .text(0, 0, '', {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_UI,
         fontSize: '11px',
         fontStyle: 'bold',
         color: '#fef08a',
@@ -199,7 +206,7 @@ export class HUDScene extends Phaser.Scene {
 
     this.activeBuffBadge = this.add
       .text(0, 0, '', {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_UI,
         fontSize: '11px',
         fontStyle: 'bold',
         color: '#a7f3d0',
@@ -210,7 +217,7 @@ export class HUDScene extends Phaser.Scene {
 
     // Right-Edge Mobile Thumb Tag-Switch Card (180x62) + standby avatar circle
     this.switchBtnBg = this.add
-      .rectangle(0, 0, 180, 62, 0x0d1426, 0.92)
+      .rectangle(0, 0, 180, 62, 0x0a1224, 0.9)
       .setStrokeStyle(2.2, 0xfb7185, 0.95)
       .setInteractive({ useHandCursor: true });
     this.switchAvatarBg = this.add.circle(0, 0, 19, 0x070b17, 0.95);
@@ -224,7 +231,7 @@ export class HUDScene extends Phaser.Scene {
 
     this.switchBtnLabel = this.add
       .text(0, 0, '⇄ 切換', {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_TITLE,
         fontSize: '15px',
         fontStyle: 'bold',
         color: '#ffffff',
@@ -232,7 +239,7 @@ export class HUDScene extends Phaser.Scene {
       .setOrigin(0.5);
     this.switchBtnSub = this.add
       .text(0, 0, 'HP 960', {
-        fontFamily: 'monospace',
+        fontFamily: FONT_MONO,
         fontSize: '11px',
         color: '#fda4af',
       })
@@ -256,9 +263,9 @@ export class HUDScene extends Phaser.Scene {
       .setVisible(false);
     this.livePill = this.add
       .text(640, 18, '● LIVE  火星花連線中', {
-        fontFamily: 'system-ui, -apple-system, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_DISPLAY,
         fontSize: '14px',
-        fontStyle: 'bold',
+        fontStyle: 'bold italic',
         color: '#ffffff',
         backgroundColor: '#e11d48',
         padding: { x: 12, y: 4 },
@@ -292,9 +299,9 @@ export class HUDScene extends Phaser.Scene {
       .setVisible(false);
     this.pkLeftText = this.add
       .text(468, 56, '🔥 火星花 1200', {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_DISPLAY,
         fontSize: '12px',
-        fontStyle: 'bold',
+        fontStyle: 'bold italic',
         color: '#ffffff',
         stroke: '#881337',
         strokeThickness: 3,
@@ -304,7 +311,7 @@ export class HUDScene extends Phaser.Scene {
       .setVisible(false);
     this.pkRightText = this.add
       .text(812, 56, '0 人氣 / 涼了', {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_UI,
         fontSize: '11px',
         color: '#cbd5e1',
       })
@@ -314,7 +321,7 @@ export class HUDScene extends Phaser.Scene {
 
     this.bannerText = this.add
       .text(640, 110, '', {
-        fontFamily: 'system-ui, -apple-system, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_TITLE,
         fontSize: '28px',
         fontStyle: 'bold',
         color: '#ffd166',
@@ -327,12 +334,12 @@ export class HUDScene extends Phaser.Scene {
 
     this.comboText = this.add
       .text(1080, 110, '', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '30px',
-        fontStyle: 'bold',
-        color: '#4cc9f0',
-        stroke: '#000000',
-        strokeThickness: 4,
+        fontFamily: FONT_DISPLAY,
+        fontSize: '34px',
+        fontStyle: 'bold italic',
+        color: '#fef08a',
+        stroke: '#090d16',
+        strokeThickness: 5,
       })
       .setOrigin(1, 0);
 
@@ -342,7 +349,7 @@ export class HUDScene extends Phaser.Scene {
         714,
         'PC: A/D移動 | Space跳 | J攻(長按重擊) | K閃避 | U技1 | I技2 | O大招 | Q切人 | 1-5切波',
         {
-          fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+          fontFamily: FONT_UI,
           fontSize: '11px',
           color: '#cbd5e1',
           backgroundColor: 'rgba(11,13,20,0.68)',
@@ -353,12 +360,12 @@ export class HUDScene extends Phaser.Scene {
 
     // Top-right Mobile Compact Wave Pill + Test UI Drawer Toggle + Pause/Manual Button
     this.wavePillBg = this.add
-      .rectangle(0, 0, 196, 52, 0x0b0d14, 0.9)
+      .rectangle(0, 0, 196, 52, 0x0a1224, 0.88)
       .setStrokeStyle(1.8, 0x38f2d1, 0.8)
       .setInteractive({ useHandCursor: true });
     this.wavePillTitle = this.add
       .text(0, 0, 'Stage 1 · W1', {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_TITLE,
         fontSize: '12px',
         fontStyle: 'bold',
         color: '#f8fafc',
@@ -366,7 +373,7 @@ export class HUDScene extends Phaser.Scene {
       .setOrigin(0.5);
     this.wavePillSub = this.add
       .text(0, 0, '存活 4/4 · 點擊切波', {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_UI,
         fontSize: '11px',
         color: '#7dd3fc',
       })
@@ -380,12 +387,12 @@ export class HUDScene extends Phaser.Scene {
     this.wavePillBg.on('pointerout', () => this.wavePillBg.setScale(1));
 
     this.testBtnBg = this.add
-      .rectangle(0, 0, 114, 52, 0x0f172a, 0.94)
+      .rectangle(0, 0, 114, 52, 0x0a1224, 0.92)
       .setStrokeStyle(2, 0xfacc15, 0.92)
       .setInteractive({ useHandCursor: true });
     this.testBtnLabel = this.add
       .text(0, 0, '🧪 測試', {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_TITLE,
         fontSize: '15px',
         fontStyle: 'bold',
         color: '#fef08a',
@@ -400,12 +407,12 @@ export class HUDScene extends Phaser.Scene {
     this.testBtnBg.on('pointerout', () => this.testBtnBg.setScale(1));
 
     this.pauseBtnBg = this.add
-      .rectangle(0, 0, 48, 52, 0x0f172a, 0.94)
+      .rectangle(0, 0, 48, 52, 0x0a1224, 0.92)
       .setStrokeStyle(2, 0xe8c77b, 0.92)
       .setInteractive({ useHandCursor: true });
     this.pauseBtnLabel = this.add
       .text(0, 0, '⏸', {
-        fontFamily: 'system-ui, sans-serif',
+        fontFamily: FONT_UI,
         fontSize: '18px',
         fontStyle: 'bold',
         color: '#fef08a',
@@ -510,6 +517,20 @@ export class HUDScene extends Phaser.Scene {
 
     const avX = safe.left + 29;
     const avY = safe.top + 38;
+    this.topLeftPanelGfx.clear();
+    drawChamferedRect(
+      this.topLeftPanelGfx,
+      safe.left + 158,
+      safe.top + 48,
+      332,
+      112,
+      12,
+      0x070d1b,
+      0.72,
+      FUSION_COLORS.gold,
+      0.42,
+      1.4
+    );
     this.avatarBg.setPosition(avX, avY);
     this.avatarImg.setPosition(avX, avY);
     this.avatarRingOuter.setPosition(avX, avY);
@@ -611,6 +632,7 @@ export class HUDScene extends Phaser.Scene {
     for (const b of this.buttons) {
       const bx = width - safe.right - b.offsetX;
       const by = height - safe.bottom - b.offsetY;
+      b.outerRing.setPosition(bx, by);
       b.circle.setPosition(bx, by);
       b.label.setPosition(bx, by - 5);
       b.subLabel.setPosition(bx, by + 18);
@@ -629,11 +651,11 @@ export class HUDScene extends Phaser.Scene {
 
   private createFloatingJoystick(): void {
     this.joyBase = this.add
-      .circle(this.joyDefaultX, this.joyDefaultY, this.joyRadius, 0xffffff, 0.08)
-      .setStrokeStyle(2.2, 0xffffff, 0.34);
+      .circle(this.joyDefaultX, this.joyDefaultY, this.joyRadius, 0x080f1e, 0.36)
+      .setStrokeStyle(2.2, 0x94a3b8, 0.55);
     this.joyLeftHint = this.add
       .text(this.joyDefaultX - 48, this.joyDefaultY, '◀', {
-        fontFamily: 'system-ui, sans-serif',
+        fontFamily: FONT_UI,
         fontSize: '12px',
         color: '#94a3b8',
       })
@@ -641,15 +663,15 @@ export class HUDScene extends Phaser.Scene {
       .setAlpha(0.7);
     this.joyRightHint = this.add
       .text(this.joyDefaultX + 48, this.joyDefaultY, '▶', {
-        fontFamily: 'system-ui, sans-serif',
+        fontFamily: FONT_UI,
         fontSize: '12px',
         color: '#94a3b8',
       })
       .setOrigin(0.5)
       .setAlpha(0.7);
     this.joyThumb = this.add
-      .circle(this.joyDefaultX, this.joyDefaultY, 32, 0xffffff, 0.28)
-      .setStrokeStyle(2.2, 0x4cc9f0, 0.85);
+      .circle(this.joyDefaultX, this.joyDefaultY, 32, 0x38f2d1, 0.24)
+      .setStrokeStyle(2.2, 0x67e8f9, 0.9);
 
     this.leftZone = this.add.zone(0, 120, 620, 600).setOrigin(0, 0).setInteractive();
 
@@ -716,25 +738,34 @@ export class HUDScene extends Phaser.Scene {
     ];
 
     for (const spec of specs) {
+      const outerRing = this.add
+        .circle(0, 0, spec.r + 5, 0x000000, 0)
+        .setStrokeStyle(1.2, FUSION_COLORS.gold, 0.42);
+
       const circle = this.add
-        .circle(0, 0, spec.r, spec.color, 0.28)
-        .setStrokeStyle(3, spec.color, 0.92)
+        .circle(0, 0, spec.r, 0x0a1324, 0.74)
+        .setStrokeStyle(2.8, spec.color, 0.92)
         .setInteractive({ useHandCursor: true });
 
       const label = this.add
         .text(0, 0, spec.title, {
-          fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+          fontFamily: FONT_TITLE,
           fontSize: spec.action === 'attack' ? '26px' : '16px',
           fontStyle: 'bold',
           color: '#ffffff',
+          stroke: '#050914',
+          strokeThickness: 3,
         })
         .setOrigin(0.5);
 
       const subLabel = this.add
         .text(0, 0, '', {
-          fontFamily: 'monospace',
+          fontFamily: FONT_MONO,
           fontSize: '12px',
+          fontStyle: 'bold',
           color: '#e2e8f0',
+          stroke: '#050914',
+          strokeThickness: 2,
         })
         .setOrigin(0.5);
 
@@ -743,6 +774,7 @@ export class HUDScene extends Phaser.Scene {
         offsetX: spec.offsetX,
         offsetY: spec.offsetY,
         baseColor: spec.color,
+        outerRing,
         circle,
         label,
         subLabel,
@@ -752,7 +784,7 @@ export class HUDScene extends Phaser.Scene {
       circle.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
         if (this.testDrawer.isOpen() || this.manualModal.isOpen() || ref.pointerId !== null) return;
         ref.pointerId = pointer.id;
-        circle.setFillStyle(spec.color, 0.65);
+        circle.setFillStyle(spec.color, 0.58);
         this.game.events.emit('hud:action', spec.action);
       });
 
@@ -763,7 +795,7 @@ export class HUDScene extends Phaser.Scene {
       for (const b of this.buttons) {
         if (b.pointerId !== pointer.id) continue;
         b.pointerId = null;
-        b.circle.setFillStyle(b.baseColor, 0.28);
+        b.circle.setFillStyle(0x0a1324, 0.74);
         if (b.action === 'attack') {
           this.game.events.emit('hud:attackRelease');
         } else if (b.action === 'skill1') {
@@ -932,6 +964,17 @@ export class HUDScene extends Phaser.Scene {
     }
 
     this.comboText.setText(snap.combo > 0 ? `${snap.combo} HIT` : '');
+    if (snap.combo > this.lastCombo && snap.combo > 0) {
+      this.tweens.killTweensOf(this.comboText);
+      this.comboText.setScale(1.22);
+      this.tweens.add({
+        targets: this.comboText,
+        scale: 1,
+        duration: 140,
+        ease: 'Back.easeOut',
+      });
+    }
+    this.lastCombo = snap.combo;
 
     for (const b of this.buttons) {
       if (b.action === 'attack') {
@@ -939,8 +982,9 @@ export class HUDScene extends Phaser.Scene {
           b.label.setText('⚡反擊!').setColor('#fef08a');
           b.subLabel.setText(`${(snap.counterWindowRatio * 1.5).toFixed(1)}s`).setColor('#fde047');
           const pulse = 1.05 + Math.sin(this.time.now * 0.022) * 0.05;
-          if (b.pointerId === null) b.circle.setFillStyle(0x9a3412, 0.96);
-          b.circle.setStrokeStyle(5, 0xfacc15, 1).setScale(pulse);
+          if (b.pointerId === null) b.circle.setFillStyle(0x9a3412, 0.94);
+          b.circle.setStrokeStyle(4.5, 0xfacc15, 1).setScale(pulse);
+          b.outerRing.setStrokeStyle(1.8, 0xfef08a, 0.92).setScale(pulse);
           this.counterArcGfx.clear();
           this.counterArcGfx.lineStyle(5, 0xfacc15, 0.96);
           this.counterArcGfx.beginPath();
@@ -957,12 +1001,14 @@ export class HUDScene extends Phaser.Scene {
           this.counterArcGfx.clear();
           b.label.setText(snap.buttons.attackLabel).setColor('#ffffff');
           b.subLabel.setText('');
-          if (b.pointerId === null) b.circle.setFillStyle(b.baseColor, 0.28);
-          b.circle.setStrokeStyle(3, b.baseColor, 0.92).setScale(1);
+          if (b.pointerId === null) b.circle.setFillStyle(0x0a1324, 0.74);
+          b.circle.setStrokeStyle(2.8, b.baseColor, 0.92).setScale(1);
+          b.outerRing.setStrokeStyle(1.2, FUSION_COLORS.gold, 0.42).setScale(1);
         }
       } else if (b.action === 'dash') {
         b.label.setText(snap.buttons.dashLabel);
         b.circle.setAlpha(snap.dashCharges > 0 ? 1 : 0.48);
+        b.outerRing.setAlpha(snap.dashCharges > 0 ? 1 : 0.36);
         b.subLabel
           .setText(
             snap.dashCharges > 0
@@ -1009,25 +1055,38 @@ export class HUDScene extends Phaser.Scene {
       } else if (b.action === 'skill1') {
         b.label.setText(snap.buttons.skill1Label);
         b.circle.setStrokeStyle(
-          snap.buttons.skill1Highlight ? 4 : 3,
+          snap.buttons.skill1Highlight ? 4 : 2.8,
           snap.buttons.skill1Highlight ? 0xfacc15 : b.baseColor,
           0.95
+        );
+        b.outerRing.setStrokeStyle(
+          1.3,
+          snap.buttons.skill1Highlight ? 0xfef08a : FUSION_COLORS.gold,
+          snap.buttons.skill1Highlight ? 0.85 : 0.42
         );
         b.subLabel.setText(snap.buttons.skill1SubText);
       } else if (b.action === 'skill2') {
         b.label.setText(snap.buttons.skill2Label);
         b.circle
           .setStrokeStyle(
-            snap.buttons.skill2Highlight ? 4 : 3,
+            snap.buttons.skill2Highlight ? 4 : 2.8,
             snap.buttons.skill2Highlight ? 0xfacc15 : b.baseColor,
             0.95
           )
           .setAlpha(snap.buttons.skill2Ready ? 1 : 0.55);
+        b.outerRing
+          .setStrokeStyle(
+            1.3,
+            snap.buttons.skill2Highlight ? 0xfef08a : FUSION_COLORS.gold,
+            snap.buttons.skill2Highlight ? 0.85 : 0.42
+          )
+          .setAlpha(snap.buttons.skill2Ready ? 1 : 0.36);
         b.subLabel.setText(snap.buttons.skill2SubText);
       } else if (b.action === 'ult') {
         b.label.setText(snap.buttons.ultLabel);
         const ready = snap.energy >= snap.maxEnergy;
         b.circle.setAlpha(ready ? 1 : 0.45);
+        b.outerRing.setAlpha(ready ? 0.92 : 0.3);
         b.label.setAlpha(ready ? 1 : 0.6);
       }
     }
@@ -1164,7 +1223,7 @@ export class HUDScene extends Phaser.Scene {
 
     const titleText = this.add
       .text(textX, cy - 16, title, {
-        fontFamily: 'system-ui, "Noto Sans TC", serif',
+        fontFamily: FONT_TITLE,
         fontSize: `${Math.round((isLeftText ? 36 : 40) * Math.max(0.84, vpScale + 0.16))}px`,
         fontStyle: 'bold',
         color: theme.titleColor,
@@ -1177,7 +1236,7 @@ export class HUDScene extends Phaser.Scene {
 
     const subText = this.add
       .text(textX, cy + 32, subtitle, {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_UI,
         fontSize: `${Math.round((isLeftText ? 16 : 18) * Math.max(0.84, vpScale + 0.14))}px`,
         color: theme.subtitleColor,
         stroke: theme.strokeColor,

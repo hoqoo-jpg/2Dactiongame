@@ -1,18 +1,30 @@
 import Phaser from 'phaser';
 import { BattleReport, gameState } from '../core/GameState';
-import { RelayBrewSpec, getRosterEntry } from '../data/rosterCatalog';
+import { getRosterEntry } from '../data/rosterCatalog';
 import {
   FUSION_COLORS,
   createFusionButton,
   drawChamferedRect,
   drawCosmicBackdrop,
   drawHexRadar,
+  drawOrnateFusionPanel,
 } from '../ui/FusionUI';
+import { FONT_DISPLAY, FONT_MONO, FONT_TITLE, FONT_UI } from '../ui/fonts';
+
+const RANK_COLORS: Record<BattleReport['rank'], string> = {
+  S: '#fef08a',
+  A: '#67e8f9',
+  B: '#c084fc',
+  C: '#94a3b8',
+};
+
+const LOOT_TEXTURE_KEYS = ['ui_loot_orb', 'ui_loot_crystal', 'ui_loot_vial'] as const;
 
 export class ResultScene extends Phaser.Scene {
   private backdropGfx!: Phaser.GameObjects.Graphics;
+  private backdropImg: Phaser.GameObjects.Image | null = null;
   private uiRoot!: Phaser.GameObjects.Container;
-  private brewModal!: Phaser.GameObjects.Container;
+  private brewModal: Phaser.GameObjects.Container | null = null;
 
   constructor() {
     super('ResultScene');
@@ -20,331 +32,391 @@ export class ResultScene extends Phaser.Scene {
 
   create(): void {
     try {
-      this.backdropGfx = this.add.graphics();
-      this.uiRoot = this.add.container(0, 0);
-
-      const report =
-        gameState.lastBattleReport ??
-        gameState.buildAndStoreReport({
-          stageId: gameState.selectedStageId,
-          victory: true,
-          durationMs: 128000,
-          totalDamage: 6200,
-          maxCombo: 48,
-          breakCount: 3,
-          parryCount: 2,
-          perfectDodgeCount: 3,
-          tagSwitchCount: 4,
-          damageTaken: 240,
-          wavesCleared: 5,
-          totalWaves: 5,
-        });
-
-      this.buildRelayLoungeLeft(report);
-      this.buildStatsPanelRight(report);
-      this.buildBrewModal();
-      this.layout(this.scale.width, this.scale.height);
-
-      const onResize = (size: Phaser.Structs.Size) => {
-        if (this.scene.isActive()) this.layout(size.width, size.height);
-      };
-      this.scale.on('resize', onResize);
-      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-        this.scale.off('resize', onResize);
-      });
+      this.buildScene();
     } catch (err) {
       console.error('[ResultScene.create]', err);
-      const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+      const msg = err instanceof Error ? err.message : String(err);
       this.add
         .text(this.scale.width / 2, this.scale.height / 2, `ResultScene Error:\n${msg}`, {
-          fontFamily: 'monospace, sans-serif',
-          fontSize: '14px',
-          color: '#fecaca',
-          backgroundColor: '#7f1d1d',
+          fontFamily: FONT_MONO,
+          fontSize: '18px',
+          color: '#fca5a5',
+          backgroundColor: '#0f172a',
           padding: { x: 16, y: 12 },
-          wordWrap: { width: Math.max(300, this.scale.width - 60), useAdvancedWrap: true },
         })
-        .setOrigin(0.5)
-        .setDepth(999);
+        .setOrigin(0.5);
     }
   }
 
-  private buildRelayLoungeLeft(report: BattleReport): void {
-    // Top-left faceted rank seal + stage title banner
+  private buildScene(): void {
+    const report = gameState.lastBattleReport ?? gameState.buildAndStoreReport({
+      stageId: gameState.selectedStageId,
+      victory: true,
+      durationMs: 42000,
+      totalDamage: 6840,
+      maxCombo: 24,
+      breakCount: 3,
+      parryCount: 2,
+      perfectDodgeCount: 2,
+      tagSwitchCount: 3,
+      damageTaken: 140,
+      wavesCleared: 5,
+      totalWaves: 5,
+    });
+
+    const { width, height } = this.scale;
+    if (this.textures.exists('ui_bg_relay_lounge')) {
+      this.backdropImg = this.add.image(width / 2, height / 2, 'ui_bg_relay_lounge').setDepth(-5);
+    }
+    this.backdropGfx = this.add.graphics().setDepth(-4);
+    this.uiRoot = this.add.container(width / 2, height / 2);
+
+    // ------------------------------------------------------------------
+    // LEFT: Star-Rail Relay Tea Lounge + 8-Point Star Seal Rank Header
+    // ------------------------------------------------------------------
     const hdrGfx = this.add.graphics();
-    drawChamferedRect(hdrGfx, -330, -264, 494, 92, 16, FUSION_COLORS.panelFill, 0.92, FUSION_COLORS.cyan, 0.85, 2);
-    // Diamond metallic rank seal
-    const rx = -530;
+    drawOrnateFusionPanel(hdrGfx, -330, -264, 502, 92, {
+      cut: 16,
+      fillColor: FUSION_COLORS.panelFill,
+      fillAlpha: 0.92,
+      borderColor: FUSION_COLORS.cyan,
+      innerColor: FUSION_COLORS.gold,
+      topAccentBar: true,
+    });
+
+    // 8-point geometric Rank star seal
+    const rx = -132;
     const ry = -264;
-    const sealPts = [
-      new Phaser.Geom.Point(rx, ry - 48),
-      new Phaser.Geom.Point(rx + 48, ry),
-      new Phaser.Geom.Point(rx, ry + 48),
-      new Phaser.Geom.Point(rx - 48, ry),
-    ];
-    hdrGfx.fillStyle(0x1e293b, 0.96);
-    hdrGfx.fillPoints(sealPts, true);
-    hdrGfx.lineStyle(3, FUSION_COLORS.goldBright, 0.98);
-    hdrGfx.strokePoints(sealPts, true);
+    const starPts: Phaser.Geom.Point[] = [];
+    for (let i = 0; i < 16; i++) {
+      const ang = (Math.PI * 2 * i) / 16 - Math.PI / 2;
+      const rad = i % 2 === 0 ? 34 : 18;
+      starPts.push(new Phaser.Geom.Point(rx + Math.cos(ang) * rad, ry + Math.sin(ang) * rad));
+    }
+    hdrGfx.fillStyle(0x162440, 0.96);
+    hdrGfx.fillPoints(starPts, true);
+    hdrGfx.lineStyle(2.6, FUSION_COLORS.goldBright, 0.96);
+    hdrGfx.strokePoints(starPts, true, true);
+    hdrGfx.lineStyle(1.4, FUSION_COLORS.cyan, 0.65);
+    hdrGfx.strokeCircle(rx, ry, 22);
     this.uiRoot.add(hdrGfx);
 
-    const rankTxt = this.add
+    const rankText = this.add
       .text(rx, ry, report.rank, {
-        fontFamily: 'system-ui, serif',
+        fontFamily: FONT_DISPLAY,
         fontSize: '42px',
-        fontStyle: 'bold',
-        color: FUSION_COLORS.textGold,
+        fontStyle: 'bold italic',
+        color: RANK_COLORS[report.rank],
+        stroke: '#070b17',
+        strokeThickness: 4,
       })
       .setOrigin(0.5);
 
-    const title = this.add
-      .text(-460, -280, report.victory ? '戰役結算 · 通關達成' : '戰役中途撤離', {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
-        fontSize: '26px',
+    const resultTitle = this.add
+      .text(-540, -280, report.victory ? '戰役結算 · 通關達成' : '戰役中途撤離', {
+        fontFamily: FONT_TITLE,
+        fontSize: '25px',
         fontStyle: 'bold',
         color: '#f8fafc',
       })
       .setOrigin(0, 0.5);
 
-    const sub = this.add
+    const t = report.telemetry;
+    const stageSub = this.add
       .text(
-        -460,
+        -540,
         -246,
-        `${report.stageTitle}  ·  完成波次 ${report.telemetry.wavesCleared}/${report.telemetry.totalWaves}`,
+        `${report.stageTitle}  ·  完成 ${t.wavesCleared}/${t.totalWaves} 波次`,
         {
-          fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+          fontFamily: FONT_UI,
           fontSize: '13px',
           color: FUSION_COLORS.textCyan,
         }
       )
       .setOrigin(0, 0.5);
-    this.uiRoot.add([rankTxt, title, sub]);
 
-    // Atmospheric Star-Rail Express lounge + WuWa Jade Resonance Beacon pavilion
+    this.uiRoot.add([rankText, resultTitle, stageSub]);
+
+    // Soft ambient lounge ring beneath resting heroes + holographic tea counter
     const sceneGfx = this.add.graphics();
-    // Distant Mengzhou peaks silhouette
-    sceneGfx.fillStyle(0x0c192d, 0.85);
-    sceneGfx.fillTriangle(-620, 290, -490, 45, -350, 290);
-    sceneGfx.fillTriangle(-440, 290, -260, 75, -100, 290);
-
-    // Jade Resonance Beacon pavilion on right edge of left scene
-    sceneGfx.fillStyle(0x0f2d38, 0.85);
-    sceneGfx.fillRect(-195, -80, 12, 220);
-    sceneGfx.fillRect(-105, -80, 12, 220);
-    sceneGfx.fillTriangle(-220, -80, -144, -142, -68, -80);
-    sceneGfx.lineStyle(2, FUSION_COLORS.cyan, 0.85);
-    sceneGfx.strokeCircle(-144, -158, 22);
-    sceneGfx.strokeEllipse(-144, -158, 72, 18);
-    sceneGfx.fillStyle(FUSION_COLORS.cyan, 0.22);
-    sceneGfx.fillRect(-182, -68, 76, 200);
-
-    // Star-Rail Express curved brass/glass observation deck & lounge counter
-    sceneGfx.lineStyle(2.2, FUSION_COLORS.gold, 0.72);
-    sceneGfx.strokeEllipse(-435, 36, 260, 180);
-    drawChamferedRect(sceneGfx, -330, 198, 520, 32, 10, 0x16243a, 0.96, FUSION_COLORS.cyan, 0.8, 1.8);
-    sceneGfx.fillStyle(0x0b1526, 0.95);
-    sceneGfx.fillRect(-580, 214, 500, 118);
+    sceneGfx.fillStyle(0x050a16, 0.45);
+    sceneGfx.fillEllipse(-330, 186, 420, 48);
+    sceneGfx.lineStyle(1.8, FUSION_COLORS.cyan, 0.45);
+    sceneGfx.strokeEllipse(-330, 186, 400, 40);
     this.uiRoot.add(sceneGfx);
 
     const [leadId, subId] = gameState.party;
     const leadEntry = getRosterEntry(leadId);
     const subEntry = getRosterEntry(subId);
-
     if (leadEntry.standKey && this.textures.exists(leadEntry.standKey)) {
-      const s1 = this.add.image(-445, 76, leadEntry.standKey).setScale(0.76);
-      this.uiRoot.add(s1);
+      const stand1 = this.add.image(-420, 48, leadEntry.standKey).setScale(0.76);
+      this.uiRoot.add(stand1);
     }
     if (subEntry.standKey && this.textures.exists(subEntry.standKey)) {
-      const s2 = this.add.image(-228, 78, subEntry.standKey).setScale(0.75);
-      this.uiRoot.add(s2);
+      const stand2 = this.add.image(-245, 52, subEntry.standKey).setScale(0.75);
+      this.uiRoot.add(stand2);
     }
 
-    // Floating synth-tea & carnival soda drinks on lounge counter
-    const drink1 = this.add.text(-355, 166, '🍵', { fontSize: '26px' }).setOrigin(0.5);
-    const drink2 = this.add.text(-315, 166, '🍹', { fontSize: '26px' }).setOrigin(0.5);
-    const loungeTag = this.add
-      .text(-330, 272, '《星軌中繼站 · 共鳴茶歇》  特調飲料與狀態整補中', {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+    // Sleek holographic relay bar counter foreground
+    const counterGfx = this.add.graphics();
+    drawChamferedRect(
+      counterGfx,
+      -330,
+      200,
+      516,
+      36,
+      10,
+      0x13223b,
+      0.94,
+      FUSION_COLORS.cyan,
+      0.86,
+      2
+    );
+    drawChamferedRect(
+      counterGfx,
+      -330,
+      230,
+      484,
+      46,
+      8,
+      0x0a1324,
+      0.92,
+      FUSION_COLORS.slateStroke,
+      0.7,
+      1.2
+    );
+    // Warm cosmic tea glasses silhouette on the counter
+    counterGfx.fillStyle(0x2dd4bf, 0.35);
+    counterGfx.fillRoundedRect(-368, 152, 22, 30, 4);
+    counterGfx.lineStyle(1.5, 0x99f6e4, 0.85);
+    counterGfx.strokeRoundedRect(-368, 152, 22, 30, 4);
+    counterGfx.fillStyle(0xfb7185, 0.38);
+    counterGfx.fillRoundedRect(-314, 150, 22, 32, 4);
+    counterGfx.lineStyle(1.5, 0xfecdd3, 0.85);
+    counterGfx.strokeRoundedRect(-314, 150, 22, 32, 4);
+    this.uiRoot.add(counterGfx);
+
+    const campCaption = this.add
+      .text(-330, 274, '《星軌中繼站 · 共鳴茶歇》  特調飲料與狀態整補中', {
+        fontFamily: FONT_TITLE,
         fontSize: '13px',
+        fontStyle: 'bold',
         color: FUSION_COLORS.textGold,
       })
       .setOrigin(0.5);
-    this.uiRoot.add([drink1, drink2, loungeTag]);
-  }
+    this.uiRoot.add(campCaption);
 
-  private buildStatsPanelRight(report: BattleReport): void {
-    const px = 290;
-    const py = 0;
-    const pw = 620;
-    const ph = 610;
-
+    // ------------------------------------------------------------------
+    // RIGHT: Stats, 6-Axis Radar, Real Loot Cards & Dual Action Buttons
+    // ------------------------------------------------------------------
+    const px = 294;
+    const py = 6;
+    const pw = 604;
+    const ph = 606;
     const panelGfx = this.add.graphics();
-    drawChamferedRect(panelGfx, px, py, pw, ph, 18, FUSION_COLORS.panelFill, 0.95, FUSION_COLORS.gold, 0.85, 2.2);
-    drawChamferedRect(panelGfx, px, py, pw - 12, ph - 12, 14, undefined, 0, FUSION_COLORS.cyan, 0.35, 1.2);
+    drawOrnateFusionPanel(panelGfx, px, py, pw, ph, {
+      cut: 18,
+      fillColor: FUSION_COLORS.panelFill,
+      fillAlpha: 0.94,
+      borderColor: FUSION_COLORS.gold,
+      innerColor: FUSION_COLORS.cyan,
+      topAccentBar: true,
+    });
+    panelGfx.lineStyle(1.2, FUSION_COLORS.slateStroke, 0.85);
+    panelGfx.lineBetween(px - 270, -24, px + 270, -24);
     this.uiRoot.add(panelGfx);
 
-    // Top zone: 6-axis radar chart + combat metrics
     drawHexRadar(
       this,
       this.uiRoot,
-      px - 126,
+      px - 134,
       -156,
-      102,
+      86,
       report.radarScores,
       ['輸出', '連擊', '破韌', '閃避', '協奏', '生存']
     );
 
-    const sec = Math.floor(report.telemetry.durationMs / 1000);
-    const mm = String(Math.floor(sec / 60)).padStart(2, '0');
-    const ss = String(sec % 60).padStart(2, '0');
-    const statLines = [
-      { k: 'MAX COMBO', v: `${report.telemetry.maxCombo}`, y: -214 },
-      { k: '戰鬥時間', v: `${mm}:${ss}`, y: -156 },
-      { k: '彈刀 / 極限閃避', v: `${report.telemetry.parryCount} / ${report.telemetry.perfectDodgeCount}`, y: -98 },
+    const durSec = (t.durationMs / 1000).toFixed(1);
+    const statItems = [
+      { k: '總計輸出傷害', v: `${t.totalDamage.toLocaleString()}`, y: -236 },
+      { k: '最高連擊數', v: `${t.maxCombo} HIT`, y: -180 },
+      { k: '戰役耗時', v: `${durSec} s`, y: -124 },
+      { k: '彈刀 / 極限閃避', v: `${t.parryCount} / ${t.perfectDodgeCount}`, y: -68 },
     ];
-    for (const st of statLines) {
+    for (const st of statItems) {
       const kTxt = this.add
-        .text(px + 64, st.y - 12, st.k, {
-          fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        .text(px + 60, st.y - 12, st.k, {
+          fontFamily: FONT_UI,
           fontSize: '12px',
-          color: '#94a3b8',
+          color: FUSION_COLORS.textMuted,
         })
         .setOrigin(0, 0.5);
       const vTxt = this.add
-        .text(px + 64, st.y + 12, st.v, {
-          fontFamily: 'monospace, system-ui, sans-serif',
+        .text(px + 60, st.y + 12, st.v, {
+          fontFamily: FONT_DISPLAY,
           fontSize: '21px',
-          fontStyle: 'bold',
+          fontStyle: 'bold italic',
           color: FUSION_COLORS.textWhite,
         })
         .setOrigin(0, 0.5);
       this.uiRoot.add([kTxt, vTxt]);
     }
 
-    // Middle zone: Loot tray + streak multiplier badge
-    const divider = this.add.graphics();
-    divider.lineStyle(1.4, 0x334155, 0.9);
-    divider.lineBetween(px - 270, -16, px + 270, -16);
-    this.uiRoot.add(divider);
-
     const lootHeader = this.add
-      .text(px - 266, 12, `戰利品與掉落   ✦ +${report.currencyEarned} 星聲結晶`, {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
-        fontSize: '14px',
+      .text(px - 266, 6, `戰利品與掉落   ✦ +${report.currencyEarned} 星聲結晶`, {
+        fontFamily: FONT_TITLE,
+        fontSize: '15px',
         fontStyle: 'bold',
         color: FUSION_COLORS.textWhite,
       })
       .setOrigin(0, 0.5);
 
-    const multStr =
-      report.streakMultiplier % 1 === 0
-        ? report.streakMultiplier.toFixed(1)
-        : String(report.streakMultiplier);
-    const streakBadge = this.add
-      .text(px + 266, 12, `連戰倍率 ×${multStr}`, {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+    const multStr = report.streakMultiplier.toFixed(report.streakMultiplier % 1 === 0 ? 1 : 2);
+    const multBadge = this.add
+      .text(px + 266, 6, `連戰倍率 ×${multStr}`, {
+        fontFamily: FONT_MONO,
         fontSize: '13px',
         fontStyle: 'bold',
-        color: '#0f172a',
-        backgroundColor: '#e8c77b',
+        color: FUSION_COLORS.textGold,
+        backgroundColor: '#1f2937',
         padding: { x: 10, y: 4 },
       })
       .setOrigin(1, 0.5);
-    this.uiRoot.add([lootHeader, streakBadge]);
+    this.uiRoot.add([lootHeader, multBadge]);
 
-    for (let i = 0; i < report.drops.length; i++) {
-      const drop = report.drops[i];
-      const dx = px - 180 + i * 180;
+    report.drops.forEach((drop, idx) => {
+      const dx = px - 178 + idx * 178;
       const dy = 96;
       const dg = this.add.graphics();
-      drawChamferedRect(dg, dx, dy, 166, 118, 10, FUSION_COLORS.panelAlt, 0.95, drop.accentColor, 0.72, 1.5);
-      const icon = this.add.text(dx, dy - 22, drop.icon, { fontSize: '30px' }).setOrigin(0.5);
-      const dName = this.add
-        .text(dx, dy + 14, drop.name, {
-          fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
-          fontSize: '12px',
+      drawChamferedRect(
+        dg,
+        dx,
+        dy,
+        166,
+        122,
+        10,
+        FUSION_COLORS.panelAlt,
+        0.95,
+        drop.accentColor,
+        0.78,
+        1.6
+      );
+      this.uiRoot.add(dg);
+
+      const texKey = LOOT_TEXTURE_KEYS[idx % LOOT_TEXTURE_KEYS.length];
+      if (this.textures.exists(texKey)) {
+        const iconImg = this.add.image(dx, dy - 20, texKey).setScale(0.46);
+        this.uiRoot.add(iconImg);
+      } else {
+        const fallbackIcon = this.add
+          .text(dx, dy - 22, drop.icon, { fontSize: '30px' })
+          .setOrigin(0.5);
+        this.uiRoot.add(fallbackIcon);
+      }
+
+      const nameTxt = this.add
+        .text(dx, dy + 19, drop.name, {
+          fontFamily: FONT_UI,
+          fontSize: '13px',
           fontStyle: 'bold',
           color: '#f8fafc',
         })
         .setOrigin(0.5);
-      const dTag = this.add
-        .text(dx, dy + 36, drop.tag, {
-          fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+      const tagTxt = this.add
+        .text(dx, dy + 40, drop.tag, {
+          fontFamily: FONT_UI,
           fontSize: '11px',
-          color: '#94a3b8',
+          color: FUSION_COLORS.textCyan,
         })
         .setOrigin(0.5);
-      this.uiRoot.add([dg, icon, dName, dTag]);
-    }
+      this.uiRoot.add([nameTxt, tagTxt]);
+    });
 
-    // Bottom zone: Dual Dragon's Crown Relay Choices
-    const nextMult = gameState.streakCount === 0 ? 1.25 : gameState.streakCount === 1 ? 1.5 : 2.0;
-
-    const evacBtn = createFusionButton(this, px - 142, 232, 260, 74, '信標撤離', {
-      subLabel: '返回中樞 · 安全結算',
-      fillColor: 0x101c2d,
-      strokeColor: FUSION_COLORS.cyan,
+    const evacBtn = createFusionButton(this, px - 142, 234, 260, 74, '信標撤離', {
+      variant: 'steel_cyan',
+      titleFont: FONT_TITLE,
+      subLabel: '結算星聲返回大廳',
       fontSize: '20px',
-      textColor: FUSION_COLORS.textCyan,
-      subColor: '#cbd5e1',
       onClick: () => {
         gameState.bankAndResetRun();
         this.scene.start('HubScene');
       },
     });
 
-    const warpBtn = createFusionButton(this, px + 142, 232, 260, 74, '星軌躍遷', {
-      subLabel: `特調強化 · 下場掉落 ×${nextMult}`,
-      fillColor: 0x2c1718,
-      strokeColor: FUSION_COLORS.gold,
+    const warpBtn = createFusionButton(this, px + 142, 234, 260, 74, '星軌躍遷', {
+      variant: 'gilded_gold',
+      titleFont: FONT_TITLE,
+      subLabel: '喝特調強化 · 連戰倍率↑',
       fontSize: '20px',
-      textColor: FUSION_COLORS.textGold,
-      subColor: '#fde68a',
-      onClick: () => {
-        this.brewModal.setVisible(true);
-      },
+      onClick: () => this.openBrewModal(),
     });
 
     this.uiRoot.add([evacBtn.container, warpBtn.container]);
+    this.buildBrewModal();
+
+    this.layout(width, height);
+    const onResize = (sz: Phaser.Structs.Size) => this.layout(sz.width, sz.height);
+    this.scale.on('resize', onResize);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off('resize', onResize);
+    });
   }
 
   private buildBrewModal(): void {
-    this.brewModal = this.add.container(0, 0).setDepth(30).setVisible(false);
-    const dim = this.add.rectangle(0, 0, 1400, 900, 0x030712, 0.78).setInteractive();
+    const modal = this.add.container(0, 0).setDepth(30).setVisible(false);
+    const dim = this.add.rectangle(0, 0, 2200, 1400, 0x030712, 0.8).setInteractive();
+
     const bgGfx = this.add.graphics();
-    drawChamferedRect(bgGfx, 0, 0, 780, 396, 18, FUSION_COLORS.panelFill, 0.98, FUSION_COLORS.gold, 0.95, 2.5);
+    drawOrnateFusionPanel(bgGfx, 0, 0, 796, 408, {
+      cut: 18,
+      fillColor: FUSION_COLORS.panelFill,
+      fillAlpha: 0.98,
+      borderColor: FUSION_COLORS.gold,
+      innerColor: FUSION_COLORS.cyan,
+      topAccentBar: true,
+    });
 
     const title = this.add
-      .text(0, -148, '🍵 共鳴茶歇 · 選擇 1 款特調強化後立即躍遷！', {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+      .text(0, -152, '🍵 共鳴茶歇 · 選擇 1 款特調強化後立即躍遷！', {
+        fontFamily: FONT_TITLE,
         fontSize: '21px',
         fontStyle: 'bold',
         color: FUSION_COLORS.textGold,
       })
       .setOrigin(0.5);
 
-    const closeBtn = createFusionButton(this, 316, -148, 96, 38, '取消', {
-      fillColor: FUSION_COLORS.panelAlt,
-      strokeColor: FUSION_COLORS.slateStroke,
-      fontSize: '13px',
-      onClick: () => this.brewModal.setVisible(false),
+    const closeBtn = createFusionButton(this, 326, -152, 96, 38, '取消', {
+      variant: 'ivory_outline',
+      fontSize: '14px',
+      onClick: () => modal.setVisible(false),
     });
 
-    this.brewModal.add([dim, bgGfx, title, closeBtn.container]);
+    modal.add([dim, bgGfx, title, closeBtn.container]);
 
-    const brews = gameState.pickTwoRelayBrews(gameState.party[0], gameState.party[1]);
-    const positions = [-182, 182];
-
-    brews.forEach((brew: RelayBrewSpec, idx: number) => {
-      const bx = positions[idx];
+    const [leadId, subId] = gameState.party;
+    const brews = gameState.pickTwoRelayBrews(leadId, subId);
+    brews.forEach((brew, idx) => {
+      const bx = idx === 0 ? -186 : 186;
       const by = 22;
       const g = this.add.graphics();
-      drawChamferedRect(g, bx, by, 336, 252, 14, FUSION_COLORS.panelAlt, 0.96, brew.accentColor, 0.92, 2.2);
+      drawChamferedRect(
+        g,
+        bx,
+        by,
+        342,
+        258,
+        14,
+        FUSION_COLORS.panelAlt,
+        0.96,
+        brew.accentColor,
+        0.92,
+        2.2
+      );
 
-      const icon = this.add.text(bx, by - 76, brew.icon, { fontSize: '40px' }).setOrigin(0.5);
+      const icon = this.add.text(bx, by - 78, brew.icon, { fontSize: '40px' }).setOrigin(0.5);
       const tag = this.add
         .text(bx, by - 36, brew.factionTag, {
-          fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+          fontFamily: FONT_MONO,
           fontSize: '11px',
           fontStyle: 'bold',
           color: '#0f172a',
@@ -353,42 +425,58 @@ export class ResultScene extends Phaser.Scene {
         })
         .setOrigin(0.5);
       const name = this.add
-        .text(bx, by - 6, brew.name, {
-          fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
-          fontSize: '18px',
+        .text(bx, by - 4, brew.name, {
+          fontFamily: FONT_TITLE,
+          fontSize: '19px',
           fontStyle: 'bold',
           color: '#f8fafc',
         })
         .setOrigin(0.5);
       const desc = this.add
-        .text(bx, by + 32, brew.desc, {
-          fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
-          fontSize: '12px',
+        .text(bx, by + 34, brew.desc, {
+          fontFamily: FONT_UI,
+          fontSize: '13px',
           color: '#cbd5e1',
-          wordWrap: { width: 292, useAdvancedWrap: true },
+          wordWrap: { width: 296, useAdvancedWrap: true },
           align: 'center',
-          lineSpacing: 4,
         })
-        .setOrigin(0.5, 0);
+        .setOrigin(0.5);
 
-      const pickBtn = createFusionButton(this, bx, by + 98, 224, 40, '飲用並躍遷下一戰', {
-        fillColor: 0x162936,
-        strokeColor: brew.accentColor,
-        fontSize: '14px',
+      const pickBtn = createFusionButton(this, bx, by + 98, 226, 42, '飲用並躍遷下一戰', {
+        variant: 'crimson_gold',
+        titleFont: FONT_TITLE,
+        fontSize: '15px',
         onClick: () => {
           gameState.advanceStreakWithBuff(brew);
           this.scene.start('BattleScene', { stageId: gameState.selectedStageId });
         },
       });
 
-      this.brewModal.add([g, icon, tag, name, desc, pickBtn.container]);
+      modal.add([g, icon, tag, name, desc, pickBtn.container]);
     });
 
-    this.uiRoot.add(this.brewModal);
+    this.uiRoot.add(modal);
+    this.brewModal = modal;
+  }
+
+  private openBrewModal(): void {
+    this.brewModal?.setVisible(true);
   }
 
   private layout(w: number, h: number): void {
-    drawCosmicBackdrop(this.backdropGfx, w, h);
+    if (this.backdropImg) {
+      const coverScale = Math.max(w / 1280, h / 720);
+      this.backdropImg.setPosition(w / 2, h / 2).setScale(coverScale);
+      this.backdropGfx.clear();
+      // Subtle radial-style dark scrim over right half to keep radar & loot legible
+      this.backdropGfx.fillStyle(0x050914, 0.24);
+      this.backdropGfx.fillRect(0, 0, w * 0.48, h);
+      this.backdropGfx.fillStyle(0x050914, 0.56);
+      this.backdropGfx.fillRect(w * 0.48, 0, w * 0.52, h);
+    } else {
+      drawCosmicBackdrop(this.backdropGfx, w, h);
+    }
+
     const scale = Math.min(w / 1280, h / 720);
     this.uiRoot.setPosition(w / 2, h / 2).setScale(scale);
   }

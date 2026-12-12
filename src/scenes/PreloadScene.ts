@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { CharactersRegistry, VfxAssetSpec } from '../characters/types';
 import rawCharactersData from '../data/characters.json';
+import { FONT_TITLE, FONT_UI, ensureFontsLoaded } from '../ui/fonts';
 import { FUSION_COLORS, drawChamferedRect, drawCosmicBackdrop } from '../ui/FusionUI';
 
 const charactersData = rawCharactersData as unknown as CharactersRegistry;
@@ -34,16 +35,16 @@ export class PreloadScene extends Phaser.Scene {
 
     this.add
       .text(w / 2, h / 2 - 34, '星潮共鳴 · 雙界戰記', {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
-        fontSize: '24px',
+        fontFamily: FONT_TITLE,
+        fontSize: '26px',
         fontStyle: 'bold',
         color: FUSION_COLORS.textGold,
       })
       .setOrigin(0.5);
 
     const statusText = this.add
-      .text(w / 2, h / 2 + 38, '載入雙界共鳴資源中... 0%', {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+      .text(w / 2, h / 2 + 38, '載入雙界共鳴資源與字體中... 0%', {
+        fontFamily: FONT_UI,
         fontSize: '13px',
         color: FUSION_COLORS.textCyan,
       })
@@ -56,7 +57,7 @@ export class PreloadScene extends Phaser.Scene {
 
     this.load.on('progress', (val: number) => {
       fill.setSize(Math.max(4, (barW - 4) * val), 8);
-      statusText.setText(`載入雙界共鳴資源中... ${Math.round(val * 100)}%`);
+      statusText.setText(`載入雙界共鳴資源與字體中... ${Math.round(val * 100)}%`);
     });
 
     // Load UI portrait & stand assets
@@ -66,6 +67,21 @@ export class PreloadScene extends Phaser.Scene {
     }
     this.load.image('stand_qingxiao', 'assets/ui/portraits/qingxiao_stand.png');
     this.load.image('stand_huohua', 'assets/ui/portraits/huohua_stand.png');
+
+    // Load Fusion UI backdrops & RPG drop icons
+    this.load.image('ui_bg_hub_cosmos', 'assets/ui/bg_hub_cosmos.jpg');
+    this.load.image('ui_bg_relay_lounge', 'assets/ui/bg_relay_lounge.jpg');
+    this.load.image('ui_loot_orb', 'assets/ui/loot_orb.png');
+    this.load.image('ui_loot_crystal', 'assets/ui/loot_crystal.png');
+    this.load.image('ui_loot_vial', 'assets/ui/loot_vial.png');
+
+    // Load Stage 1 Mengzhou 7-layer parallax scene assets
+    this.load.image('stage1_sky_peaks', 'assets/parallax/stage1/sky_peaks.jpg');
+    this.load.image('stage1_xuanfang_city', 'assets/parallax/stage1/xuanfang_city.png');
+    this.load.image('stage1_armillary', 'assets/parallax/stage1/armillary.png');
+    this.load.image('stage1_terrace_floor', 'assets/parallax/stage1/terrace_floor.png');
+    this.load.image('stage1_fg_bamboo_left', 'assets/parallax/stage1/fg_bamboo_left.png');
+    this.load.image('stage1_fg_bamboo_right', 'assets/parallax/stage1/fg_bamboo_right.png');
 
     // Preload playable character atlases, cut-ins, and VFX
     for (const cfg of Object.values(charactersData)) {
@@ -108,6 +124,10 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.scene.start('TitleScene');
+    void ensureFontsLoaded(1600).then(() => {
+      if (this.scene.isActive()) {
+        this.scene.start('TitleScene');
+      }
+    });
   }
 }

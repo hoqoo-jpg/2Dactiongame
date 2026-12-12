@@ -1,0 +1,615 @@
+import Phaser from 'phaser';
+
+interface CloudWisp {
+  gfx: Phaser.GameObjects.Graphics;
+  baseX: number;
+  baseY: number;
+  speed: number;
+  widthSpan: number;
+}
+
+interface SkyLantern {
+  container: Phaser.GameObjects.Container;
+  baseY: number;
+  phase: number;
+  bobAmp: number;
+}
+
+interface UpdraftPillar {
+  x: number;
+  baseRing: Phaser.GameObjects.Graphics;
+  columnGfx: Phaser.GameObjects.Graphics;
+  phase: number;
+  lastBoostMs: number;
+  boostFlashTimer: number;
+}
+
+interface AmbientMote {
+  dot: Phaser.GameObjects.Arc;
+  baseX: number;
+  baseY: number;
+  driftX: number;
+  driftY: number;
+  phase: number;
+  baseAlpha: number;
+}
+
+export class Stage1MengzhouMap {
+  private readonly scene: Phaser.Scene;
+  private readonly groundY: number;
+  private readonly worldWidth: number;
+  private readonly objects: Phaser.GameObjects.GameObject[] = [];
+
+  private skyTile!: Phaser.GameObjects.TileSprite;
+  private sunbeams!: Phaser.GameObjects.Graphics;
+  private armillary: Phaser.GameObjects.Image | null = null;
+  private armillaryHalo!: Phaser.GameObjects.Graphics;
+  private armillaryBaseY = 230;
+  private readonly clouds: CloudWisp[] = [];
+  private readonly lanterns: SkyLantern[] = [];
+
+  private medallionGfx!: Phaser.GameObjects.Graphics;
+  private readonly pillars: UpdraftPillar[] = [];
+
+  private playerShadow!: Phaser.GameObjects.Ellipse;
+
+  private bambooLeft: Phaser.GameObjects.Image | null = null;
+  private bambooRight: Phaser.GameObjects.Image | null = null;
+  private vignetteOverlay: Phaser.GameObjects.Image | null = null;
+  private readonly motes: AmbientMote[] = [];
+
+  constructor(scene: Phaser.Scene, groundY: number, worldWidth = 2400) {
+    this.scene = scene;
+    this.groundY = groundY;
+    this.worldWidth = worldWidth;
+
+    this.buildSkyAndSunbeams();
+    this.buildArmillaryAndClouds();
+    this.buildXuanfangHorizon();
+    this.buildTerraceAndMedallions();
+    this.buildUpdraftPillars();
+    this.buildShadows();
+    this.buildForegroundBamboo();
+    this.buildAtmosphereAndVignette();
+
+    this.scene.scale.on('resize', this.handleResize);
+  }
+
+  private handleResize = (size: Phaser.Structs.Size): void => {
+    const viewW = Math.max(1280, size.width);
+    const viewH = Math.max(720, size.height);
+
+    if (this.skyTile) {
+      if (this.scene.textures.exists('stage1_sky_peaks')) {
+        this.skyTile.setSize(viewW + 32, 720).setScale(1, Math.max(1, viewH / 720));
+      } else {
+        this.skyTile.setSize(viewW + 32, viewH);
+      }
+    }
+
+    if (this.vignetteOverlay) {
+      this.vignetteOverlay
+        .setPosition(size.width / 2, size.height / 2)
+        .setDisplaySize(size.width, size.height);
+    }
+
+    if (this.bambooLeft) {
+      this.bambooLeft.y = size.height + 14;
+    }
+    if (this.bambooRight) {
+      this.bambooRight.x = size.width + 18;
+      this.bambooRight.y = size.height + 14;
+    }
+  };
+
+  private track<T extends Phaser.GameObjects.GameObject>(obj: T): T {
+    this.objects.push(obj);
+    return obj;
+  }
+
+  private buildSkyAndSunbeams(): void {
+    const viewW = Math.max(1280, this.scene.scale.width);
+    const viewH = Math.max(720, this.scene.scale.height);
+
+    if (this.scene.textures.exists('stage1_sky_peaks')) {
+      this.skyTile = this.track(
+        this.scene.add
+          .tileSprite(0, 0, viewW + 32, 720, 'stage1_sky_peaks')
+          .setOrigin(0, 0)
+          .setScrollFactor(0)
+          .setScale(1, Math.max(1, viewH / 720))
+          .setDepth(-30)
+      );
+    } else {
+      this.skyTile = this.track(
+        this.scene.add
+          .tileSprite(0, 0, viewW + 32, viewH, '__WHITE')
+          .setOrigin(0, 0)
+          .setScrollFactor(0)
+          .setTint(0x0b1d2e)
+          .setDepth(-30)
+      );
+    }
+
+    // Crisp diagonal sunbeams slanting from upper-right sky
+    this.sunbeams = this.track(
+      this.scene.add.graphics().setScrollFactor(0).setBlendMode(Phaser.BlendModes.ADD).setDepth(-28)
+    );
+    const beams = [
+      { x1: viewW * 0.62, w1: 120, x2: viewW * 0.28, w2: 260, a: 0.045 },
+      { x1: viewW * 0.78, w1: 90, x2: viewW * 0.48, w2: 210, a: 0.055 },
+      { x1: viewW * 0.92, w1: 70, x2: viewW * 0.72, w2: 180, a: 0.038 },
+    ];
+    for (const b of beams) {
+      this.sunbeams.fillStyle(0xfef3c7, b.a);
+      this.sunbeams.beginPath();
+      this.sunbeams.moveTo(b.x1 - b.w1 * 0.5, -20);
+      this.sunbeams.lineTo(b.x1 + b.w1 * 0.5, -20);
+      this.sunbeams.lineTo(b.x2 + b.w2 * 0.5, viewH * 0.85);
+      this.sunbeams.lineTo(b.x2 - b.w2 * 0.5, viewH * 0.85);
+      this.sunbeams.closePath();
+      this.sunbeams.fillPath();
+    }
+  }
+
+  private buildArmillaryAndClouds(): void {
+    this.armillaryBaseY = this.groundY - 366;
+    const armX = 760;
+
+    this.armillaryHalo = this.track(
+      this.scene.add
+        .graphics({ x: armX, y: this.armillaryBaseY })
+        .setScrollFactor(0.2)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setDepth(-25)
+    );
+    this.armillaryHalo.lineStyle(2, 0xfde68a, 0.24);
+    this.armillaryHalo.strokeCircle(0, 0, 152);
+    this.armillaryHalo.lineStyle(1.4, 0x2dd4bf, 0.28);
+    this.armillaryHalo.strokeCircle(0, 0, 174);
+
+    if (this.scene.textures.exists('stage1_armillary')) {
+      this.armillary = this.track(
+        this.scene.add
+          .image(armX, this.armillaryBaseY, 'stage1_armillary')
+          .setScrollFactor(0.2)
+          .setScale(0.76)
+          .setAlpha(0.92)
+          .setDepth(-24)
+      );
+    }
+
+    // Drifting mist & cloud wisps between far mountains and Xuanfang spires
+    for (let i = 0; i < 7; i++) {
+      const wSpan = 260 + (i % 3) * 90;
+      const g = this.track(
+        this.scene.add.graphics().setScrollFactor(0.24).setDepth(-21)
+      );
+      g.fillStyle(0xe2f7f5, 0.11);
+      g.fillEllipse(0, 0, wSpan, 44);
+      g.fillStyle(0xfef3c7, 0.07);
+      g.fillEllipse(-wSpan * 0.22, -8, wSpan * 0.6, 30);
+      g.fillEllipse(wSpan * 0.24, 6, wSpan * 0.55, 26);
+
+      const bx = i * 280;
+      const by = this.groundY - 295 + (i % 3) * 52;
+      g.setPosition(bx, by);
+      this.clouds.push({
+        gfx: g,
+        baseX: bx,
+        baseY: by,
+        speed: 9 + (i % 3) * 4.5,
+        widthSpan: 1960,
+      });
+    }
+  }
+
+  private buildXuanfangHorizon(): void {
+    const horizonBottomY = this.groundY - 72;
+    if (this.scene.textures.exists('stage1_xuanfang_city')) {
+      this.track(
+        this.scene.add
+          .image(490, horizonBottomY, 'stage1_xuanfang_city')
+          .setOrigin(0.5, 1)
+          .setScale(0.84)
+          .setScrollFactor(0.28)
+          .setDepth(-18)
+      );
+      this.track(
+        this.scene.add
+          .image(1280, horizonBottomY + 4, 'stage1_xuanfang_city')
+          .setOrigin(0.5, 1)
+          .setScale(0.82)
+          .setFlipX(true)
+          .setScrollFactor(0.28)
+          .setDepth(-18)
+      );
+    }
+
+    // Swaying warm sky lanterns floating over Xuanfang mist valley
+    const lanternPositions = [
+      { x: 240, y: this.groundY - 260 },
+      { x: 460, y: this.groundY - 215 },
+      { x: 740, y: this.groundY - 275 },
+      { x: 1020, y: this.groundY - 205 },
+      { x: 1290, y: this.groundY - 268 },
+      { x: 1540, y: this.groundY - 220 },
+      { x: 1790, y: this.groundY - 255 },
+    ];
+    lanternPositions.forEach((lp, idx) => {
+      const container = this.track(
+        this.scene.add
+          .container(lp.x, lp.y)
+          .setScrollFactor(0.45)
+          .setDepth(-15)
+      );
+      const halo = this.scene.add.circle(0, 0, 14, 0xfb923c, 0.22).setBlendMode(Phaser.BlendModes.ADD);
+      const body = this.scene.add.graphics();
+      body.fillStyle(0xdc2626, 0.9);
+      body.fillRoundedRect(-5, -8, 10, 14, 3);
+      body.fillStyle(0xfef08a, 0.95);
+      body.fillRect(-2.5, -5, 5, 7);
+      body.lineStyle(1.4, 0xfacc15, 0.9);
+      body.lineBetween(-6, -8, 6, -8);
+      body.lineBetween(-4, 6, 4, 6);
+      body.lineStyle(1, 0xfef08a, 0.7);
+      body.lineBetween(0, 6, 0, 13);
+      container.add([halo, body]);
+
+      this.lanterns.push({
+        container,
+        baseY: lp.y,
+        phase: idx * 0.95,
+        bobAmp: 4.5 + (idx % 3) * 1.8,
+      });
+    });
+  }
+
+  private buildTerraceAndMedallions(): void {
+    const padW = this.worldWidth + 160;
+    if (this.scene.textures.exists('stage1_terrace_floor')) {
+      this.track(
+        this.scene.add
+          .tileSprite(-80, this.groundY - 122, padW, 300, 'stage1_terrace_floor')
+          .setOrigin(0, 0)
+          .setDepth(-6)
+      );
+    } else {
+      this.track(
+        this.scene.add
+          .rectangle(this.worldWidth / 2, this.groundY + 75, padW, 150, 0x112432, 1)
+          .setStrokeStyle(2, 0x2dd4bf, 0.5)
+          .setDepth(-6)
+      );
+    }
+
+    // Engraved Xuanfang Taiji-Bagua stone courtyard medallions (explicit ellipse projection)
+    this.medallionGfx = this.track(this.scene.add.graphics().setDepth(-5));
+    const centers = [480, 1200, 1920];
+    for (const cx of centers) {
+      const cy = this.groundY + 12;
+      this.medallionGfx.lineStyle(2.2, 0x2dd4bf, 0.28);
+      this.medallionGfx.strokeEllipse(cx, cy, 132 * 2, 132 * 0.56);
+      this.medallionGfx.lineStyle(1.8, 0xfacc15, 0.24);
+      this.medallionGfx.strokeEllipse(cx, cy, 108 * 2, 108 * 0.56);
+      this.medallionGfx.lineStyle(1.3, 0x5eead4, 0.22);
+      this.medallionGfx.strokeEllipse(cx, cy, 62 * 2, 62 * 0.56);
+
+      for (let i = 0; i < 8; i++) {
+        const ang = (Math.PI * 2 * i) / 8 + Math.PI / 8;
+        this.medallionGfx.lineStyle(1.6, 0xfacc15, 0.22);
+        this.medallionGfx.lineBetween(
+          cx + Math.cos(ang) * 62,
+          cy + Math.sin(ang) * 62 * 0.28,
+          cx + Math.cos(ang) * 108,
+          cy + Math.sin(ang) * 108 * 0.28
+        );
+      }
+    }
+  }
+
+  private buildUpdraftPillars(): void {
+    // 巡霄環上升氣流柱 — interactive updraft nodes near left-mid & right-mid terrace
+    const pillarXs = [760, 1640];
+    pillarXs.forEach((px, idx) => {
+      const baseRing = this.track(
+        this.scene.add
+          .graphics({ x: px, y: this.groundY + 6 })
+          .setDepth(-4)
+          .setBlendMode(Phaser.BlendModes.ADD)
+      );
+      const columnGfx = this.track(
+        this.scene.add
+          .graphics({ x: px, y: this.groundY })
+          .setDepth(13)
+          .setBlendMode(Phaser.BlendModes.ADD)
+      );
+
+      this.pillars.push({
+        x: px,
+        baseRing,
+        columnGfx,
+        phase: idx * Math.PI,
+        lastBoostMs: -9999,
+        boostFlashTimer: 0,
+      });
+    });
+  }
+
+  private buildShadows(): void {
+    this.playerShadow = this.track(
+      this.scene.add.ellipse(420, this.groundY + 4, 74, 18, 0x030812, 0.48).setDepth(2)
+    );
+  }
+
+  private buildForegroundBamboo(): void {
+    const viewW = this.scene.scale.width;
+    const viewH = this.scene.scale.height;
+
+    if (this.scene.textures.exists('stage1_fg_bamboo_left')) {
+      this.bambooLeft = this.track(
+        this.scene.add
+          .image(-18, viewH + 14, 'stage1_fg_bamboo_left')
+          .setOrigin(0, 1)
+          .setScrollFactor(0)
+          .setScale(0.95)
+          .setAlpha(0.78)
+          .setDepth(34)
+      );
+    }
+
+    if (this.scene.textures.exists('stage1_fg_bamboo_right')) {
+      this.bambooRight = this.track(
+        this.scene.add
+          .image(viewW + 18, viewH + 14, 'stage1_fg_bamboo_right')
+          .setOrigin(1, 1)
+          .setScrollFactor(0)
+          .setScale(0.95)
+          .setAlpha(0.76)
+          .setDepth(34)
+      );
+    }
+  }
+
+  private buildAtmosphereAndVignette(): void {
+    const viewW = this.scene.scale.width;
+    const viewH = this.scene.scale.height;
+
+    // Pre-baked vignette CanvasTexture (zero runtime gradient cost)
+    const vigKey = 'stage1_vignette_tex';
+    if (!this.scene.textures.exists(vigKey)) {
+      const cw = 512;
+      const ch = 288;
+      const canvasTex = this.scene.textures.createCanvas(vigKey, cw, ch);
+      if (canvasTex) {
+        const ctx = canvasTex.getContext();
+        const rad = ctx.createRadialGradient(
+          cw * 0.5,
+          ch * 0.46,
+          ch * 0.34,
+          cw * 0.5,
+          ch * 0.5,
+          cw * 0.64
+        );
+        rad.addColorStop(0.0, 'rgba(4, 10, 18, 0)');
+        rad.addColorStop(0.65, 'rgba(4, 10, 18, 0.08)');
+        rad.addColorStop(1.0, 'rgba(3, 8, 16, 0.46)');
+        ctx.fillStyle = rad;
+        ctx.fillRect(0, 0, cw, ch);
+
+        const topMist = ctx.createLinearGradient(0, 0, 0, ch * 0.25);
+        topMist.addColorStop(0, 'rgba(45, 212, 191, 0.06)');
+        topMist.addColorStop(1, 'rgba(45, 212, 191, 0)');
+        ctx.fillStyle = topMist;
+        ctx.fillRect(0, 0, cw, ch * 0.25);
+        canvasTex.refresh();
+      }
+    }
+
+    if (this.scene.textures.exists(vigKey)) {
+      this.vignetteOverlay = this.track(
+        this.scene.add
+          .image(viewW / 2, viewH / 2, vigKey)
+          .setDisplaySize(viewW, viewH)
+          .setScrollFactor(0)
+          .setDepth(38)
+      );
+    }
+
+    // Drifting golden & jade light motes
+    const moteSpanW = Math.max(1280, viewW);
+    const moteSpanH = Math.max(720, viewH);
+    for (let i = 0; i < 24; i++) {
+      const bx = Phaser.Math.Between(0, moteSpanW);
+      const by = Phaser.Math.Between(40, moteSpanH - 40);
+      const isGold = i % 3 !== 0;
+      const baseAlpha = Phaser.Math.FloatBetween(0.24, 0.52);
+      const dot = this.track(
+        this.scene.add
+          .circle(bx, by, Phaser.Math.FloatBetween(1.6, 3.2), isGold ? 0xfef08a : 0x5eead4, baseAlpha)
+          .setScrollFactor(0)
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setDepth(37)
+      );
+      this.motes.push({
+        dot,
+        baseX: bx,
+        baseY: by,
+        driftX: Phaser.Math.FloatBetween(-10, 14),
+        driftY: Phaser.Math.FloatBetween(-22, -10),
+        phase: Math.random() * Math.PI * 2,
+        baseAlpha,
+      });
+    }
+  }
+
+  public update(
+    now: number,
+    delta: number,
+    playerX: number,
+    playerBottomY: number,
+    playerBody: Phaser.Physics.Arcade.Body,
+    onFloor: boolean
+  ): void {
+    const dt = delta / 1000;
+    const cam = this.scene.cameras.main;
+    const viewW = this.scene.scale.width;
+    const viewH = this.scene.scale.height;
+
+    // 1. Scroll distant seamless mountain sky
+    if (this.skyTile) {
+      this.skyTile.tilePositionX = cam.scrollX * 0.08;
+    }
+
+    // 2. Rotate & bob celestial armillary sphere + shimmer sunbeams
+    if (this.armillary) {
+      this.armillary.rotation += 0.00018 * delta;
+      this.armillary.y = this.armillaryBaseY + Math.sin(now * 0.0011) * 8;
+      this.armillaryHalo.y = this.armillary.y;
+      this.armillaryHalo.setAlpha(0.75 + Math.sin(now * 0.0018) * 0.25);
+    }
+    if (this.sunbeams) {
+      this.sunbeams.setAlpha(0.82 + Math.sin(now * 0.0013) * 0.18);
+    }
+
+    // 3. Drift cloud wisps
+    for (const c of this.clouds) {
+      c.baseX += c.speed * dt;
+      if (c.baseX > c.widthSpan) c.baseX = -260;
+      c.gfx.x = c.baseX;
+      c.gfx.y = c.baseY + Math.sin(now * 0.0008 + c.baseX * 0.01) * 5;
+    }
+
+    // 4. Gently sway sky lanterns
+    for (const l of this.lanterns) {
+      l.container.y = l.baseY + Math.sin(now * 0.0015 + l.phase) * l.bobAmp;
+      l.container.rotation = Math.sin(now * 0.0019 + l.phase) * 0.06;
+    }
+
+    // 5. Animate & check 巡霄環上升氣流柱 (airborne/jumping only, 1200ms cooldown)
+    for (const p of this.pillars) {
+      p.boostFlashTimer = Math.max(0, p.boostFlashTimer - delta);
+      const dx = Math.abs(playerX - p.x);
+      const withinX = dx <= 54;
+      const inColumn = playerBottomY <= this.groundY + 12 && playerBottomY >= this.groundY - 260;
+      const airborneOrAscending = !onFloor || playerBody.velocity.y < -40;
+      const ready = now - p.lastBoostMs >= 1200;
+
+      if (withinX && inColumn && airborneOrAscending && ready) {
+        p.lastBoostMs = now;
+        p.boostFlashTimer = 340;
+        playerBody.setVelocityY(-690);
+        this.spawnUpdraftBurst(p.x, playerBottomY);
+      }
+
+      this.redrawUpdraftPillar(p, now, ready);
+    }
+
+    // 6. Update dynamic L2 player ground contact shadow
+    const playerAlt = Math.max(0, this.groundY - playerBottomY);
+    const pScale = Phaser.Math.Clamp(1 - playerAlt / 340, 0.45, 1);
+    const pAlpha = Phaser.Math.Clamp(0.48 - playerAlt / 450, 0.16, 0.48);
+    this.playerShadow.setPosition(playerX, this.groundY + 4).setScale(pScale).setAlpha(pAlpha);
+
+    // 7. Gentle foreground bamboo parallax drift & wind sway
+    const scrollNorm = Phaser.Math.Clamp(cam.scrollX / Math.max(1, this.worldWidth - viewW), 0, 1);
+    if (this.bambooLeft) {
+      this.bambooLeft.x = -18 - scrollNorm * 36;
+      this.bambooLeft.y = viewH + 14;
+      this.bambooLeft.rotation = Math.sin(now * 0.0014) * 0.022;
+    }
+    if (this.bambooRight) {
+      this.bambooRight.x = viewW + 18 + (1 - scrollNorm) * 36;
+      this.bambooRight.y = viewH + 14;
+      this.bambooRight.rotation = Math.sin(now * 0.0016 + 1.4) * 0.024;
+    }
+
+    // 8. Drifting foreground motes
+    for (const m of this.motes) {
+      m.baseX += m.driftX * dt;
+      m.baseY += m.driftY * dt;
+      if (m.baseY < 10) {
+        m.baseY = viewH - 20;
+        m.baseX = Phaser.Math.Between(0, viewW);
+      }
+      if (m.baseX < -10) m.baseX = viewW + 10;
+      if (m.baseX > viewW + 10) m.baseX = -10;
+      m.dot.setPosition(
+        m.baseX + Math.sin(now * 0.002 + m.phase) * 6,
+        m.baseY
+      );
+      m.dot.setAlpha(m.baseAlpha * (0.65 + 0.35 * Math.sin(now * 0.003 + m.phase)));
+    }
+  }
+
+  private redrawUpdraftPillar(p: UpdraftPillar, now: number, ready: boolean): void {
+    const flashRatio = p.boostFlashTimer / 340;
+    const pulse = 0.72 + Math.sin(now * 0.004 + p.phase) * 0.28;
+    const baseAlpha = ready ? 0.38 + flashRatio * 0.42 : 0.16;
+
+    // Ground ring emitter (explicit ellipse geometry, zero matrix stack)
+    p.baseRing.clear();
+    const outerR = 52 + flashRatio * 12;
+    p.baseRing.lineStyle(2.4, 0x2dd4bf, baseAlpha);
+    p.baseRing.strokeEllipse(0, 0, outerR * 2, outerR * 0.56);
+    p.baseRing.lineStyle(1.6, 0xfef08a, baseAlpha * 0.85);
+    p.baseRing.strokeEllipse(0, 0, 34 * 2, 34 * 0.56);
+
+    // Rising vertical wind streaks (zero blur, crisp ribbons)
+    p.columnGfx.clear();
+    const colAlpha = (ready ? 0.28 : 0.12) * pulse + flashRatio * 0.45;
+    for (let i = 0; i < 4; i++) {
+      const t = (now * 0.0012 + i * 0.25 + p.phase * 0.1) % 1;
+      const ry = -t * 230;
+      const rx = Math.sin(t * Math.PI * 3 + i * 1.6 + p.phase) * 26;
+      const segLen = 28 + Math.sin(t * Math.PI) * 26;
+      const fade = Math.sin(t * Math.PI);
+      p.columnGfx.lineStyle(i % 2 === 0 ? 2.2 : 1.5, i === 0 ? 0xfef08a : 0x5eead4, colAlpha * fade);
+      p.columnGfx.lineBetween(rx, ry, rx * 0.7, ry - segLen);
+    }
+
+    // Floating concentric guide chevron ring
+    const ringT = (now * 0.0015 + p.phase * 0.2) % 1;
+    const ringY = -ringT * 210;
+    const ringRadius = 42 - ringT * 12;
+    const ringFade = Math.sin(ringT * Math.PI) * colAlpha;
+    p.columnGfx.lineStyle(2, 0x99f6e4, ringFade * 1.15);
+    p.columnGfx.strokeEllipse(0, ringY, ringRadius * 2, ringRadius * 0.56);
+  }
+
+  private spawnUpdraftBurst(x: number, y: number): void {
+    const burst = this.scene.add
+      .graphics({ x, y })
+      .setDepth(16)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    burst.lineStyle(3, 0x5eead4, 0.95);
+    burst.strokeEllipse(0, 0, 84, 24);
+    burst.lineStyle(2, 0xfef08a, 0.9);
+    burst.strokeEllipse(0, 0, 56, 16);
+
+    this.scene.tweens.add({
+      targets: burst,
+      y: y - 76,
+      scaleX: 1.55,
+      scaleY: 1.35,
+      alpha: 0,
+      duration: 320,
+      ease: 'Cubic.easeOut',
+      onComplete: () => burst.destroy(),
+    });
+  }
+
+  public destroy(): void {
+    this.scene.scale.off('resize', this.handleResize);
+    for (const obj of this.objects) {
+      if (obj && obj.scene) {
+        obj.destroy();
+      }
+    }
+    this.objects.length = 0;
+    this.clouds.length = 0;
+    this.lanterns.length = 0;
+    this.pillars.length = 0;
+    this.motes.length = 0;
+  }
+}

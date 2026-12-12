@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { FONT_DISPLAY, FONT_UI } from '../ui/fonts';
 import {
   EnemyArchetype,
   EnemyArchetypeConfig,
@@ -225,7 +226,7 @@ export class EnemyUnit {
       .setStrokeStyle(1, this.config.accentColor, 0.9);
     this.badgeText = scene.add
       .text(0, -16, this.config.badgeText, {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_UI,
         fontSize: '10px',
         color: '#f8fafc',
         fontStyle: 'bold',
@@ -246,7 +247,7 @@ export class EnemyUnit {
 
     this.statusText = scene.add
       .text(0, -32, '', {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_UI,
         fontSize: '12px',
         color: '#fef08a',
         fontStyle: 'bold',
@@ -1224,12 +1225,13 @@ export class EnemyUnit {
     color: string,
     scale = 1
   ): void {
+    const isNumericCallout = /^[0-9A-Za-z!+,.\s-]+$/.test(content);
     const txt = this.scene.add
       .text(x, y, content, {
-        fontFamily: 'system-ui, "Noto Sans TC", sans-serif',
+        fontFamily: FONT_DISPLAY,
         fontSize: `${Math.round(20 * scale)}px`,
         color,
-        fontStyle: 'bold',
+        fontStyle: isNumericCallout ? 'bold italic' : 'bold',
         stroke: '#090d16',
         strokeThickness: 4,
       })
