@@ -1,17 +1,24 @@
 #!/usr/bin/env python3
 """
-Reusable Nano Banana 3 green-screen sprite strip processor & atlas splicer.
-Converts a 1-row N-frame #00FF00 green-screen strip into clean RGBA 384x256 frames
-with edge despill, auto-valley splitting, height normalization, feet-baseline alignment
-(y = 232), horizontal centering (x = 198), and splices directly into an existing
-character/enemy atlas + aseprite.json.
+Reusable Nano Banana 3 sprite strip / 2x2 grid processor & atlas splicer.
+Converts a #00FF00 green-screen or #FF00FF magenta-screen sprite sheet (1xN horizontal strip,
+3:2 2x2 four-panel grid, or multiple 1x2 strips combined via --strips) into clean RGBA 384x256 frames
+with edge despill, 2D 0-1 BFS valley splitting, overlap guard, height normalization,
+feet-baseline alignment (y = 232), horizontal centering (x = 198), and splices directly
+into an existing character/enemy atlas + aseprite.json.
 
 Usage:
+  # 3:2 2x2 grid (primary 4-frame mode)
   python3 scripts/splice_banana_strip.py \
-    --strip path/to/strip.jpg \
-    --atlas-dir public/assets/characters/qingxiao \
-    --state atk3 \
-    --frames 4
+    --strip path/to/grid_2x2.png \
+    --atlas-dir public/assets/characters/chisa \
+    --state idle --frames 4 --layout 2x2 --strict-no-overlap
+
+  # Two 16:9 1x2 ultra-wide strips concatenated with unified height scale
+  python3 scripts/splice_banana_strip.py \
+    --strips path/to/saw_blitz_a.png path/to/saw_blitz_b.png \
+    --atlas-dir public/assets/characters/chisa \
+    --state saw_blitz --frames 4 --layout 1xN --strict-no-overlap
 """
 
 from __future__ import annotations
@@ -20,7 +27,7 @@ import argparse
 import json
 from collections import deque
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageDraw
 
 
 def chroma_key_green(img: Image.Image) -> Image.Image:
@@ -195,6 +202,10 @@ def chroma_key_magenta(img: Image.Image) -> Image.Image:
     return rgba
 
 
+class OverlapError(RuntimeError):
+    """Raised when --strict-no-overlap detects fewer separated components than target frames."""
+
+
 def _extract_components(
     pts_iter: list[tuple[int, int]], w: int, h: int
 ) -> list[dict]:
@@ -211,10 +222,12 @@ def _extract_components(
         minx = maxx = start[0]
         miny = maxy = start[1]
         sumx = 0
+        sumy = 0
         while q:
             cx, cy = q.popleft()
             cpts.append((cx, cy))
             sumx += cx
+            sumy += cy
             if cx < minx:
                 minx = cx
             if cx > maxx:
@@ -242,12 +255,299 @@ def _extract_components(
                 "maxx": maxx,
                 "maxy": maxy,
                 "cx": sumx / len(cpts),
+                "cy": sumy / len(cpts),
             }
         )
     return comps
 
 
-def split_strip_into_poses(rgba: Image.Image, num_frames: int) -> list[Image.Image]:
+def _reattach_cut_pixels(
+    cut_pts: list[tuple[int, int]], large_subs: list[dict]
+) -> None:
+    if not cut_pts or not large_subs:
+        return
+    samples: list[tuple[dict, list[tuple[int, int]]]] = []
+    for sc in large_subs:
+        step = max(1, len(sc["pts"]) // 800)
+        samples.append((sc, sc["pts"][::step]))
+    for px_x, px_y in cut_pts:
+        best_sc = min(
+            samples,
+            key=lambda item: min((px_x - sx) ** 2 + (px_y - sy) ** 2 for sx, sy in item[1]),
+        )[0]
+        best_sc["pts"].append((px_x, px_y))
+    for sc in large_subs:
+        sc["cnt"] = len(sc["pts"])
+        sc["minx"] = min(p[0] for p in sc["pts"])
+        sc["maxx"] = max(p[0] for p in sc["pts"])
+        sc["miny"] = min(p[1] for p in sc["pts"])
+        sc["maxy"] = max(p[1] for p in sc["pts"])
+        sc["cx"] = sum(p[0] for p in sc["pts"]) / sc["cnt"]
+        sc["cy"] = sum(p[1] for p in sc["pts"]) / sc["cnt"]
+
+
+def _split_component_vertical_bfs(
+    target: dict, w: int, h: int, expected: int, lo: int, hi: int
+) -> list[dict]:
+    target_set = set(target["pts"])
+    band_w = hi - lo + 1
+    opaque = bytearray(band_w * h)
+    for px_x, px_y in target["pts"]:
+        if lo <= px_x <= hi:
+            opaque[px_y * band_w + (px_x - lo)] = 1
+
+    INF = 10**9
+    total = band_w * h
+    dist = [INF] * total
+    parent = [-1] * total
+    dq: deque[int] = deque()
+    seeds = sorted(range(lo, hi + 1), key=lambda sx: abs(sx - expected))
+    for want_cost in (0, 1):
+        for sx in seeds:
+            lx = sx - lo
+            if opaque[lx] == want_cost:
+                dist[lx] = want_cost
+                dq.append(lx)
+
+    best_end = -1
+    while dq:
+        u = dq.popleft()
+        du = dist[u]
+        uy = u // band_w
+        if uy == h - 1:
+            best_end = u
+            break
+        ux = u - uy * band_w
+        # Strict 4-connected seam separates 8-connected components without diagonal leaks
+        if uy + 1 < h:
+            v = u + band_w
+            w_cost = opaque[v]
+            nc = du + w_cost
+            if nc < dist[v]:
+                dist[v] = nc
+                parent[v] = u
+                if w_cost == 0:
+                    dq.appendleft(v)
+                else:
+                    dq.append(v)
+        if ux > 0:
+            v = u - 1
+            w_cost = opaque[v]
+            nc = du + w_cost
+            if nc < dist[v]:
+                dist[v] = nc
+                parent[v] = u
+                if w_cost == 0:
+                    dq.appendleft(v)
+                else:
+                    dq.append(v)
+        if ux + 1 < band_w:
+            v = u + 1
+            w_cost = opaque[v]
+            nc = du + w_cost
+            if nc < dist[v]:
+                dist[v] = nc
+                parent[v] = u
+                if w_cost == 0:
+                    dq.appendleft(v)
+                else:
+                    dq.append(v)
+        if uy > 0:
+            v = u - band_w
+            w_cost = opaque[v]
+            nc = du + w_cost
+            if nc < dist[v]:
+                dist[v] = nc
+                parent[v] = u
+                if w_cost == 0:
+                    dq.appendleft(v)
+                else:
+                    dq.append(v)
+
+    sub_comps: list[dict] = []
+    cut_pts: list[tuple[int, int]] = []
+    if best_end != -1:
+        seam_pts: list[tuple[int, int]] = []
+        cur = best_end
+        while cur != -1:
+            seam_pts.append((lo + (cur % band_w), cur // band_w))
+            cur = parent[cur]
+        cut_pts = [p for p in seam_pts if p in target_set]
+        cut_set = set(cut_pts)
+        remaining_pts = [p for p in target["pts"] if p not in cut_set]
+        sub_comps = _extract_components(remaining_pts, w, h)
+
+    large_subs = [sc for sc in sub_comps if sc["cnt"] >= 2500]
+    if len(large_subs) >= 2:
+        _reattach_cut_pixels(cut_pts, large_subs)
+        return sub_comps
+
+    col_counts: dict[int, int] = {}
+    for px_x, _ in target["pts"]:
+        if lo <= px_x <= hi:
+            col_counts[px_x] = col_counts.get(px_x, 0) + 1
+    best_x = min(range(lo, hi + 1), key=lambda x: (col_counts.get(x, 0), abs(x - expected)))
+    left_pts = [p for p in target["pts"] if p[0] < best_x]
+    right_pts = [p for p in target["pts"] if p[0] >= best_x]
+    return _extract_components(left_pts, w, h) + _extract_components(right_pts, w, h)
+
+
+def _split_component_horizontal_bfs(
+    target: dict, w: int, h: int, expected_y: int, lo_y: int, hi_y: int
+) -> list[dict]:
+    target_set = set(target["pts"])
+    band_h = hi_y - lo_y + 1
+    opaque = bytearray(w * band_h)
+    for px_x, px_y in target["pts"]:
+        if lo_y <= px_y <= hi_y:
+            opaque[(px_y - lo_y) * w + px_x] = 1
+
+    INF = 10**9
+    total = w * band_h
+    dist = [INF] * total
+    parent = [-1] * total
+    dq: deque[int] = deque()
+    seeds_y = sorted(range(lo_y, hi_y + 1), key=lambda sy: abs(sy - expected_y))
+    for want_cost in (0, 1):
+        for sy in seeds_y:
+            idx = (sy - lo_y) * w
+            if opaque[idx] == want_cost:
+                dist[idx] = want_cost
+                dq.append(idx)
+
+    best_end = -1
+    while dq:
+        u = dq.popleft()
+        du = dist[u]
+        ux = u % w
+        if ux == w - 1:
+            best_end = u
+            break
+        uy = u // w
+        # Strict 4-connected seam from left to right prevents 8-connected diagonal bridges
+        if ux + 1 < w:
+            v = u + 1
+            w_cost = opaque[v]
+            nc = du + w_cost
+            if nc < dist[v]:
+                dist[v] = nc
+                parent[v] = u
+                if w_cost == 0:
+                    dq.appendleft(v)
+                else:
+                    dq.append(v)
+        if uy > 0:
+            v = u - w
+            w_cost = opaque[v]
+            nc = du + w_cost
+            if nc < dist[v]:
+                dist[v] = nc
+                parent[v] = u
+                if w_cost == 0:
+                    dq.appendleft(v)
+                else:
+                    dq.append(v)
+        if uy + 1 < band_h:
+            v = u + w
+            w_cost = opaque[v]
+            nc = du + w_cost
+            if nc < dist[v]:
+                dist[v] = nc
+                parent[v] = u
+                if w_cost == 0:
+                    dq.appendleft(v)
+                else:
+                    dq.append(v)
+        if ux > 0:
+            v = u - 1
+            w_cost = opaque[v]
+            nc = du + w_cost
+            if nc < dist[v]:
+                dist[v] = nc
+                parent[v] = u
+                if w_cost == 0:
+                    dq.appendleft(v)
+                else:
+                    dq.append(v)
+
+    sub_comps: list[dict] = []
+    cut_pts: list[tuple[int, int]] = []
+    if best_end != -1:
+        seam_pts: list[tuple[int, int]] = []
+        cur = best_end
+        while cur != -1:
+            seam_pts.append((cur % w, lo_y + (cur // w)))
+            cur = parent[cur]
+        cut_pts = [p for p in seam_pts if p in target_set]
+        cut_set = set(cut_pts)
+        remaining_pts = [p for p in target["pts"] if p not in cut_set]
+        sub_comps = _extract_components(remaining_pts, w, h)
+
+    large_subs = [sc for sc in sub_comps if sc["cnt"] >= 2500]
+    if len(large_subs) >= 2:
+        _reattach_cut_pixels(cut_pts, large_subs)
+        return sub_comps
+
+    row_counts: dict[int, int] = {}
+    for _, px_y in target["pts"]:
+        if lo_y <= px_y <= hi_y:
+            row_counts[px_y] = row_counts.get(px_y, 0) + 1
+    best_y = min(range(lo_y, hi_y + 1), key=lambda y: (row_counts.get(y, 0), abs(y - expected_y)))
+    top_pts = [p for p in target["pts"] if p[1] < best_y]
+    bot_pts = [p for p in target["pts"] if p[1] >= best_y]
+    return _extract_components(top_pts, w, h) + _extract_components(bot_pts, w, h)
+
+
+def _identify_merged_components(
+    large: list[dict], num_frames: int, w: int, h: int, layout: str
+) -> list[dict]:
+    if len(large) <= 1:
+        return list(large)
+    min_w = min(c["maxx"] - c["minx"] + 1 for c in large)
+    min_h = min(c["maxy"] - c["miny"] + 1 for c in large)
+    scored: list[tuple[float, dict]] = []
+    for c in large:
+        cw = c["maxx"] - c["minx"] + 1
+        ch = c["maxy"] - c["miny"] + 1
+        ratio = max(cw / max(1.0, min_w), ch / max(1.0, min_h))
+        if layout == "2x2":
+            ratio = max(ratio, cw / max(1.0, w / 2.0), ch / max(1.0, h / 2.0))
+        scored.append((ratio, c))
+    oversized = [c for ratio, c in scored if ratio >= 1.32]
+    if oversized:
+        return oversized
+    scored.sort(key=lambda item: item[0], reverse=True)
+    need = max(1, min(len(large), num_frames - len(large)))
+    return [c for _, c in scored[:need]]
+
+
+def _save_overlap_preview(
+    rgba: Image.Image,
+    large: list[dict],
+    suspected: list[dict],
+    preview_path: Path,
+) -> None:
+    preview_path.parent.mkdir(parents=True, exist_ok=True)
+    bg = Image.new("RGBA", rgba.size, (11, 18, 36, 255))
+    bg.paste(rgba, (0, 0), rgba)
+    draw = ImageDraw.Draw(bg)
+    suspected_ids = {id(c) for c in suspected}
+    for c in large:
+        is_bad = id(c) in suspected_ids
+        color = (255, 34, 68, 255) if is_bad else (56, 189, 248, 200)
+        width = 4 if is_bad else 2
+        draw.rectangle([c["minx"], c["miny"], c["maxx"], c["maxy"]], outline=color, width=width)
+    bg.save(preview_path)
+
+
+def split_strip_into_poses(
+    rgba: Image.Image,
+    num_frames: int,
+    layout: str = "auto",
+    source_label: str = "",
+    overlap_preview: Path | None = None,
+    strict_no_overlap: bool = False,
+) -> list[Image.Image]:
     """Segment N poses via 2D connected components so overhanging weapons/hair are never sliced."""
     w, h = rgba.size
     src_px = rgba.load()
@@ -267,10 +567,12 @@ def split_strip_into_poses(rgba: Image.Image, num_frames: int) -> list[Image.Ima
                 minx = maxx = x
                 miny = maxy = y
                 sumx = 0
+                sumy = 0
                 while q:
                     cx, cy = q.popleft()
                     cpts.append((cx, cy))
                     sumx += cx
+                    sumy += cy
                     if cx < minx:
                         minx = cx
                     if cx > maxx:
@@ -298,6 +600,7 @@ def split_strip_into_poses(rgba: Image.Image, num_frames: int) -> list[Image.Ima
                         "maxx": maxx,
                         "maxy": maxy,
                         "cx": sumx / len(cpts),
+                        "cy": sumy / len(cpts),
                     }
                 )
 
@@ -309,139 +612,71 @@ def split_strip_into_poses(rgba: Image.Image, num_frames: int) -> list[Image.Ima
     while len(large) < min(num_frames, len(comps)) and small and len(large) == 0:
         large.append(small.pop(0))
 
-    # Split kissing poses only within the widest merged component
+    if len(large) < num_frames and large:
+        suspected = _identify_merged_components(large, num_frames, w, h, layout)
+        bbox_desc = ", ".join(
+            f"x=[{c['minx']}..{c['maxx']}] y=[{c['miny']}..{c['maxy']}]"
+            for c in suspected
+        )
+        label = source_label or "<in-memory>"
+        print(
+            f"[OVERLAP WARNING] {label}: found only {len(large)} separated pose(s) for "
+            f"{num_frames} target frame(s); merged bbox={bbox_desc}"
+        )
+        if overlap_preview is not None:
+            _save_overlap_preview(rgba, large, suspected, overlap_preview)
+            print(f"[OVERLAP PREVIEW] Saved diagnostic PNG -> {overlap_preview}")
+        if strict_no_overlap:
+            raise OverlapError(
+                f"{label} has overlapping poses ({len(large)} component(s) < {num_frames} frames): {bbox_desc}"
+            )
+
+    # Split kissing poses only within the widest/tallest merged component
     while len(large) < num_frames and large:
-        target = max(large, key=lambda c: c["maxx"] - c["minx"])
-        large.remove(target)
-        span = max(1, target["maxx"] - target["minx"] + 1)
-        others = [c["maxx"] - c["minx"] + 1 for c in large]
-        est_single = min(others) if others else span / max(2, num_frames - len(large))
-        m = max(2, round(span / max(1.0, est_single)))
-        expected = target["minx"] + round(span / m)
-        search_r = max(16, round(span / (m * 3)))
-        lo = max(target["minx"] + 8, expected - search_r)
-        hi = min(target["maxx"] - 8, expected + search_r)
-        if lo >= hi:
-            lo, hi = target["minx"] + span // 3, target["minx"] + (2 * span) // 3
-
-        target_set = set(target["pts"])
-        band_w = hi - lo + 1
-        opaque = bytearray(band_w * h)
-        for px_x, px_y in target["pts"]:
-            if lo <= px_x <= hi:
-                opaque[px_y * band_w + (px_x - lo)] = 1
-
-        INF = 10**9
-        total = band_w * h
-        dist = [INF] * total
-        parent = [-1] * total
-        dq: deque[int] = deque()
-        seeds = sorted(range(lo, hi + 1), key=lambda sx: abs(sx - expected))
-        for want_cost in (0, 1):
-            for sx in seeds:
-                lx = sx - lo
-                if opaque[lx] == want_cost:
-                    dist[lx] = want_cost
-                    dq.append(lx)
-
-        best_end = -1
-        while dq:
-            u = dq.popleft()
-            du = dist[u]
-            uy = u // band_w
-            if uy == h - 1:
-                best_end = u
-                break
-            ux = u - uy * band_w
-            # Strict 4-connected seam separates 8-connected components without diagonal leaks
-            if uy + 1 < h:
-                v = u + band_w
-                w_cost = opaque[v]
-                nc = du + w_cost
-                if nc < dist[v]:
-                    dist[v] = nc
-                    parent[v] = u
-                    if w_cost == 0:
-                        dq.appendleft(v)
-                    else:
-                        dq.append(v)
-            if ux > 0:
-                v = u - 1
-                w_cost = opaque[v]
-                nc = du + w_cost
-                if nc < dist[v]:
-                    dist[v] = nc
-                    parent[v] = u
-                    if w_cost == 0:
-                        dq.appendleft(v)
-                    else:
-                        dq.append(v)
-            if ux + 1 < band_w:
-                v = u + 1
-                w_cost = opaque[v]
-                nc = du + w_cost
-                if nc < dist[v]:
-                    dist[v] = nc
-                    parent[v] = u
-                    if w_cost == 0:
-                        dq.appendleft(v)
-                    else:
-                        dq.append(v)
-            if uy > 0:
-                v = u - band_w
-                w_cost = opaque[v]
-                nc = du + w_cost
-                if nc < dist[v]:
-                    dist[v] = nc
-                    parent[v] = u
-                    if w_cost == 0:
-                        dq.appendleft(v)
-                    else:
-                        dq.append(v)
-
-        sub_comps: list[dict] = []
-        cut_pts: list[tuple[int, int]] = []
-        if best_end != -1:
-            seam_pts: list[tuple[int, int]] = []
-            cur = best_end
-            while cur != -1:
-                seam_pts.append((lo + (cur % band_w), cur // band_w))
-                cur = parent[cur]
-            cut_pts = [p for p in seam_pts if p in target_set]
-            cut_set = set(cut_pts)
-            remaining_pts = [p for p in target["pts"] if p not in cut_set]
-            sub_comps = _extract_components(remaining_pts, w, h)
-
-        large_subs = [sc for sc in sub_comps if sc["cnt"] >= 2500]
-        if len(large_subs) >= 2:
-            if cut_pts:
-                # Re-attach removed bridge pixels to the nearest large sub-component
-                samples: list[tuple[dict, list[tuple[int, int]]]] = []
-                for sc in large_subs:
-                    step = max(1, len(sc["pts"]) // 800)
-                    samples.append((sc, sc["pts"][::step]))
-                for px_x, px_y in cut_pts:
-                    best_sc = min(
-                        samples,
-                        key=lambda item: min((px_x - sx) ** 2 + (px_y - sy) ** 2 for sx, sy in item[1]),
-                    )[0]
-                    best_sc["pts"].append((px_x, px_y))
-                for sc in large_subs:
-                    sc["cnt"] = len(sc["pts"])
-                    sc["minx"] = min(p[0] for p in sc["pts"])
-                    sc["maxx"] = max(p[0] for p in sc["pts"])
-                    sc["miny"] = min(p[1] for p in sc["pts"])
-                    sc["maxy"] = max(p[1] for p in sc["pts"])
-                    sc["cx"] = sum(p[0] for p in sc["pts"]) / sc["cnt"]
+        if layout == "2x2":
+            target = max(
+                large,
+                key=lambda c: max(
+                    (c["maxx"] - c["minx"] + 1) / max(1.0, w / 2.0),
+                    (c["maxy"] - c["miny"] + 1) / max(1.0, h / 2.0),
+                ),
+            )
         else:
-            col_counts: dict[int, int] = {}
-            for px_x, _ in target["pts"]:
-                if lo <= px_x <= hi:
-                    col_counts[px_x] = col_counts.get(px_x, 0) + 1
-            best_x = min(range(lo, hi + 1), key=lambda x: (col_counts.get(x, 0), abs(x - expected)))
-            left_pts = [p for p in target["pts"] if p[0] < best_x]
-            right_pts = [p for p in target["pts"] if p[0] >= best_x]
-            sub_comps = _extract_components(left_pts, w, h) + _extract_components(right_pts, w, h)
+            target = max(large, key=lambda c: c["maxx"] - c["minx"])
+        large.remove(target)
+
+        tw = max(1, target["maxx"] - target["minx"] + 1)
+        th = max(1, target["maxy"] - target["miny"] + 1)
+        split_horizontal = (
+            layout in ("2x2", "auto")
+            and th > tw * 1.15
+            and th > h * 0.55
+        )
+
+        if split_horizontal:
+            span_y = th
+            others_h = [c["maxy"] - c["miny"] + 1 for c in large]
+            est_single_h = min(others_h) if others_h else span_y / max(2, 2 if layout == "2x2" else num_frames - len(large))
+            my = max(2, round(span_y / max(1.0, est_single_h)))
+            expected_y = target["miny"] + round(span_y / my)
+            search_ry = max(16, round(span_y / (my * 3)))
+            lo_y = max(target["miny"] + 8, expected_y - search_ry)
+            hi_y = min(target["maxy"] - 8, expected_y + search_ry)
+            if lo_y >= hi_y:
+                lo_y, hi_y = target["miny"] + span_y // 3, target["miny"] + (2 * span_y) // 3
+            sub_comps = _split_component_horizontal_bfs(target, w, h, expected_y, lo_y, hi_y)
+        else:
+            span = tw
+            others = [c["maxx"] - c["minx"] + 1 for c in large]
+            est_single = min(others) if others else span / max(2, num_frames - len(large))
+            m = max(2, round(span / max(1.0, est_single)))
+            expected = target["minx"] + round(span / m)
+            search_r = max(16, round(span / (m * 3)))
+            lo = max(target["minx"] + 8, expected - search_r)
+            hi = min(target["maxx"] - 8, expected + search_r)
+            if lo >= hi:
+                lo, hi = target["minx"] + span // 3, target["minx"] + (2 * span) // 3
+            sub_comps = _split_component_vertical_bfs(target, w, h, expected, lo, hi)
 
         sub_comps.sort(key=lambda c: c["cnt"], reverse=True)
         for sc in sub_comps:
@@ -450,13 +685,27 @@ def split_strip_into_poses(rgba: Image.Image, num_frames: int) -> list[Image.Ima
             else:
                 small.append(sc)
 
-    # Sort final main poses left-to-right; limit to num_frames if extra large island existed
+    # Sort final main poses left-to-right (1xN) or TL, TR, BL, BR (2x2); limit to num_frames if extra large island existed
     if len(large) > num_frames:
         large.sort(key=lambda c: c["cnt"], reverse=True)
         small.extend(large[num_frames:])
         large = large[:num_frames]
 
-    large.sort(key=lambda c: c["cx"])
+    use_2x2 = (
+        (layout == "2x2" and len(large) == 4)
+        or (
+            layout == "auto"
+            and len(large) == 4
+            and (max(c["cy"] for c in large) - min(c["cy"] for c in large)) > h * 0.25
+        )
+    )
+    if use_2x2:
+        large.sort(key=lambda c: c["cy"])
+        top_row = sorted(large[:2], key=lambda c: c["cx"])
+        bot_row = sorted(large[2:], key=lambda c: c["cx"])
+        large = top_row + bot_row
+    else:
+        large.sort(key=lambda c: c["cx"])
     pose_sets: list[set[tuple[int, int]]] = [set(c["pts"]) for c in large]
 
     # Sample body pixels to attach detached accessories (e.g. tassels/petals) to their true owner
@@ -518,7 +767,7 @@ def split_strip_into_poses(rgba: Image.Image, num_frames: int) -> list[Image.Ima
 
 
 def splice_strip(
-    strip_path: Path,
+    strip_paths: Path | list[Path],
     atlas_dir: Path,
     state_name: str,
     num_frames: int,
@@ -526,7 +775,18 @@ def splice_strip(
     feet_y: int = 232,
     key_color: str = "green",
     atlas_filename: str = "sprite-sheet-alpha.png",
+    layout: str = "auto",
+    strict_no_overlap: bool = False,
+    overlap_preview: Path | None = None,
 ) -> None:
+    paths = [strip_paths] if isinstance(strip_paths, Path) else list(strip_paths)
+    if not paths:
+        raise ValueError("At least one strip path must be provided.")
+    if len(paths) > 1 and num_frames % len(paths) != 0:
+        raise ValueError(
+            f"--frames ({num_frames}) must be evenly divisible by number of --strips ({len(paths)})."
+        )
+
     atlas_img_path = atlas_dir / atlas_filename
     ase_path = atlas_dir / "aseprite.json"
 
@@ -585,12 +845,29 @@ def splice_strip(
         if cxs:
             target_cx = sum(cxs) / len(cxs)
 
-    raw_strip = Image.open(strip_path)
-    keyed = chroma_key_magenta(raw_strip) if key_color == "magenta" else chroma_key_green(raw_strip)
-    poses = split_strip_into_poses(keyed, num_frames)
+    per_strip = num_frames // len(paths)
+    poses: list[Image.Image] = []
+    for idx, sp in enumerate(paths):
+        raw_strip = Image.open(sp)
+        keyed = chroma_key_magenta(raw_strip) if key_color == "magenta" else chroma_key_green(raw_strip)
+        part_preview = overlap_preview
+        if overlap_preview is not None and len(paths) > 1:
+            part_preview = overlap_preview.with_name(
+                f"{overlap_preview.stem}_part{idx + 1}{overlap_preview.suffix}"
+            )
+        poses.extend(
+            split_strip_into_poses(
+                keyed,
+                per_strip,
+                layout=layout,
+                source_label=str(sp),
+                overlap_preview=part_preview,
+                strict_no_overlap=strict_no_overlap,
+            )
+        )
 
-    # Use a single uniform scale factor across all frames in this strip so relative heights
-    # (e.g., jumping/levitating vs grounded) stay natural while matching target_height!
+    # Use a single uniform scale factor across all frames (even across combined --strips) so
+    # relative heights stay natural while matching target_height!
     median_h = sorted(p.height for p in poses)[len(poses) // 2]
     base_scale = target_height / max(1, median_h)
 
@@ -632,24 +909,56 @@ def splice_strip(
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--strip", required=True, type=Path)
+    parser.add_argument("--strip", type=Path, help="Single input sprite sheet path")
+    parser.add_argument(
+        "--strips",
+        nargs="+",
+        type=Path,
+        help="Multiple strip paths concatenated in order (e.g. two 1x2 strips -> 4 frames)",
+    )
     parser.add_argument("--atlas-dir", required=True, type=Path)
     parser.add_argument("--state", required=True)
     parser.add_argument("--frames", type=int, default=4)
     parser.add_argument("--target-height", type=int, default=206)
     parser.add_argument("--key", choices=["green", "magenta"], default="green")
     parser.add_argument("--atlas-file", default="sprite-sheet-alpha.png")
+    parser.add_argument("--layout", choices=["auto", "1xN", "2x2"], default="auto")
+    parser.add_argument(
+        "--strict-no-overlap",
+        action="store_true",
+        help="Abort with exit code 2 if poses touch/merge instead of force-splitting seams.",
+    )
+    parser.add_argument(
+        "--overlap-preview",
+        type=Path,
+        default=None,
+        help="Optional output PNG highlighting merged/overlapping components in red boxes.",
+    )
     args = parser.parse_args()
 
-    splice_strip(
-        args.strip,
-        args.atlas_dir,
-        args.state,
-        args.frames,
-        args.target_height,
-        key_color=args.key,
-        atlas_filename=args.atlas_file,
-    )
+    if args.strips:
+        strip_paths: list[Path] = list(args.strips)
+    elif args.strip:
+        strip_paths = [args.strip]
+    else:
+        parser.error("Either --strip or --strips must be specified.")
+
+    try:
+        splice_strip(
+            strip_paths,
+            args.atlas_dir,
+            args.state,
+            args.frames,
+            args.target_height,
+            key_color=args.key,
+            atlas_filename=args.atlas_file,
+            layout=args.layout,
+            strict_no_overlap=args.strict_no_overlap,
+            overlap_preview=args.overlap_preview,
+        )
+    except OverlapError as exc:
+        print(f"ERROR: {exc}")
+        raise SystemExit(2)
 
 
 if __name__ == "__main__":
