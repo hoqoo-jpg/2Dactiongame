@@ -825,6 +825,41 @@ export class HUDScene extends Phaser.Scene {
     });
   }
 
+  private ensureCutinGradientTexture(bgColor: string, textSide: 'left' | 'right'): string {
+    const key = `cutin_grad_${bgColor.replace('#', '')}_${textSide}`;
+    if (this.textures.exists(key)) return key;
+
+    const canvasTex = this.textures.createCanvas(key, 256, 8);
+    if (canvasTex) {
+      const col = Phaser.Display.Color.HexStringToColor(bgColor);
+      const c2d = canvasTex.getContext();
+      const grad =
+        textSide === 'left'
+          ? c2d.createLinearGradient(0, 0, 256, 0)
+          : c2d.createLinearGradient(256, 0, 0, 0);
+
+      if (textSide === 'left') {
+        grad.addColorStop(0.0, `rgba(${col.red},${col.green},${col.blue},0.50)`);
+        grad.addColorStop(0.26, `rgba(${col.red},${col.green},${col.blue},0.34)`);
+        grad.addColorStop(0.46, `rgba(${col.red},${col.green},${col.blue},0.12)`);
+        grad.addColorStop(0.62, `rgba(${col.red},${col.green},${col.blue},0)`);
+        grad.addColorStop(1.0, `rgba(${col.red},${col.green},${col.blue},0)`);
+      } else {
+        grad.addColorStop(0.0, `rgba(${col.red},${col.green},${col.blue},0.42)`);
+        grad.addColorStop(0.26, `rgba(${col.red},${col.green},${col.blue},0.24)`);
+        grad.addColorStop(0.46, `rgba(${col.red},${col.green},${col.blue},0.08)`);
+        grad.addColorStop(0.62, `rgba(${col.red},${col.green},${col.blue},0)`);
+        grad.addColorStop(1.0, `rgba(${col.red},${col.green},${col.blue},0)`);
+      }
+
+      c2d.fillStyle = grad;
+      c2d.fillRect(0, 0, 256, 8);
+      canvasTex.refresh();
+    }
+
+    return key;
+  }
+
   private showUltCutIn(payload: CutinPayload): void {
     this.activeCutinCleanup?.();
     this.activeCutinCleanup = null;
@@ -872,7 +907,7 @@ export class HUDScene extends Phaser.Scene {
     let baseArtScale = 1;
     if (this.textures.exists(textureKey)) {
       art = this.add.image(w / 2, cy, textureKey);
-      baseArtScale = Math.max(w / 1280, bandH / 360);
+      baseArtScale = Math.max((w + Math.abs(panX) * 2 + 16) / 1280, bandH / 360);
       art.setScale(baseArtScale * startScale);
       art.setMask(bandMask);
       bandItems.push(art);
@@ -896,11 +931,9 @@ export class HUDScene extends Phaser.Scene {
 
     const isLeftText = theme.textSide === 'left';
     const textX = Math.round(w * (isLeftText ? 0.29 : 0.7));
-    if (isLeftText) {
-      // Translucent neon scrim on left blank space keeping right-side face clear
-      const scrim = this.add.rectangle(w * 0.27, cy, w * 0.52, bandH - 12, bgNum, 0.58);
-      bandItems.push(scrim);
-    }
+    const gradKey = this.ensureCutinGradientTexture(theme.bgColor, theme.textSide);
+    const scrim = this.add.image(w / 2, cy, gradKey).setDisplaySize(w + 80, bandH);
+    bandItems.push(scrim);
 
     const lineThick = isLeftText ? 6 : 4;
     const topLine = this.add.rectangle(w / 2, cy - bandH / 2, w + 80, lineThick, topNum, 1).setScale(0.15, 1);
