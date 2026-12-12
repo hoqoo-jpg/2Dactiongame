@@ -26,7 +26,7 @@ export class InputManager {
   private attackHoldStart = 0;
   private attackHoldTriggered = false;
   private buffer: BufferedAction[] = [];
-  private readonly BUFFER_WINDOW_MS = 150;
+  private readonly BUFFER_WINDOW_MS = 220;
 
   constructor(scene: Phaser.Scene) {
     const kb = scene.input.keyboard;
@@ -64,6 +64,16 @@ export class InputManager {
   }
 
   public update(now: number): void {
+    // Stamp any inter-frame virtual clicks/taps so their buffer starts on the first active gameplay frame
+    for (const b of this.buffer) {
+      if (b.expiresAt < 0) {
+        b.expiresAt = now + this.BUFFER_WINDOW_MS;
+      }
+    }
+    if (this.attackHeldVirtual && this.attackHoldStart < 0) {
+      this.attackHoldStart = now;
+    }
+
     const checkJustDown = (list: Phaser.Input.Keyboard.Key[], action: ActionName) => {
       for (const k of list) {
         if (Phaser.Input.Keyboard.JustDown(k)) {
@@ -92,11 +102,14 @@ export class InputManager {
     this.virtualMoveX = Phaser.Math.Clamp(value, -1, 1);
   }
 
-  public triggerVirtualAction(action: ActionName, now: number): void {
-    this.pushAction(action, now);
+  public triggerVirtualAction(action: ActionName, _now: number): void {
+    this.buffer.push({
+      action,
+      expiresAt: -1,
+    });
     if (action === 'attack') {
       this.attackHeldVirtual = true;
-      this.attackHoldStart = now;
+      this.attackHoldStart = -1;
       this.attackHoldTriggered = false;
     } else if (action === 'skill1') {
       this.skill1HeldVirtual = true;

@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
 import { InputManager, ActionName } from '../input/InputManager';
-import { TestDummyEnemy } from '../entities/TestDummyEnemy';
+import { EnemyUnit } from '../entities/EnemyUnit';
+import { EnemyArchetype, EnemyStrikePayload, TestActionPayload } from '../entities/EnemyTypes';
 import { SoundManager } from '../core/SoundManager';
 import { ProjectileSystem } from '../combat/ProjectileSystem';
+import { WaveManager } from '../combat/WaveManager';
 import { CharacterContext, SpriteVfxOptions } from '../characters/CharacterContext';
 import { CharacterController } from '../characters/CharacterController';
 import { QingxiaoController } from '../characters/QingxiaoController';
@@ -40,6 +42,7 @@ export class BattleScene extends Phaser.Scene {
   private inputManager!: InputManager;
   private soundMgr = new SoundManager();
   private projectileSystem!: ProjectileSystem;
+  private waveManager!: WaveManager;
 
   private controllers!: Record<CharacterId, CharacterController>;
   private charContext!: CharacterContext;
@@ -48,7 +51,6 @@ export class BattleScene extends Phaser.Scene {
   private playerBody!: Phaser.Physics.Arcade.Body;
   private playerSprite!: Phaser.GameObjects.Sprite;
 
-  private enemy!: TestDummyEnemy;
   private ground!: Phaser.Physics.Arcade.StaticGroup;
 
   private party: Record<CharacterId, PartyMemberState> = {
@@ -75,6 +77,9 @@ export class BattleScene extends Phaser.Scene {
   private isAttacking = false;
   private isHurt = false;
   private isInvulnerable = false;
+  private hurtInvulUntil = 0;
+  private hurtStunUntil = 0;
+  private godMode = false;
   private lowGravityUntil = 0;
   private ultHoverUntil = 0;
 
@@ -183,10 +188,31 @@ export class BattleScene extends Phaser.Scene {
       .setScale(this.BASE_SCALE)
       .setDepth(10);
 
-    this.enemy = new TestDummyEnemy(this, 880, this.GROUND_Y - 56);
-
     this.physics.add.collider(this.playerCollider, this.ground);
-    this.physics.add.collider(this.enemy.sprite, this.ground);
+
+    this.waveManager = new WaveManager(this, this.GROUND_Y, {
+      onStrikePlayer: (payload) => this.onEnemyStrike(payload),
+      onProjectileHitPlayer: (dmg, kbx, kby, sourceX) =>
+        this.applyDamageToPlayer(dmg, kbx, kby, sourceX),
+      onNearProjectileDodgeCheck: (px, py, radius) => {
+        if (!this.isDashing || this.isHurt) return false;
+        const dist = Phaser.Math.Distance.Between(this.playerX, this.playerCenterY, px, py);
+        if (dist <= radius) {
+          this.triggerPerfectDodge(this.time.now);
+          return true;
+        }
+        return false;
+      },
+      onRegisterGroundCollider: (sprite) => {
+        this.physics.add.collider(sprite, this.ground);
+      },
+      onWaveAnnounced: (_waveIndex, def) => {
+        this.game.events.emit('hud:banner', `${def.title} — ${def.subtitle}`);
+      },
+      onParryTelegraph: (px, py) => {
+        this.spawnRingVfx(px, py, 0xfde047, 2.2);
+      },
+    });
 
     this.cameras.main.setBounds(0, 0, 2400, 740);
     this.cameras.main.startFollow(this.playerCollider, true, 0.12, 0.12);
@@ -220,14 +246,28 @@ export class BattleScene extends Phaser.Scene {
     this.game.events.on('hud:skill1Release', () => {
       this.inputManager.releaseVirtualSkill1();
     });
+    this.game.events.on('hud:selectWave', (waveNum: number) => {
+      this.soundMgr.unlock();
+      this.waveManager.startWave(waveNum, this.playerX);
+    });
+    this.game.events.on('hud:testAction', (payload: TestActionPayload) => {
+      this.handleTestAction(payload);
+    });
+
+    this.input.keyboard?.on('keydown', (ev: KeyboardEvent) => {
+      if (ev.key >= '1' && ev.key <= '5') {
+        this.soundMgr.unlock();
+        this.waveManager.startWave(Number(ev.key), this.playerX);
+      }
+    });
 
     this.scene.launch('HUDScene');
+    this.waveManager.startWave(1, 420);
     this.emitHudSnapshot();
   }
 
   update(_time: number, delta: number): void {
     const now = this.time.now;
-    this.inputManager.update(now);
 
     if (now < this.hitstopUntil) {
       this.physics.world.pause();
@@ -235,6 +275,8 @@ export class BattleScene extends Phaser.Scene {
     } else if (this.physics.world.isPaused) {
       this.physics.world.resume();
     }
+
+    this.inputManager.update(now);
 
     if (this.bulletTimeUntil > 0 && now >= this.bulletTimeUntil) {
       this.bulletTimeUntil = 0;
@@ -289,6 +331,10 @@ export class BattleScene extends Phaser.Scene {
       }
     }
 
+    if (this.isHurt && now >= this.hurtStunUntil) {
+      this.isHurt = false;
+    }
+
     this.handleActions(now, onFloor);
     this.handleMovement(onFloor);
 
@@ -297,13 +343,14 @@ export class BattleScene extends Phaser.Scene {
     this.activeController.update(this.charContext, now, delta, onFloor);
     this.projectileSystem.update(
       delta,
-      this.enemy,
+      this.waveManager.enemies,
       this.playerX,
       this.playerCenterY,
-      (dmg, tough, kbx, kby, hitstopMs) => this.applyHitToEnemy(dmg, tough, kbx, kby, hitstopMs),
+      (target, dmg, tough, kbx, kby, hitstopMs, sourceX) =>
+        this.applyHitToEnemy(target, dmg, tough, kbx, kby, hitstopMs, sourceX),
       (rx, ry, col) => this.spawnRingVfx(rx, ry, col)
     );
-    this.enemy.update(delta, this.playerBody.center.x, () => this.onEnemyStrike());
+    this.waveManager.update(delta, this.playerX, this.playerCenterY, now, this.isDashing);
     this.emitHudSnapshot();
   }
 
@@ -331,8 +378,6 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private handleActions(now: number, onFloor: boolean): void {
-    if (this.isHurt) return;
-
     if (
       now >= this.switchReadyAt &&
       now >= this.ultHoverUntil &&
@@ -341,6 +386,8 @@ export class BattleScene extends Phaser.Scene {
       this.performTagSwitch(now);
       return;
     }
+
+    if (this.isHurt) return;
 
     if (this.energy >= this.maxEnergy && this.inputManager.consumeAction('ult', now)) {
       this.activeController.onUltimate(this.charContext, now);
@@ -419,14 +466,19 @@ export class BattleScene extends Phaser.Scene {
       this.spawnGroundDust(this.playerX, this.GROUND_Y, 6, 56);
     }
 
-    const dist = Phaser.Math.Distance.Between(
-      this.playerX,
-      this.playerCenterY,
-      this.enemy.sprite.x,
-      this.enemy.sprite.y
-    );
-    if (dist < 210 && this.enemy.isAttackingOrWindup()) {
-      this.triggerPerfectDodge(now);
+    for (const enemy of this.waveManager.enemies) {
+      if (!enemy.isAlive()) continue;
+      if (enemy.state !== 'telegraph' && enemy.state !== 'attack') continue;
+      const dist = Phaser.Math.Distance.Between(
+        this.playerX,
+        this.playerCenterY,
+        enemy.sprite.x,
+        enemy.sprite.y
+      );
+      if (dist < 235) {
+        this.triggerPerfectDodge(now);
+        break;
+      }
     }
 
     this.time.delayedCall(210, () => {
@@ -467,9 +519,11 @@ export class BattleScene extends Phaser.Scene {
     this.isAttacking = false;
     this.isDashing = false;
     this.isHurt = false;
+    this.hurtStunUntil = 0;
     this.ultHoverUntil = 0;
     this.lowGravityUntil = 0;
-    this.playerSprite.setTexture(`hero_${incomingId}`);
+    this.tweens.killTweensOf(this.playerSprite);
+    this.playerSprite.setAlpha(1).clearTint().setTexture(`hero_${incomingId}`);
 
     // 4) Enter active + Fire Intro
     this.controllers[incomingId].onEnterActive(this.charContext, now);
@@ -490,13 +544,30 @@ export class BattleScene extends Phaser.Scene {
     this.activeController.onPerfectDodge(this.charContext, now);
   }
 
-  private autoFaceNearestEnemy(): void {
-    if (this.enemy.state === 'dead') return;
-    const dist = Math.abs(this.enemy.sprite.x - this.playerX);
-    if (dist < 360) {
-      this.facing = this.enemy.sprite.x >= this.playerX ? 1 : -1;
-      this.playerSprite.setFlipX(this.facing < 0);
+  private getPrimaryTarget(maxRange = 1400): EnemyUnit | null {
+    let best: EnemyUnit | null = null;
+    let bestDist = maxRange;
+    for (const enemy of this.waveManager.enemies) {
+      if (!enemy.isAlive()) continue;
+      const d = Phaser.Math.Distance.Between(
+        this.playerX,
+        this.playerCenterY,
+        enemy.sprite.x,
+        enemy.sprite.y
+      );
+      if (d <= bestDist) {
+        bestDist = d;
+        best = enemy;
+      }
     }
+    return best;
+  }
+
+  private autoFaceNearestEnemy(): void {
+    const target = this.getPrimaryTarget(420);
+    if (!target) return;
+    this.facing = target.sprite.x >= this.playerX ? 1 : -1;
+    this.playerSprite.setFlipX(this.facing < 0);
   }
 
   private checkMeleeHit(
@@ -505,17 +576,21 @@ export class BattleScene extends Phaser.Scene {
     toughnessDamage: number,
     kbX: number,
     kbY: number,
-    hitstopMs: number
+    hitstopMs: number,
+    onEachHit?: (enemy: EnemyUnit) => void
   ): boolean {
-    if (this.enemy.state === 'dead') return false;
-    const dx = this.enemy.sprite.x - this.playerX;
-    const dy = Math.abs(this.enemy.sprite.y - this.playerCenterY);
-
-    if (Math.abs(dx) <= range && dy <= 155) {
-      this.applyHitToEnemy(damage, toughnessDamage, kbX, kbY, hitstopMs);
-      return true;
+    let anyHit = false;
+    for (const enemy of this.waveManager.enemies) {
+      if (!enemy.isAlive()) continue;
+      const dx = enemy.sprite.x - this.playerX;
+      const dy = Math.abs(enemy.sprite.y - this.playerCenterY);
+      if (Math.abs(dx) <= range && dy <= 155) {
+        this.applyHitToEnemy(enemy, damage, toughnessDamage, kbX, kbY, hitstopMs, this.playerX);
+        onEachHit?.(enemy);
+        anyHit = true;
+      }
     }
-    return false;
+    return anyHit;
   }
 
   private checkAoeHitAt(
@@ -527,35 +602,43 @@ export class BattleScene extends Phaser.Scene {
     toughnessDamage: number,
     kbX: number,
     kbY: number,
-    hitstopMs: number
+    hitstopMs: number,
+    onEachHit?: (enemy: EnemyUnit) => void
   ): boolean {
-    if (this.enemy.state === 'dead') return false;
-    const dx = Math.abs(this.enemy.sprite.x - cx);
-    const dy = Math.abs(this.enemy.sprite.y - cy);
-
-    if (dx <= radiusX && dy <= radiusY) {
-      this.applyHitToEnemy(damage, toughnessDamage, kbX, kbY, hitstopMs);
-      return true;
+    let anyHit = false;
+    for (const enemy of this.waveManager.enemies) {
+      if (!enemy.isAlive()) continue;
+      const dx = Math.abs(enemy.sprite.x - cx);
+      const dy = Math.abs(enemy.sprite.y - cy);
+      if (dx <= radiusX && dy <= radiusY) {
+        this.applyHitToEnemy(enemy, damage, toughnessDamage, kbX, kbY, hitstopMs, cx);
+        onEachHit?.(enemy);
+        anyHit = true;
+      }
     }
-    return false;
+    return anyHit;
   }
 
   private applyHitToEnemy(
+    target: EnemyUnit,
     damage: number,
     toughnessDamage: number,
     kbX: number,
     kbY: number,
-    hitstopMs: number
+    hitstopMs: number,
+    sourceX = this.playerX
   ): void {
+    if (!target.isAlive()) return;
     const teamMult = this.time.now < this.outroBuffUntil ? this.outroDmgMult : 1;
     const boosted = Math.round(damage * teamMult);
-    const isParry = this.enemy.isParryable();
-    const result = this.enemy.takeHit(
+    const isParry = target.isParryable();
+    const result = target.takeHit(
       isParry ? Math.round(boosted * 1.6) : boosted,
       isParry ? 50 : toughnessDamage,
       kbX,
       kbY,
-      isParry
+      isParry,
+      sourceX
     );
 
     this.combo += 1;
@@ -565,8 +648,8 @@ export class BattleScene extends Phaser.Scene {
     const hitDir = Math.sign(kbX || this.facing) || 1;
     const isHeavy = isParry || result.broke || hitstopMs >= 65;
     this.spawnHitSpark(
-      this.enemy.sprite.x,
-      this.enemy.sprite.y - 14,
+      target.sprite.x,
+      target.sprite.y - 14,
       hitDir,
       isHeavy,
       this.activeController.getHitSparkColors()
@@ -585,54 +668,163 @@ export class BattleScene extends Phaser.Scene {
       this.cameraZoomPunch(1.12, 130);
       this.game.events.emit('hud:banner', '韌性擊破！BREAK!');
     } else {
-      this.soundMgr.playHit(hitstopMs >= 65);
+      this.soundMgr.playHit(hitstopMs >= 65 && !result.guarded);
       if (hitstopMs > 0) this.triggerHitstop(hitstopMs);
-      this.cameras.main.shake(65, 0.004);
-      if (hitstopMs >= 60) {
+      this.cameras.main.shake(result.guarded ? 35 : 65, result.guarded ? 0.002 : 0.004);
+      if (hitstopMs >= 60 && !result.guarded) {
         this.cameraZoomPunch(1.06, 95);
       }
     }
   }
 
-  private onEnemyStrike(): void {
-    if (this.isInvulnerable || this.enemy.state === 'dead') return;
-    const dist = Phaser.Math.Distance.Between(
-      this.playerX,
-      this.playerCenterY,
-      this.enemy.sprite.x,
-      this.enemy.sprite.y
-    );
-    if (dist < 145) {
-      const armor = this.activeController.getSuperArmorConfig(this.time.now);
-      const incoming = Math.round(85 * (armor.active ? armor.damageMultiplier : 1));
-      this.hp = Math.max(100, this.hp - incoming);
-      this.soundMgr.playHit(!armor.active);
-      this.playerSprite.setTintFill(armor.active ? armor.flashColor : 0xff4d6d);
-      this.cameras.main.shake(armor.active ? 60 : 120, armor.active ? 0.005 : 0.01);
-      const pushDir = this.playerX >= this.enemy.sprite.x ? 1 : -1;
-      this.spawnHitSpark(
+  private onEnemyStrike(payload: EnemyStrikePayload): void {
+    if (this.isInvulnerable || this.godMode || this.time.now < this.hurtInvulUntil) return;
+
+    const dy = Math.abs(this.playerCenterY - payload.hitY);
+    if (dy > (payload.hitHalfHeight ?? 110)) return;
+
+    let hit = false;
+    if (payload.hitMinX !== undefined && payload.hitMaxX !== undefined) {
+      hit = this.playerX >= payload.hitMinX && this.playerX <= payload.hitMaxX;
+    } else {
+      const dist = Phaser.Math.Distance.Between(
         this.playerX,
-        this.playerCenterY - 12,
-        pushDir,
-        !armor.active,
-        this.activeController.getHitSparkColors()
+        this.playerCenterY,
+        payload.hitX,
+        payload.hitY
       );
-
-      this.time.delayedCall(90, () => {
-        if (this.playerSprite.active) this.playerSprite.clearTint();
-      });
-
-      if (!armor.active) {
-        this.isHurt = true;
-        this.isAttacking = false;
-        this.isDashing = false;
-        this.playerBody.setVelocity(pushDir * 220, -140);
-        this.spawnGroundDust(this.playerX, this.GROUND_Y, 7, 56);
-        this.playHeroAnim('hurt', 0, undefined, () => {
-          this.isHurt = false;
-        });
-      }
+      const insideSafeEye =
+        payload.innerSafeRadius !== undefined && dist < payload.innerSafeRadius;
+      hit = dist <= payload.hitRadius && !insideSafeEye;
     }
+
+    if (hit) {
+      this.applyDamageToPlayer(
+        payload.damage,
+        payload.knockbackX,
+        payload.knockbackY,
+        payload.sourceX
+      );
+    }
+  }
+
+  private applyDamageToPlayer(
+    damage: number,
+    kbX: number,
+    kbY: number,
+    sourceX: number
+  ): void {
+    const now = this.time.now;
+    if (this.isInvulnerable || this.godMode || now < this.hurtInvulUntil) return;
+
+    const armor = this.activeController.getSuperArmorConfig(now);
+    const incoming = Math.round(damage * (armor.active ? armor.damageMultiplier : 1));
+    this.hp = Math.max(100, this.hp - incoming);
+    this.soundMgr.playHit(!armor.active);
+    this.playerSprite.setTintFill(armor.active ? armor.flashColor : 0xff4d6d);
+    this.cameras.main.shake(armor.active ? 60 : 120, armor.active ? 0.005 : 0.01);
+    const pushDir = this.playerX >= sourceX ? 1 : -1;
+    this.spawnHitSpark(
+      this.playerX,
+      this.playerCenterY - 12,
+      pushDir,
+      !armor.active,
+      this.activeController.getHitSparkColors()
+    );
+
+    this.time.delayedCall(90, () => {
+      if (this.playerSprite.active) this.playerSprite.clearTint();
+    });
+
+    if (!armor.active) {
+      this.isHurt = true;
+      this.hurtStunUntil = now + 260;
+      this.hurtInvulUntil = now + 750;
+      this.isAttacking = false;
+      this.isDashing = false;
+      this.playerBody.setVelocity(pushDir * Math.max(165, Math.abs(kbX)), Math.min(kbY, -120));
+      this.spawnGroundDust(this.playerX, this.GROUND_Y, 7, 56);
+      this.tweens.add({
+        targets: this.playerSprite,
+        alpha: 0.45,
+        yoyo: true,
+        repeat: 3,
+        duration: 85,
+        onComplete: () => {
+          if (this.playerSprite.active) this.playerSprite.setAlpha(1);
+        },
+      });
+      this.playHeroAnim('hurt', 0, undefined, () => {
+        this.isHurt = false;
+      });
+    }
+  }
+
+  private handleTestAction(payload: TestActionPayload): void {
+    this.soundMgr.unlock();
+    const now = this.time.now;
+    const archNames: Record<EnemyArchetype, string> = {
+      swarm: '蜂群突襲者',
+      aerial: '空裔哨衛',
+      shield: '重盾衛士',
+      duelist: '紅光劍豪',
+      backline: '後排狙擊師',
+    };
+
+    switch (payload.type) {
+      case 'selectWave':
+        this.waveManager.startWave(payload.wave, this.playerX);
+        break;
+      case 'resetWave':
+        this.waveManager.resetCurrentWave(this.playerX);
+        break;
+      case 'spawnEnemy':
+        this.waveManager.spawnSingleArchetype(payload.archetype, this.playerX, this.facing);
+        this.game.events.emit('hud:banner', `測試生成：${archNames[payload.archetype]}`);
+        break;
+      case 'clearEnemies':
+        this.waveManager.clearAllEnemies();
+        this.game.events.emit('hud:banner', '場上敵人已清空');
+        break;
+      case 'fillEnergy':
+        this.energy = this.maxEnergy;
+        this.soundMgr.playLikeDing();
+        this.game.events.emit('hud:banner', '⚡ 共鳴能量已滿！');
+        break;
+      case 'fillResources':
+        this.activeController.fillTestResources(this.charContext, now);
+        break;
+      case 'fullHeal':
+        this.hp = this.maxHp;
+        for (const id of this.PARTY_ORDER) {
+          this.party[id].hp = this.party[id].maxHp;
+        }
+        this.soundMgr.playLikeDing();
+        this.game.events.emit('hud:banner', '❤ 全隊血量已回滿！');
+        break;
+      case 'toggleGodMode':
+        this.godMode = !this.godMode;
+        this.game.events.emit(
+          'hud:banner',
+          this.godMode ? '🛡 測試無敵：開啟' : '🛡 測試無敵：關閉'
+        );
+        break;
+      case 'toggleEnemyFreeze': {
+        const nextFrozen = !this.waveManager.isAiFrozen();
+        this.waveManager.setAiFrozen(nextFrozen);
+        this.game.events.emit(
+          'hud:banner',
+          nextFrozen ? '🧊 敵人 AI 已暫停（木樁化）' : '🧊 敵人 AI 已恢復行動'
+        );
+        break;
+      }
+      case 'switchChar':
+        this.switchReadyAt = 0;
+        this.performTagSwitch(now);
+        break;
+    }
+
+    this.emitHudSnapshot();
   }
 
   private cameraZoomPunch(peakZoom = 1.08, holdMs = 130): void {
@@ -777,17 +969,30 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private spawnRingVfx(x: number, y: number, color: number, maxScale = 3.2): void {
-    const circle = this.add.circle(x, y, 20, color, 0.32).setDepth(14);
-    circle.setStrokeStyle(3.5, color, 0.9);
-    circle.setBlendMode(Phaser.BlendModes.ADD);
+    const g = this.add.graphics({ x, y }).setDepth(14);
+    g.setBlendMode(Phaser.BlendModes.ADD);
 
+    // Tapered outer arc pair + crisp white core stroke (hollow center)
+    g.lineStyle(4, color, 0.96);
+    g.beginPath();
+    g.arc(0, 0, 20, -0.35, Math.PI * 0.78, false);
+    g.strokePath();
+    g.beginPath();
+    g.arc(0, 0, 20, Math.PI - 0.35, Math.PI * 1.78, false);
+    g.strokePath();
+
+    g.lineStyle(1.8, 0xffffff, 0.92);
+    g.strokeCircle(0, 0, 16);
+
+    g.setRotation(Math.random() * Math.PI);
     this.tweens.add({
-      targets: circle,
+      targets: g,
       scale: maxScale,
       alpha: 0,
-      duration: 260,
+      angle: g.angle + 52,
+      duration: 240,
       ease: 'Cubic.easeOut',
-      onComplete: () => circle.destroy(),
+      onComplete: () => g.destroy(),
     });
   }
 
@@ -948,9 +1153,10 @@ export class BattleScene extends Phaser.Scene {
       get inputManager() {
         return self.inputManager;
       },
-      get enemy() {
-        return self.enemy;
+      get enemies() {
+        return self.waveManager.enemies;
       },
+      getPrimaryTarget: (maxRange?: number) => self.getPrimaryTarget(maxRange),
       get groundY() {
         return self.GROUND_Y;
       },
@@ -1058,12 +1264,12 @@ export class BattleScene extends Phaser.Scene {
       playHeroAnim: (key, repeat, frameHooks, onComplete) =>
         self.playHeroAnim(key, repeat, frameHooks, onComplete),
       setHeroStaticFrame: (key, frameIdx) => self.setHeroStaticFrame(key, frameIdx),
-      checkMeleeHit: (range, damage, toughnessDamage, kbX, kbY, hitstopMs) =>
-        self.checkMeleeHit(range, damage, toughnessDamage, kbX, kbY, hitstopMs),
-      checkAoeHitAt: (cx, cy, rx, ry, damage, toughnessDamage, kbX, kbY, hitstopMs) =>
-        self.checkAoeHitAt(cx, cy, rx, ry, damage, toughnessDamage, kbX, kbY, hitstopMs),
-      applyHitToEnemy: (damage, toughnessDamage, kbX, kbY, hitstopMs) =>
-        self.applyHitToEnemy(damage, toughnessDamage, kbX, kbY, hitstopMs),
+      checkMeleeHit: (range, damage, toughnessDamage, kbX, kbY, hitstopMs, onEachHit) =>
+        self.checkMeleeHit(range, damage, toughnessDamage, kbX, kbY, hitstopMs, onEachHit),
+      checkAoeHitAt: (cx, cy, rx, ry, damage, toughnessDamage, kbX, kbY, hitstopMs, onEachHit) =>
+        self.checkAoeHitAt(cx, cy, rx, ry, damage, toughnessDamage, kbX, kbY, hitstopMs, onEachHit),
+      applyHitToEnemy: (target, damage, toughnessDamage, kbX, kbY, hitstopMs, sourceX) =>
+        self.applyHitToEnemy(target, damage, toughnessDamage, kbX, kbY, hitstopMs, sourceX),
       triggerHitstop: (ms) => self.triggerHitstop(ms),
       cameraZoomPunch: (peakZoom, holdMs) => self.cameraZoomPunch(peakZoom, holdMs),
       emitBanner: (msg) => self.game.events.emit('hud:banner', msg),
@@ -1110,6 +1316,11 @@ export class BattleScene extends Phaser.Scene {
       outroBuffText: outroRemain > 0 ? this.outroBuffLabel : '',
       outroBuffRemainMs: outroRemain,
       combo: this.combo,
+      wave: this.waveManager.getHudWaveState(),
+      testState: {
+        godMode: this.godMode,
+        enemyAiFrozen: this.waveManager.isAiFrozen(),
+      },
     };
     this.game.events.emit('hud:update', snapshot);
   }

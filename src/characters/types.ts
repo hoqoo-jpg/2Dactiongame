@@ -130,7 +130,7 @@ export interface ProjectileSpec {
   knockbackY?: number;
   impactRingColor?: number | null;
   hitRingColor?: number | null;
-  onHit?: (x: number, y: number) => void;
+  onHit?: (x: number, y: number, target?: import('../entities/EnemyUnit').EnemyUnit) => void;
   onBounce?: (x: number, y: number) => void;
   onExpire?: (x: number, y: number) => void;
 }
@@ -209,6 +209,8 @@ export interface HudSnapshot extends CharacterHudSlice {
   outroBuffText: string;
   outroBuffRemainMs: number;
   combo: number;
+  wave: import('../entities/EnemyTypes').HudWaveState;
+  testState: import('../entities/EnemyTypes').HudTestState;
 }
 
 export function hexToNumber(hex: string): number {

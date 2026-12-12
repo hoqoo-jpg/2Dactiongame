@@ -65,8 +65,12 @@ export class HuohuaController implements CharacterController {
 
   public onPerfectDodge(ctx: CharacterContext, _now: number): void {
     ctx.soundMgr.playPerfectDodge();
-    if (ctx.enemy.state !== 'dead') {
-      this.spawnBlockedBubble(ctx, ctx.enemy.sprite.x, ctx.enemy.sprite.y - 78);
+    for (const enemy of ctx.enemies) {
+      if (!enemy.isAlive()) continue;
+      if (Math.abs(enemy.sprite.x - ctx.playerX) <= 380) {
+        enemy.applyBlocked(2400);
+        this.spawnBlockedBubble(ctx, enemy.sprite.x, enemy.sprite.y - 78);
+      }
     }
     this.punchline = Math.min(20, this.punchline + 1);
     ctx.emitBanner('極限閃避・拉黑！按 拍手 反轉劇本');
@@ -390,8 +394,10 @@ export class HuohuaController implements CharacterController {
       },
     });
 
-    const getEnemyTargetX = () =>
-      ctx.enemy.state !== 'dead' ? ctx.enemy.sprite.x : ctx.playerX + ctx.facing * 260;
+    const getEnemyTargetX = () => {
+      const target = ctx.getPrimaryTarget();
+      return target ? target.sprite.x : ctx.playerX + ctx.facing * 260;
+    };
 
     // Beat 2 (740ms): Ground host F1 + scrolling danmaku + Glitch + confetti
     ctx.scene.time.delayedCall(740, () => {
@@ -530,10 +536,10 @@ export class HuohuaController implements CharacterController {
     this.spawnClapWaveVfx(ctx, ctx.playerX + ctx.facing * 72, ctx.playerCenterY, 1.3);
     this.spawnHuohuaFireworkBlast(ctx, ctx.playerX + ctx.facing * 78, ctx.playerCenterY - 12, 1.05);
     this.spawnConfettiBurst(ctx, ctx.playerX, ctx.playerCenterY - 24, 16);
-    ctx.checkMeleeHit(210, 68, 22, ctx.facing * 150, -220, 65);
-    if (ctx.enemy.state !== 'dead') {
-      this.spawnBlockedBubble(ctx, ctx.enemy.sprite.x, ctx.enemy.sprite.y - 78);
-    }
+    ctx.checkMeleeHit(210, 68, 22, ctx.facing * 150, -220, 65, (enemy) => {
+      enemy.applyBlocked(2200);
+      this.spawnBlockedBubble(ctx, enemy.sprite.x, enemy.sprite.y - 78);
+    });
     this.punchline = Math.min(20, this.punchline + 2);
     ctx.addEnergy(20);
   }
@@ -941,10 +947,11 @@ export class HuohuaController implements CharacterController {
     damage: number,
     breakDmg: number
   ): void {
-    const tx =
-      ctx.enemy.state !== 'dead'
-        ? ctx.enemy.sprite.x + Phaser.Math.Between(-60, 60)
-        : ctx.playerX + ctx.facing * Phaser.Math.Between(140, 320);
+    const alive = ctx.enemies.filter((e) => e.isAlive());
+    const picked = alive.length > 0 ? alive[Phaser.Math.Between(0, alive.length - 1)] : null;
+    const tx = picked
+      ? picked.sprite.x + Phaser.Math.Between(-50, 50)
+      : ctx.playerX + ctx.facing * Phaser.Math.Between(140, 320);
     const ty = ctx.groundY - Phaser.Math.Between(24, 72);
 
     const bomb = ctx.scene.add
@@ -977,9 +984,7 @@ export class HuohuaController implements CharacterController {
         ctx.spawnHitSpark(tx, ty, ctx.facing, false, this.getHitSparkColors());
         this.spawnHuohuaFireworkBlast(ctx, tx, ty, 0.85);
         this.spawnConfettiBurst(ctx, tx, ty, 5);
-        if (ctx.enemy.state !== 'dead' && Math.abs(ctx.enemy.sprite.x - tx) <= 135) {
-          ctx.applyHitToEnemy(damage, breakDmg, ctx.facing * 45, -75, 15);
-        }
+        ctx.checkAoeHitAt(tx, ty, 135, 115, damage, breakDmg, ctx.facing * 45, -75, 15);
       },
     });
   }
@@ -1263,5 +1268,13 @@ export class HuohuaController implements CharacterController {
         });
       },
     });
+  }
+
+  public fillTestResources(ctx: CharacterContext, _now: number): void {
+    this.punchline = 20;
+    this.sparkPoint = 4;
+    this.certifiedBanger = true;
+    ctx.soundMgr.playLikeDing();
+    ctx.emitBanner('測試補滿：笑點 20/20 · 爆點 4/4！');
   }
 }

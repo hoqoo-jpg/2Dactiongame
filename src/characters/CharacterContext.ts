@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { InputManager } from '../input/InputManager';
 import { SoundManager } from '../core/SoundManager';
-import { TestDummyEnemy } from '../entities/TestDummyEnemy';
+import { EnemyUnit } from '../entities/EnemyUnit';
 import { CharacterConfig, CutinPayload, HeroAnimKey, ProjectileSpec } from './types';
 
 export interface SpriteVfxOptions {
@@ -18,7 +18,8 @@ export interface CharacterContext {
   readonly config: CharacterConfig;
   readonly soundMgr: SoundManager;
   readonly inputManager: InputManager;
-  readonly enemy: TestDummyEnemy;
+  readonly enemies: readonly EnemyUnit[];
+  getPrimaryTarget(maxRange?: number): EnemyUnit | null;
   readonly groundY: number;
   readonly baseScale: number;
   readonly feetOriginY: number;
@@ -75,7 +76,8 @@ export interface CharacterContext {
     toughnessDamage: number,
     kbX: number,
     kbY: number,
-    hitstopMs: number
+    hitstopMs: number,
+    onEachHit?: (enemy: EnemyUnit) => void
   ): boolean;
   checkAoeHitAt(
     cx: number,
@@ -86,14 +88,17 @@ export interface CharacterContext {
     toughnessDamage: number,
     kbX: number,
     kbY: number,
-    hitstopMs: number
+    hitstopMs: number,
+    onEachHit?: (enemy: EnemyUnit) => void
   ): boolean;
   applyHitToEnemy(
+    target: EnemyUnit,
     damage: number,
     toughnessDamage: number,
     kbX: number,
     kbY: number,
-    hitstopMs: number
+    hitstopMs: number,
+    sourceX?: number
   ): void;
 
   triggerHitstop(ms: number): void;

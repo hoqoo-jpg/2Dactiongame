@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { TestDummyEnemy } from '../entities/TestDummyEnemy';
+import { EnemyUnit } from '../entities/EnemyUnit';
 import { ProjectileSpec } from '../characters/types';
 
 interface ActiveProjectile {
@@ -11,7 +11,7 @@ interface ActiveProjectile {
   elapsedMs: number;
   returning: boolean;
   bouncesLeft: number;
-  hasHit: boolean;
+  hitTargets: Set<EnemyUnit>;
   expireCalled: boolean;
 }
 
@@ -48,22 +48,24 @@ export class ProjectileSystem {
       elapsedMs: 0,
       returning: false,
       bouncesLeft: spec.bouncesLeft ?? 0,
-      hasHit: false,
+      hitTargets: new Set<EnemyUnit>(),
       expireCalled: false,
     });
   }
 
   public update(
     delta: number,
-    enemy: TestDummyEnemy,
+    enemies: readonly EnemyUnit[],
     playerX: number,
     playerY: number,
     onHitEnemy: (
+      target: EnemyUnit,
       damage: number,
       toughnessDamage: number,
       kbX: number,
       kbY: number,
-      hitstopMs: number
+      hitstopMs: number,
+      sourceX: number
     ) => void,
     spawnRingVfx: (x: number, y: number, color: number) => void
   ): void {
@@ -75,20 +77,23 @@ export class ProjectileSystem {
       p.elapsedMs += delta;
       p.lifeMs -= delta;
 
-      if (spec.behavior === 'homing' && enemy.state !== 'dead' && !p.hasHit) {
-        const dx = enemy.sprite.x - p.gfx.x;
-        const dy = enemy.sprite.y - p.gfx.y;
-        const desiredAngle = Math.atan2(dy, dx);
-        const speed = Math.hypot(p.vx, p.vy) || 620;
-        const curAngle = Math.atan2(p.vy, p.vx);
-        const newAngle = Phaser.Math.Angle.RotateTo(curAngle, desiredAngle, 0.16);
-        p.vx = Math.cos(newAngle) * speed;
-        p.vy = Math.sin(newAngle) * speed;
+      if (spec.behavior === 'homing') {
+        const target = this.findNearestUnhit(p.gfx.x, p.gfx.y, enemies, p.hitTargets);
+        if (target) {
+          const dx = target.sprite.x - p.gfx.x;
+          const dy = target.sprite.y - p.gfx.y;
+          const desiredAngle = Math.atan2(dy, dx);
+          const speed = Math.hypot(p.vx, p.vy) || 620;
+          const curAngle = Math.atan2(p.vy, p.vx);
+          const newAngle = Phaser.Math.Angle.RotateTo(curAngle, desiredAngle, 0.16);
+          p.vx = Math.cos(newAngle) * speed;
+          p.vy = Math.sin(newAngle) * speed;
+        }
       } else if (spec.behavior === 'boomerang') {
         const returnDelay = spec.returnDelayMs ?? 260;
         if (!p.returning && p.elapsedMs >= returnDelay) {
           p.returning = true;
-          p.hasHit = false; // Reset hit flag so boomerang strikes again on the return leg
+          p.hitTargets.clear(); // Reset per-target set so boomerang cuts again on return leg
         }
         if (p.returning) {
           const dx = playerX - p.gfx.x;
@@ -124,7 +129,7 @@ export class ProjectileSystem {
             p.bouncesLeft -= 1;
             p.vy = -Math.abs(p.vy) * (spec.bounceDamping ?? 0.62);
             p.vx *= 0.86;
-            p.hasHit = false;
+            p.hitTargets.clear();
             spec.onBounce?.(p.gfx.x, floorStopY);
           } else {
             if (!p.expireCalled) {
@@ -147,42 +152,49 @@ export class ProjectileSystem {
         }
       }
 
-      // Enemy collision check
-      if (!p.hasHit && enemy.state !== 'dead' && p.lifeMs > 0) {
+      // Multi-enemy collision check
+      if (p.lifeMs > 0) {
         const hitRadius = spec.hitRadius ?? 68;
-        const dist = Phaser.Math.Distance.Between(
-          p.gfx.x,
-          p.gfx.y,
-          enemy.sprite.x,
-          enemy.sprite.y
-        );
-        if (dist <= hitRadius) {
-          p.hasHit = true;
-          const kbDir = Math.sign(p.vx) || 1;
-          onHitEnemy(
-            spec.damage,
-            spec.toughnessDamage,
-            kbDir * (spec.knockbackX ?? 70),
-            spec.knockbackY ?? -40,
-            spec.hitstopMs
+        for (const enemy of enemies) {
+          if (!enemy.isAlive() || p.hitTargets.has(enemy)) continue;
+          const dist = Phaser.Math.Distance.Between(
+            p.gfx.x,
+            p.gfx.y,
+            enemy.sprite.x,
+            enemy.sprite.y
           );
-          if (spec.hitRingColor != null) {
-            spawnRingVfx(p.gfx.x, p.gfx.y, spec.hitRingColor);
-          }
-          spec.onHit?.(p.gfx.x, p.gfx.y);
-
-          if (spec.behavior === 'boomerang') {
-            // Stays active to complete its return arc
-          } else if (spec.behavior === 'parabolic_bounce') {
-            if (spec.explodeOnHit || spec.destroyOnHit) {
-              if (!p.expireCalled) {
-                p.expireCalled = true;
-                spec.onExpire?.(p.gfx.x, p.gfx.y);
-              }
-              p.lifeMs = 0;
+          if (dist <= hitRadius) {
+            p.hitTargets.add(enemy);
+            const kbDir = Math.sign(p.vx) || 1;
+            onHitEnemy(
+              enemy,
+              spec.damage,
+              spec.toughnessDamage,
+              kbDir * (spec.knockbackX ?? 70),
+              spec.knockbackY ?? -40,
+              spec.hitstopMs,
+              p.gfx.x
+            );
+            if (spec.hitRingColor != null) {
+              spawnRingVfx(p.gfx.x, p.gfx.y, spec.hitRingColor);
             }
-          } else if (spec.destroyOnHit !== false) {
-            p.lifeMs = 0;
+            spec.onHit?.(p.gfx.x, p.gfx.y, enemy);
+
+            if (spec.behavior === 'boomerang') {
+              // Stays active to pierce enemies along its arc
+            } else if (spec.behavior === 'parabolic_bounce') {
+              if (spec.explodeOnHit || spec.destroyOnHit) {
+                if (!p.expireCalled) {
+                  p.expireCalled = true;
+                  spec.onExpire?.(p.gfx.x, p.gfx.y);
+                }
+                p.lifeMs = 0;
+                break;
+              }
+            } else if (spec.destroyOnHit !== false) {
+              p.lifeMs = 0;
+              break;
+            }
           }
         }
       }
@@ -196,6 +208,25 @@ export class ProjectileSystem {
         this.items.splice(i, 1);
       }
     }
+  }
+
+  private findNearestUnhit(
+    x: number,
+    y: number,
+    enemies: readonly EnemyUnit[],
+    alreadyHit: Set<EnemyUnit>
+  ): EnemyUnit | null {
+    let best: EnemyUnit | null = null;
+    let bestDist = Number.POSITIVE_INFINITY;
+    for (const e of enemies) {
+      if (!e.isAlive() || alreadyHit.has(e)) continue;
+      const d = Phaser.Math.Distance.Between(x, y, e.sprite.x, e.sprite.y);
+      if (d < bestDist) {
+        bestDist = d;
+        best = e;
+      }
+    }
+    return best;
   }
 
   public clear(): void {

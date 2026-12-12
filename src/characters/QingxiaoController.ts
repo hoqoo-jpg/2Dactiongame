@@ -209,18 +209,24 @@ export class QingxiaoController implements CharacterController {
             ctx.setLowGravityUntil(ctx.scene.time.now + 700);
             this.spawnJadeInkSlash(ctx, ctx.playerX + ctx.facing * 65, ctx.playerCenterY - 26, 0x22d3ee, 1.45, -35);
             ctx.spawnRingVfx(ctx.playerX, ctx.playerBottomY - 12, 0x5eead4);
-            if (ctx.checkMeleeHit(185, 68, 22, ctx.facing * 160, -340, 60)) {
+            if (
+              ctx.checkMeleeHit(185, 68, 22, ctx.facing * 160, -340, 60, (enemy) =>
+                enemy.addMindLock(1)
+              )
+            ) {
               this.swordSoul = Math.min(100, this.swordSoul + 25);
-              ctx.enemy.addMindLock(1);
             }
           } else {
             ctx.emitBanner('浮聲一剎・行罰');
             ctx.playerBody.setVelocityX(ctx.facing * 500);
             this.spawnGuqinStringsVfx(ctx, ctx.playerX + ctx.facing * 60, ctx.playerCenterY);
             ctx.spawnRingVfx(ctx.playerX + ctx.facing * 85, ctx.playerCenterY, 0x38bdf8);
-            if (ctx.checkMeleeHit(195, 62, 22, ctx.facing * 200, -90, 55)) {
+            if (
+              ctx.checkMeleeHit(195, 62, 22, ctx.facing * 200, -90, 55, (enemy) =>
+                enemy.addMindLock(1)
+              )
+            ) {
               this.qinHeart = Math.min(100, this.qinHeart + 25);
-              ctx.enemy.addMindLock(1);
             }
           }
 
@@ -313,8 +319,10 @@ export class QingxiaoController implements CharacterController {
       onComplete: () => cloudVeil.destroy(),
     });
 
-    const getEnemyTargetX = () =>
-      ctx.enemy.state !== 'dead' ? ctx.enemy.sprite.x : ctx.playerX + ctx.facing * 280;
+    const getEnemyTargetX = () => {
+      const target = ctx.getPrimaryTarget();
+      return target ? target.sprite.x : ctx.playerX + ctx.facing * 280;
+    };
 
     let originX = ctx.playerX - ctx.facing * 95;
     let originY = ctx.groundY - 295;
@@ -414,7 +422,8 @@ export class QingxiaoController implements CharacterController {
       this.spawnGiantSwordQiAura(ctx, tx + ctx.facing * 18, ctx.groundY, 920);
       ctx.spawnGroundDust(tx, ctx.groundY, 12, 115);
       ctx.spawnRingVfx(tx, ctx.groundY - 36, 0x7dd3fc);
-      const ultDmg = Math.round(165 * ctx.enemy.getMindLockMultiplier());
+      const lockTarget = ctx.getPrimaryTarget();
+      const ultDmg = Math.round(165 * (lockTarget ? lockTarget.getMindLockMultiplier() : 1));
       ctx.checkMeleeHit(460, ultDmg, 56, ctx.facing * 260, -320, 140);
     });
 
@@ -608,20 +617,20 @@ export class QingxiaoController implements CharacterController {
             }
           }
 
-          const finalDmg = inImmortal ? Math.round(dmg * ctx.enemy.getMindLockMultiplier()) : dmg;
+          const primary = ctx.getPrimaryTarget();
+          const finalDmg =
+            inImmortal && primary ? Math.round(dmg * primary.getMindLockMultiplier()) : dmg;
           const hit = ctx.checkMeleeHit(
             155,
             finalDmg,
             toughDmg,
             ctx.facing * (isFinisher ? 200 : 95),
             step === 2 ? -120 : isFinisher ? -150 : -35,
-            isFinisher ? 75 : 35
+            isFinisher ? 75 : 35,
+            isFinisher ? (enemy) => enemy.addMindLock(1) : undefined
           );
 
           if (hit) {
-            if (isFinisher) {
-              ctx.enemy.addMindLock(1);
-            }
             if (inImmortal) {
               this.heartSwordIntent = Math.min(100, this.heartSwordIntent + 25);
             } else if (isHiddenSword) {
@@ -737,8 +746,12 @@ export class QingxiaoController implements CharacterController {
         2: () => {
           ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY, 0xfef08a);
           ctx.scene.cameras.main.shake(120, 0.006);
-          if (ctx.checkMeleeHit(230, Math.round(75 * tqMult), 28, ctx.facing * 150, -240, 65)) {
-            ctx.enemy.addMindLock(3);
+          if (
+            ctx.checkMeleeHit(230, Math.round(75 * tqMult), 28, ctx.facing * 150, -240, 65, (enemy) =>
+              enemy.addMindLock(3)
+            )
+          ) {
+            // MindLock applied per hit enemy
           }
           this.ensureSpiritOrb(ctx);
           this.fireSpiritCompanionSword(ctx);
@@ -763,8 +776,8 @@ export class QingxiaoController implements CharacterController {
     const tqMult = this.consumeTianQingMultiplier(ctx);
     ctx.emitBanner(tqMult > 1 ? '天清・天鈞蕩煞 ×200%！' : '天鈞蕩煞・曇體仙身！');
 
-    const targetX =
-      ctx.enemy.state !== 'dead' ? ctx.enemy.sprite.x : ctx.playerX + ctx.facing * 180;
+    const primary = ctx.getPrimaryTarget();
+    const targetX = primary ? primary.sprite.x : ctx.playerX + ctx.facing * 180;
 
     ctx.playHeroAnim(
       'skill2',
@@ -783,7 +796,10 @@ export class QingxiaoController implements CharacterController {
           this.spawnGiantSwordQiAura(ctx, targetX, ctx.groundY, 820);
           ctx.spawnGroundDust(targetX, ctx.groundY, 10, 95);
           ctx.spawnRingVfx(targetX, ctx.groundY - 30, 0x5eead4);
-          const amplified = Math.round(165 * ctx.enemy.getMindLockMultiplier() * tqMult);
+          const lockTarget = ctx.getPrimaryTarget();
+          const amplified = Math.round(
+            165 * (lockTarget ? lockTarget.getMindLockMultiplier() : 1) * tqMult
+          );
           ctx.checkMeleeHit(320, amplified, 58, ctx.facing * 180, -340, 120);
           ctx.addEnergy(25);
         },
@@ -1242,5 +1258,16 @@ export class QingxiaoController implements CharacterController {
         });
       });
     }
+  }
+
+  public fillTestResources(ctx: CharacterContext, now: number): void {
+    this.qinHeart = 100;
+    this.swordSoul = 100;
+    this.tianQingBuff = true;
+    if (now < this.spiritActiveUntil) {
+      this.heartSwordIntent = 100;
+    }
+    ctx.soundMgr.playLikeDing();
+    ctx.emitBanner('測試補滿：琴心＆劍韻全滿！');
   }
 }

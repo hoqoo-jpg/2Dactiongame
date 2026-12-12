@@ -1,0 +1,122 @@
+export type EnemyArchetype = 'swarm' | 'aerial' | 'shield' | 'duelist' | 'backline';
+
+export type EnemyState =
+  | 'idle'
+  | 'patrol'
+  | 'approach'
+  | 'retreat'
+  | 'telegraph'
+  | 'attack'
+  | 'recover'
+  | 'hurt'
+  | 'broken'
+  | 'dead';
+
+export interface EnemyArchetypeConfig {
+  archetype: EnemyArchetype;
+  badgeText: string;
+  maxHp: number;
+  maxToughness: number;
+  width: number;
+  height: number;
+  hoverAltitude: number;
+  moveSpeed: number;
+  engageMinDist: number;
+  engageMaxDist: number;
+  damage: number;
+  knockbackX: number;
+  knockbackY: number;
+  frontalBlockRatio: number;
+  isAerial: boolean;
+  accentColor: number;
+}
+
+export interface EnemyProjectileSpec {
+  kind: 'orb' | 'sniper';
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  damage: number;
+  knockbackX: number;
+  knockbackY: number;
+  color: number;
+  lifeMs: number;
+  pierce?: boolean;
+}
+
+export interface EnemyStrikePayload {
+  sourceX: number;
+  sourceY: number;
+  hitX: number;
+  hitY: number;
+  hitRadius: number;
+  hitHalfHeight?: number;
+  hitMinX?: number;
+  hitMaxX?: number;
+  innerSafeRadius?: number;
+  damage: number;
+  knockbackX: number;
+  knockbackY: number;
+}
+
+export interface EnemyCallbacks {
+  onStrikePlayer: (payload: EnemyStrikePayload) => void;
+  onSpawnProjectile: (spec: EnemyProjectileSpec) => void;
+  onRequestAllyHeal: (sourceX: number, sourceY: number, healHp: number, healTough: number) => void;
+  onDied: () => void;
+  onParryTelegraph?: (x: number, y: number) => void;
+}
+
+export interface TakeHitResult {
+  hpDamage: number;
+  broke: boolean;
+  killed: boolean;
+  guarded: boolean;
+  backstab: boolean;
+  parried: boolean;
+}
+
+export interface WaveSpawnSpec {
+  archetype: EnemyArchetype;
+  offsetX: number;
+  hoverAltitude?: number;
+}
+
+export interface WaveDefinition {
+  id: number;
+  title: string;
+  subtitle: string;
+  tip: string;
+  spawns: WaveSpawnSpec[];
+}
+
+export interface HudWaveState {
+  waveIndex: number;
+  totalWaves: number;
+  title: string;
+  subtitle: string;
+  tip: string;
+  aliveCount: number;
+  totalCount: number;
+  clearingInMs: number;
+}
+
+export interface HudTestState {
+  godMode: boolean;
+  enemyAiFrozen: boolean;
+}
+
+export type TestActionPayload =
+  | { type: 'selectWave'; wave: number }
+  | { type: 'resetWave' }
+  | { type: 'spawnEnemy'; archetype: EnemyArchetype }
+  | { type: 'clearEnemies' }
+  | { type: 'fillEnergy' }
+  | { type: 'fillResources' }
+  | { type: 'fullHeal' }
+  | { type: 'toggleGodMode' }
+  | { type: 'toggleEnemyFreeze' }
+  | { type: 'switchChar' };
+

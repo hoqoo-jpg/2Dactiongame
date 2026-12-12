@@ -31,6 +31,7 @@ export interface CharacterController {
   onIntro(ctx: CharacterContext, now: number): void;
   onOutro(ctx: CharacterContext, now: number): void;
   onLand(ctx: CharacterContext, now: number): void;
+  fillTestResources(ctx: CharacterContext, now: number): void;
 
   buildHudSlice(ctx: CharacterContext, now: number): CharacterHudSlice;
 }
