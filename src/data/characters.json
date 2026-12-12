@@ -16,13 +16,11 @@
       "textSide": "right",
       "motion": {
         "preset": "sword_manifest",
-        "durationMs": 1450,
-        "fadeOutMs": 420,
-        "startScale": 1.24,
+        "durationMs": 1120,
+        "fadeOutMs": 380,
+        "startScale": 1.22,
         "endScale": 1.0,
-        "panX": -22,
-        "primaryVfxKey": "vfx_qingxiao_rune_ring",
-        "secondaryVfxKey": "vfx_qingxiao_sword"
+        "panX": -20
       }
     },
     "baseStats": {
@@ -111,13 +109,11 @@
       "textSide": "left",
       "motion": {
         "preset": "carnival_stage",
-        "durationMs": 1380,
+        "durationMs": 1120,
         "fadeOutMs": 380,
-        "startScale": 1.22,
+        "startScale": 1.2,
         "endScale": 1.0,
-        "panX": 18,
-        "primaryVfxKey": "vfx_huohua_poker_card",
-        "secondaryVfxKey": "vfx_huohua_firework_blast"
+        "panX": 16
       }
     },
     "baseStats": {

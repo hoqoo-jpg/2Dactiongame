@@ -343,7 +343,7 @@ export class HuohuaController implements CharacterController {
       ctx.playerBody.setVelocityY(Math.max(ctx.playerBody.velocity.y, 380));
     }
 
-    // Beat 1 (0ms): Cut-in (text on LEFT leaving Huohua's right-side face & V-sign clear!)
+    // Beat 1 (0ms): Clean Cut-in (text on LEFT leaving Huohua's right-side face & V-sign 100% clear!)
     ctx.setHeroStaticFrame('ult', 0);
     ctx.soundMgr.playUltimate();
     ctx.emitCutIn({
@@ -354,8 +354,8 @@ export class HuohuaController implements CharacterController {
       videoKey: ctx.config.assets.cutinVideo ? 'cutin_huohua_video' : undefined,
       foregroundKey: ctx.config.assets.cutinForeground ? 'cutin_huohua_fg' : undefined,
     });
-    ctx.triggerHitstop(940);
-    ctx.scene.cameras.main.flash(300, 255, 140, 180);
+    ctx.triggerHitstop(540);
+    ctx.scene.cameras.main.flash(260, 255, 140, 180);
 
     const stageVeil = ctx.scene.add
       .rectangle(
@@ -387,7 +387,7 @@ export class HuohuaController implements CharacterController {
     ctx.scene.tweens.add({
       targets: [stageVeil, leftSpot, rightSpot],
       alpha: 0,
-      delay: 2580,
+      delay: 2460,
       duration: 480,
       onComplete: () => {
         stageVeil.destroy();
@@ -401,8 +401,8 @@ export class HuohuaController implements CharacterController {
       return target ? target.sprite.x : ctx.playerX + ctx.facing * 260;
     };
 
-    // Beat 2 (940ms): Cross-fade handoff into ground host F1 + scrolling danmaku + Glitch + confetti
-    ctx.scene.time.delayedCall(940, () => {
+    // Beat 2 (540ms): Physics resumes before Cut-in cross-fade (740-1120ms) -> real ground host F1
+    ctx.scene.time.delayedCall(540, () => {
       if (!ctx.scene.scene.isActive()) return;
       ctx.setHeroStaticFrame('ult', 1);
       this.spawnLivestreamDanmaku(ctx);
@@ -410,20 +410,29 @@ export class HuohuaController implements CharacterController {
       this.spawnConfettiBurst(ctx, ctx.playerX, ctx.playerCenterY - 60, 24);
     });
 
-    // Beat 2b (1150ms): 12 Skyward firework rockets launching FROM THE GROUND UPWARD (opposite to Qingxiao!)
-    ctx.scene.time.delayedCall(1150, () => {
+    // Beat 2b (620ms): 12 higher skyward firework rockets launching ONE BY ONE at irregular positions & delays!
+    ctx.scene.time.delayedCall(620, () => {
       if (!ctx.scene.scene.isActive()) return;
       ctx.soundMgr.playLikeDing();
       const tx = getEnemyTargetX();
-      for (let i = 0; i < 12; i++) {
-        ctx.scene.time.delayedCall(i * 48, () => {
+      const launchOffsets = [-340, 220, -145, 360, -260, 95, -80, 290, -310, 155, -205, 330];
+      let rocketDelay = 0;
+
+      for (let i = 0; i < launchOffsets.length; i++) {
+        if (i > 0) {
+          rocketDelay += Phaser.Math.Between(34, 82);
+        }
+        const offset = launchOffsets[i];
+        const idx = i;
+
+        ctx.scene.time.delayedCall(rocketDelay, () => {
           if (!ctx.scene.scene.isActive()) return;
-          if (i % 3 === 0) ctx.soundMgr.playFireworkCrackle();
-          const sideSign = i % 2 === 0 ? -1 : 1;
-          const launchX = tx + sideSign * Phaser.Math.Between(90, 320);
-          const launchY = ctx.groundY - 10;
-          const aimVx = -sideSign * Phaser.Math.Between(70, 210);
-          const aimVy = -Phaser.Math.Between(780, 960);
+          if (idx % 3 === 0) ctx.soundMgr.playFireworkCrackle();
+          const launchX = tx + offset + Phaser.Math.Between(-30, 30);
+          const launchY = ctx.groundY - 12;
+          const dirToCenter = -Math.sign(offset || 1);
+          const aimVx = dirToCenter * Phaser.Math.Between(55, 210) + Phaser.Math.Between(-45, 45);
+          const aimVy = -Phaser.Math.Between(900, 1180);
 
           ctx.spawnProjectile({
             textureKey: 'vfx_huohua_projectile',
@@ -437,34 +446,35 @@ export class HuohuaController implements CharacterController {
             hitstopMs: 14,
             scale: 0.25,
             hitRadius: 56,
-            lifeMs: Phaser.Math.Between(360, 480),
+            lifeMs: Phaser.Math.Between(360, 540),
             destroyOnHit: false,
             impactRingColor: null,
             hitRingColor: 0xfb7185,
             onExpire: (rx, ry) => {
-              this.spawnHuohuaFireworkBlast(ctx, rx, ry, 1.05);
-              this.spawnConfettiBurst(ctx, rx, ry, 6);
+              const burstY = Phaser.Math.Clamp(ry, 85, 290);
+              this.spawnHuohuaFireworkBlast(ctx, rx, burstY, Phaser.Math.FloatBetween(0.95, 1.35));
+              this.spawnConfettiBurst(ctx, rx, burstY, 6);
             },
           });
         });
       }
     });
 
-    // Beat 3 (1820ms): Clapper smash frame F2 + drop colossal Bunny Surprise Gift Box (Bounce.easeOut)
-    ctx.scene.time.delayedCall(1820, () => {
+    // Beat 3 (1640ms): Clapper smash frame F2 + drop colossal Bunny Surprise Gift Box (Bounce.easeOut)
+    ctx.scene.time.delayedCall(1640, () => {
       if (!ctx.scene.scene.isActive()) return;
       ctx.setHeroStaticFrame('ult', 2);
       ctx.soundMgr.playClap(4);
       this.spawnGlitchEffect(ctx);
     });
 
-    ctx.scene.time.delayedCall(1980, () => {
+    ctx.scene.time.delayedCall(1800, () => {
       if (!ctx.scene.scene.isActive()) return;
       this.spawnGiantGiftBoxExplosion(ctx, getEnemyTargetX());
     });
 
     // Climax detonation as Gift Box bursts open
-    ctx.scene.time.delayedCall(2300, () => {
+    ctx.scene.time.delayedCall(2120, () => {
       if (!ctx.scene.scene.isActive()) return;
       const tx = getEnemyTargetX();
       ctx.soundMgr.playPopper();
@@ -516,14 +526,14 @@ export class HuohuaController implements CharacterController {
       }
     });
 
-    // Beat 4 (2460ms): V-sign curtain call on ground stage
-    ctx.scene.time.delayedCall(2460, () => {
+    // Beat 4 (2340ms): V-sign curtain call on ground stage
+    ctx.scene.time.delayedCall(2340, () => {
       if (!ctx.scene.scene.isActive()) return;
       ctx.setHeroStaticFrame('ult', 3);
       this.spawnConfettiBurst(ctx, ctx.playerX, ctx.playerCenterY - 40, 18);
     });
 
-    ctx.scene.time.delayedCall(2750, () => {
+    ctx.scene.time.delayedCall(2640, () => {
       ctx.setAttacking(false);
       ctx.setInvulnerable(false);
     });

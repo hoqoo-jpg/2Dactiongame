@@ -931,188 +931,110 @@ export class HUDScene extends Phaser.Scene {
 
     const spawnPresetOverflow = () => {
       if (motion.preset === 'sword_manifest') {
-        const ringKey = motion.primaryVfxKey;
-        if (ringKey && this.textures.exists(ringKey)) {
-          const ring = this.add.image(focusX, cy, ringKey).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
-          const ringScale = (bandH * 1.44) / Math.max(1, ring.width);
-          ring.setScale(ringScale * 0.22);
-          overflowContainer.add(ring);
-          this.tweens.add({
-            targets: ring,
-            alpha: 0.92,
-            scale: ringScale,
-            angle: 55,
-            duration: 380,
-            ease: 'Back.easeOut',
-            onComplete: () => {
-              if (!cleanedUp && ring.active) {
-                this.tweens.add({
-                  targets: ring,
-                  angle: 118,
-                  scale: ringScale * 1.08,
-                  duration: Math.max(300, activeMs + fadeOutMs - 320),
-                });
-              }
-            },
-          });
-        }
-
-        // Zero-blur crisp cyan-white sword streaks breaking outside top & bottom banner bounds
-        const beamGfx = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
-        overflowContainer.add(beamGfx);
-        const beamState = { t: 0 };
+        // Two slender zero-blur cyan-gold outer-border light streaks + 8 drifting edge motes (never touching portrait!)
+        const edgeGfx = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
+        overflowContainer.add(edgeGfx);
+        const streakState = { t: 0 };
         this.tweens.add({
-          targets: beamState,
+          targets: streakState,
           t: 1,
-          duration: Math.max(400, activeMs),
+          duration: Math.max(360, activeMs + 120),
           onUpdate: () => {
-            if (cleanedUp || !beamGfx.active) return;
-            beamGfx.clear();
-            const p = beamState.t;
-            const reach = bandH * (0.72 + p * 0.44);
-            for (let k = -1; k <= 1; k++) {
-              const bx = focusX + k * (34 * vpScale + 12);
-              beamGfx.lineStyle(8, topNum, 0.26 * (1 - p * 0.25));
-              beamGfx.lineBetween(bx - 16, cy + reach * 0.52, bx + 28, cy - reach * 0.86);
-              beamGfx.lineStyle(3, 0xffffff, 0.85 * (1 - p * 0.2));
-              beamGfx.lineBetween(bx - 16, cy + reach * 0.52, bx + 28, cy - reach * 0.86);
-            }
+            if (cleanedUp || !edgeGfx.active) return;
+            edgeGfx.clear();
+            const p = streakState.t;
+            const span = w * (0.28 + p * 0.42);
+            const alpha = Math.sin(Math.min(1, p) * Math.PI) * 0.85;
+            const topY = cy - bandH * 0.5 - 8;
+            const botY = cy + bandH * 0.5 + 8;
+            // Upper outer cyan streak
+            edgeGfx.lineStyle(4, topNum, alpha * 0.42);
+            edgeGfx.lineBetween(focusX - span * 0.45, topY, focusX + span * 0.72, topY - 10);
+            edgeGfx.lineStyle(1.5, 0xffffff, alpha * 0.9);
+            edgeGfx.lineBetween(focusX - span * 0.45, topY, focusX + span * 0.72, topY - 10);
+            // Lower outer gold streak
+            edgeGfx.lineStyle(4, botNum, alpha * 0.42);
+            edgeGfx.lineBetween(focusX - span * 0.55, botY, focusX + span * 0.65, botY + 8);
+            edgeGfx.lineStyle(1.5, 0xffffff, alpha * 0.9);
+            edgeGfx.lineBetween(focusX - span * 0.55, botY, focusX + span * 0.65, botY + 8);
           },
         });
 
-        const swordKey = motion.secondaryVfxKey;
-        if (swordKey && this.textures.exists(swordKey)) {
-          for (let i = 0; i < 6; i++) {
-            trackTimer(90 + i * 72, () => {
-              const col = i - 2.5;
-              const sx = focusX + col * (40 * vpScale + 14);
-              const sy = cy - bandH * 0.3;
-              const isGold = i % 2 === 0;
-              const sw = this.add
-                .image(sx, sy + 24, swordKey)
-                .setBlendMode(Phaser.BlendModes.ADD)
-                .setTint(isGold ? 0xfef08a : 0x5eead4)
-                .setAlpha(0)
-                .setRotation(-Math.PI / 2 + 0.28 + col * 0.14);
-              const swTargetScale = ((bandH * 0.92) / Math.max(1, sw.width)) * (isGold ? 1.12 : 0.96);
-              sw.setScale(swTargetScale * 0.22);
-              overflowContainer.add(sw);
-              this.tweens.add({
-                targets: sw,
-                alpha: 0.96,
-                scale: swTargetScale,
-                y: sy - bandH * 0.24 - Math.abs(col) * 8,
-                duration: 240,
-                ease: 'Back.easeOut',
-                onComplete: () => {
-                  if (!cleanedUp && sw.active) {
-                    this.tweens.add({
-                      targets: sw,
-                      y: sw.y - 36,
-                      x: sw.x + 22 + col * 10,
-                      rotation: sw.rotation + 0.14,
-                      duration: Math.max(280, activeMs + fadeOutMs - 240),
-                      ease: 'Sine.easeInOut',
-                    });
-                  }
-                },
-              });
-            });
-          }
+        for (let m = 0; m < 8; m++) {
+          const isTop = m % 2 === 0;
+          const mx = focusX + (m - 3.5) * (54 * vpScale + 18);
+          const my = isTop ? cy - bandH * 0.5 - 6 : cy + bandH * 0.5 + 6;
+          const moteColor = m % 3 === 0 ? 0xfef08a : m % 2 === 0 ? 0x5eead4 : 0xffffff;
+          const mote = this.add
+            .rectangle(mx, my, 5, 5, moteColor, 0.9)
+            .setRotation(Math.PI / 4)
+            .setBlendMode(Phaser.BlendModes.ADD);
+          overflowContainer.add(mote);
+          this.tweens.add({
+            targets: mote,
+            y: my + (isTop ? -1 : 1) * Phaser.Math.Between(18, 44),
+            x: mx + Phaser.Math.Between(-28, 36),
+            alpha: 0,
+            scale: 0.4,
+            duration: activeMs + 140,
+            delay: m * 42,
+            ease: 'Quad.easeOut',
+          });
         }
       } else if (motion.preset === 'carnival_stage') {
-        const spotA = this.add
-          .triangle(focusX - 70, 0, 0, 0, -135, h, 135, h, topNum, 0.2)
-          .setOrigin(0, 0)
-          .setBlendMode(Phaser.BlendModes.ADD);
-        const spotB = this.add
-          .triangle(focusX + 70, 0, 0, 0, -125, h, 125, h, botNum, 0.18)
-          .setOrigin(0, 0)
-          .setBlendMode(Phaser.BlendModes.ADD);
-        overflowContainer.add([spotA, spotB]);
-        this.tweens.add({ targets: spotA, angle: -18, duration: activeMs + fadeOutMs, ease: 'Sine.easeInOut' });
-        this.tweens.add({ targets: spotB, angle: 18, duration: activeMs + fadeOutMs, ease: 'Sine.easeInOut' });
-
-        const cardKey = motion.primaryVfxKey;
-        if (cardKey && this.textures.exists(cardKey)) {
-          for (let i = 0; i < 4; i++) {
-            trackTimer(60 + i * 85, () => {
-              const offset = i - 1.5;
-              const cx = focusX + offset * (46 * vpScale + 14);
-              const startY = cy + bandH * 0.36;
-              const card = this.add.image(cx, startY, cardKey).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
-              const cardScale = (bandH * 0.42) / Math.max(1, card.width);
-              card.setScale(cardScale);
-              overflowContainer.add(card);
-              this.tweens.add({
-                targets: card,
-                alpha: 0.96,
-                y: cy - bandH * 0.65 - (i % 2) * 22,
-                x: cx + offset * 28,
-                angle: (i % 2 === 0 ? 1 : -1) * 380,
-                duration: 620,
-                ease: 'Cubic.easeOut',
-              });
-            });
-          }
-        }
-
-        const burstKey = motion.secondaryVfxKey;
-        const spots = [
-          { x: focusX - 95 * vpScale - 24, y: cy - bandH * 0.48 },
-          { x: focusX + 85 * vpScale + 20, y: cy + bandH * 0.46 },
-        ];
-        spots.forEach((pt, idx) => {
-          trackTimer(140 + idx * 170, () => {
-            if (!burstKey || !this.textures.exists(burstKey)) return;
-            const tex = this.textures.get(burstKey);
-            const hasFrames = tex.frameTotal > 2;
-            const fw = this.add
-              .image(pt.x, pt.y, burstKey, hasFrames ? 0 : undefined)
-              .setBlendMode(Phaser.BlendModes.ADD)
-              .setAlpha(0.95);
-            const fwScale = (bandH * 0.95) / Math.max(1, fw.width);
-            fw.setScale(fwScale * 0.45);
-            overflowContainer.add(fw);
-            this.tweens.add({
-              targets: fw,
-              scale: fwScale,
-              angle: idx === 0 ? -18 : 22,
-              duration: 360,
-              ease: 'Back.easeOut',
-            });
-            if (hasFrames) {
-              const maxFrame = tex.frameTotal - 2;
-              for (let f = 1; f <= Math.min(3, maxFrame); f++) {
-                trackTimer(140 + idx * 170 + f * 90, () => {
-                  if (fw.active) fw.setFrame(f);
-                });
-              }
-            }
-          });
+        // Outer-border rose/gold accent edge streaks + 10 small corner/edge confetti away from portrait
+        const edgeGfx = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
+        overflowContainer.add(edgeGfx);
+        const streakState = { t: 0 };
+        this.tweens.add({
+          targets: streakState,
+          t: 1,
+          duration: Math.max(360, activeMs + 120),
+          onUpdate: () => {
+            if (cleanedUp || !edgeGfx.active) return;
+            edgeGfx.clear();
+            const p = streakState.t;
+            const span = w * (0.26 + p * 0.44);
+            const alpha = Math.sin(Math.min(1, p) * Math.PI) * 0.85;
+            const topY = cy - bandH * 0.5 - 8;
+            const botY = cy + bandH * 0.5 + 8;
+            edgeGfx.lineStyle(4, topNum, alpha * 0.45);
+            edgeGfx.lineBetween(w * 0.5 - span * 0.65, topY, w * 0.5 + span * 0.5, topY - 6);
+            edgeGfx.lineStyle(1.5, 0xffffff, alpha * 0.85);
+            edgeGfx.lineBetween(w * 0.5 - span * 0.65, topY, w * 0.5 + span * 0.5, topY - 6);
+            edgeGfx.lineStyle(4, botNum, alpha * 0.45);
+            edgeGfx.lineBetween(w * 0.5 - span * 0.5, botY, w * 0.5 + span * 0.65, botY + 6);
+            edgeGfx.lineStyle(1.5, 0xffffff, alpha * 0.85);
+            edgeGfx.lineBetween(w * 0.5 - span * 0.5, botY, w * 0.5 + span * 0.65, botY + 6);
+          },
         });
 
         const confColors = [0xfb7185, 0xfacc15, 0xffffff, 0x38bdf8];
-        for (let c = 0; c < 14; c++) {
-          const sx = focusX + Phaser.Math.Between(-170, 170);
-          const sy = cy + Phaser.Math.Between(-Math.round(bandH * 0.25), Math.round(bandH * 0.25));
+        for (let c = 0; c < 10; c++) {
+          const isTop = c % 2 === 0;
+          // Concentrate strictly around left text margin & far right margin outside top/bottom borders
+          const onFarRight = c >= 7;
+          const sx = onFarRight
+            ? w * Phaser.Math.FloatBetween(0.84, 0.95)
+            : w * Phaser.Math.FloatBetween(0.08, 0.42);
+          const sy = isTop ? cy - bandH * 0.5 - 6 : cy + bandH * 0.5 + 6;
           const piece = this.add
-            .rectangle(sx, sy, 8, 12, confColors[c % confColors.length], 0.92)
+            .rectangle(sx, sy, 7, 11, confColors[c % confColors.length], 0.92)
             .setRotation(Phaser.Math.FloatBetween(0, Math.PI));
           overflowContainer.add(piece);
           this.tweens.add({
             targets: piece,
-            x: sx + Phaser.Math.Between(-85, 85),
-            y:
-              sy +
-              (c % 2 === 0 ? -1 : 1) *
-                Phaser.Math.Between(Math.round(bandH * 0.45), Math.round(bandH * 0.85)),
-            angle: Phaser.Math.Between(-260, 260),
-            duration: activeMs + 160,
+            x: sx + Phaser.Math.Between(-50, 50),
+            y: sy + (isTop ? -1 : 1) * Phaser.Math.Between(18, 46),
+            angle: Phaser.Math.Between(-240, 240),
+            alpha: 0,
+            duration: activeMs + 140,
+            delay: c * 36,
             ease: 'Quad.easeOut',
           });
         }
       } else if (motion.preset === 'crimson_unravel') {
+        // Outer crimson threads + horizontal edge cut accent framing Chisa without obscuring her face
         const gfx = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
         overflowContainer.add(gfx);
         const state = { tighten: 0 };
@@ -1124,35 +1046,30 @@ export class HUDScene extends Phaser.Scene {
             if (cleanedUp || !gfx.active) return;
             gfx.clear();
             const tighten = state.tighten;
-            const spanY = bandH * 0.85;
-            for (let i = 0; i < 8; i++) {
-              const t = i / 7;
-              const x1 = w * (0.1 + t * 0.85);
-              const y1 = cy - spanY + (i % 2) * 28;
-              const x2 = focusX + (t - 0.5) * 220 * (1 - tighten * 0.35);
-              const y2 = cy + spanY - (i % 2) * 24;
-              gfx.lineStyle(4, topNum, 0.35);
+            const spanY = bandH * 0.84;
+            for (let i = 0; i < 6; i++) {
+              const t = i / 5;
+              const x1 = w * (0.06 + t * 0.48);
+              const y1 = cy - spanY + (i % 2) * 20;
+              const x2 = x1 + (0.28 - t * 0.18) * w * (1 - tighten * 0.25);
+              const y2 = cy + spanY - (i % 2) * 20;
+              gfx.lineStyle(3.5, topNum, 0.35);
               gfx.lineBetween(x1, y1, x2, y2);
-              gfx.lineStyle(1.5, 0xffffff, 0.85);
+              gfx.lineStyle(1.2, 0xffffff, 0.8);
               gfx.lineBetween(x1, y1, x2, y2);
             }
-            const r = (24 + tighten * 26) * Math.max(0.75, vpScale + 0.15);
-            gfx.lineStyle(2.5, 0xe879f9, 0.85);
-            gfx.strokeCircle(focusX - 18, cy - 12, r);
-            gfx.lineStyle(1.5, 0xffffff, 0.95);
-            gfx.strokeCircle(focusX - 18, cy - 12, r * 0.56);
           },
         });
-        trackTimer(Math.max(200, activeMs - 140), () => {
+        trackTimer(Math.max(180, activeMs - 140), () => {
           const flashLine = this.add
-            .rectangle(w / 2, cy, w + 40, 6, 0xffffff, 0.95)
+            .rectangle(w / 2, cy - bandH * 0.5 - 4, w + 40, 4, 0xffffff, 0.9)
             .setBlendMode(Phaser.BlendModes.ADD);
           overflowContainer.add(flashLine);
           this.tweens.add({
             targets: flashLine,
             scaleY: 0.1,
             alpha: 0,
-            duration: 240,
+            duration: 220,
             ease: 'Quad.easeOut',
           });
         });

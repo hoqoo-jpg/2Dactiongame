@@ -307,10 +307,10 @@ export class BattleScene extends Phaser.Scene {
     this.wasOnFloor = onFloor;
 
     if (now < this.ultHoverUntil) {
-      const hoverTargetY = this.GROUND_Y - 175;
+      const hoverTargetY = this.GROUND_Y - 195;
       this.playerBody.setAllowGravity(false);
       this.playerBody.setVelocityX(0);
-      this.playerBody.setVelocityY((hoverTargetY - this.playerBody.center.y) * 6);
+      this.playerBody.setVelocityY((hoverTargetY - this.playerBody.center.y) * 10);
     } else {
       this.playerBody.setAllowGravity(true);
       const gravScale = this.activeController.getGravityScale(this.charContext, now, onFloor);
@@ -394,6 +394,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     if (this.isHurt) return;
+    if (this.isAttacking && this.isInvulnerable) return;
 
     if (this.energy >= this.maxEnergy && this.inputManager.consumeAction('ult', now)) {
       this.activeController.onUltimate(this.charContext, now);
