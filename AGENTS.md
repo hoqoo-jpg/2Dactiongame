@@ -6,7 +6,7 @@
 * [docs/game_design_blueprint.md](docs/game_design_blueprint.md)：9 位角色（2026 原作考據）、4 大實機關卡、6 套敵人 AI 原型、雙陣營分流與路線圖唯一總藍圖。
 * [phaser_3_sprite_gen.md](phaser_3_sprite_gen.md)：Phaser 3 引擎技術規格、養成／圖鑑／成就與資產管線。
 * [docs/qingxiao_skills.md](docs/qingxiao_skills.md) / [docs/huohua_skills.md](docs/huohua_skills.md)：已實裝角色逐幀規格；[docs/chisa_skills.md](docs/chisa_skills.md) / [docs/chisa_sprite_vfx_prompts.md](docs/chisa_sprite_vfx_prompts.md)：千咲待實裝規格與 12 排精靈／VFX 提示詞定稿。
-* [docs/references/](docs/references/)：`hub_roster_fusion_v2.jpg`、`result_relay_fusion_v2.jpg`、`stage1_battle_design_v2.jpg`：已核准之《鳴潮》×《崩鐵》融合選角／星軌中繼站／Stage 1 夢州戰場視覺構圖基準。
+* [docs/references/](docs/references/)：`title_cover_fusion_v2.jpg`、`hub_roster_fusion_v2.jpg`、`result_relay_fusion_v2.jpg`、`stage1_battle_design_v2.jpg`：已核准之《鳴潮》×《崩鐵》2.5D 活畫標題封面／融合選角／星軌中繼站／Stage 1 夢州戰場視覺構圖基準。
 
 ## 2. 核心防同質化鐵律
 1. **雙陣營分工**：

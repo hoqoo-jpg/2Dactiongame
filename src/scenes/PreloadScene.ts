@@ -69,6 +69,7 @@ export class PreloadScene extends Phaser.Scene {
     this.load.image('stand_huohua', 'assets/ui/portraits/huohua_stand.png');
 
     // Load Fusion UI backdrops & RPG drop icons
+    this.load.image('ui_bg_title_cover', 'assets/ui/bg_title_cover.jpg');
     this.load.image('ui_bg_hub_cosmos', 'assets/ui/bg_hub_cosmos.jpg');
     this.load.image('ui_bg_relay_lounge', 'assets/ui/bg_relay_lounge.jpg');
     this.load.image('ui_loot_orb', 'assets/ui/loot_orb.png');

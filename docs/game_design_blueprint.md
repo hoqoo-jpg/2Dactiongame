@@ -444,7 +444,8 @@
 5. **9 格編隊引導與雙陣營連攜說明**：9 格名單明確分標 **`《鳴潮》動作身法派 (5)`** 與 **`《崩鐵》命途規則派 (4)`**，左側站台即時顯示當前雙人跨界連攜增益說明與技能預覽。
 
 #### 已永久入庫之定案參考圖（`docs/references/`）
-為確保跨對話可永久查閱已核准之視覺排版與 Stage 1 美術定案，三張 v2 參考圖已永久收錄於倉庫：
+為確保跨對話可永久查閱已核准之視覺排版、封面與 Stage 1 美術定案，四張 v2 參考圖已永久收錄於倉庫：
+* **標題封面・2.5D 活畫無人物史詩版（`v2`）**：[title_cover_fusion_v2.jpg](references/title_cover_fusion_v2.jpg)（左：夢州玄方地界雙巨環＋晨曦暖金光＋青玉石林花海；右：曜石黑金星穹列車破空躍入深空星海；中：純白發光現代宋體大標題與細邊玻璃選單，採 2.5D Living Painting 實裝並永不過時）
 * **選角與雙陣營編隊 Hub（`v2`）**：[hub_roster_fusion_v2.jpg](references/hub_roster_fusion_v2.jpg)
 * **星軌中繼站 · 共鳴茶歇與結算頁（`v2`）**：[result_relay_fusion_v2.jpg](references/result_relay_fusion_v2.jpg)
 * **Stage 1 夢州戰場佈局與東方機傀敵人（`v2`）**：[stage1_battle_design_v2.jpg](references/stage1_battle_design_v2.jpg)
