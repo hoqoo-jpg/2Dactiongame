@@ -1,7 +1,9 @@
-export const FONT_UI = '"Chakra Petch", "Noto Sans TC", system-ui, sans-serif';
-export const FONT_TITLE = '"Noto Serif TC", "Noto Sans TC", serif';
-export const FONT_DISPLAY = '"Chakra Petch", "Noto Serif TC", sans-serif';
-export const FONT_MONO = '"Chakra Petch", ui-monospace, monospace';
+import Phaser from 'phaser';
+
+export const FONT_UI = '"Chakra Petch", "Noto Sans TC", "PingFang TC", -apple-system, system-ui, sans-serif';
+export const FONT_TITLE = '"Noto Serif TC", "Noto Sans TC", "PingFang TC", serif';
+export const FONT_DISPLAY = '"Chakra Petch", "Noto Serif TC", "PingFang TC", sans-serif';
+export const FONT_MONO = '"Chakra Petch", "Noto Sans TC", "PingFang TC", ui-monospace, monospace';
 
 const FONT_WARM_FACES = [
   '700 20px "Noto Serif TC"',
@@ -11,6 +13,42 @@ const FONT_WARM_FACES = [
   '700 18px "Chakra Petch"',
   'italic 700 28px "Chakra Petch"',
 ] as const;
+
+export function getCrispTextResolution(): number {
+  const dpr = typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1;
+  return Math.min(3, Math.max(2, Math.ceil(dpr)));
+}
+
+let crispTextInstalled = false;
+
+/**
+ * Globally upgrades Phaser Text objects to render their offscreen backing
+ * canvas at Retina resolution (2x-3x) unless a caller explicitly sets
+ * `style.resolution`, eliminating blurry CJK text on high-DPR mobile screens.
+ */
+export function installCrispTextDefaults(): void {
+  if (crispTextInstalled) return;
+  crispTextInstalled = true;
+
+  const factoryProto = Phaser.GameObjects.GameObjectFactory.prototype;
+  const originalText = factoryProto.text;
+  const resolution = getCrispTextResolution();
+
+  factoryProto.text = function (
+    this: Phaser.GameObjects.GameObjectFactory,
+    x: number,
+    y: number,
+    text: string | string[],
+    style?: Phaser.Types.GameObjects.Text.TextStyle
+  ): Phaser.GameObjects.Text {
+    const nextStyle: Phaser.Types.GameObjects.Text.TextStyle = style
+      ? style.resolution !== undefined
+        ? style
+        : { ...style, resolution }
+      : { resolution };
+    return originalText.call(this, x, y, text, nextStyle);
+  };
+}
 
 export async function ensureFontsLoaded(timeoutMs = 1600): Promise<void> {
   if (typeof document === 'undefined' || !document.fonts?.load) return;

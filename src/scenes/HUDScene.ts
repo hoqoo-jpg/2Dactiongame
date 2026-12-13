@@ -146,17 +146,22 @@ export class HUDScene extends Phaser.Scene {
     this.hpFill = this.add.rectangle(32, 38, 244, 11, 0x38f2d1).setOrigin(0, 0.5);
     this.hpText = this.add.text(36, 16, '清宵  HP 1000 / 1000', {
       fontFamily: FONT_TITLE,
-      fontSize: '14px',
+      fontSize: '15px',
       fontStyle: 'bold',
       color: '#f4f1ea',
+      stroke: '#04070f',
+      strokeThickness: 3,
     });
 
     this.energyBg = this.add.rectangle(160, 62, 218, 11, 0x0b0d14, 0.88).setStrokeStyle(1.8, 0x475569);
     this.energyFill = this.add.rectangle(32, 62, 0, 7, 0xe8c77b).setOrigin(0, 0.5);
     this.energyText = this.add.text(36, 71, '共鳴能量 45 / 100', {
       fontFamily: FONT_MONO,
-      fontSize: '11px',
+      fontSize: '12px',
+      fontStyle: 'bold',
       color: '#fde047',
+      stroke: '#04070f',
+      strokeThickness: 2.5,
     });
 
     // Dual resource bars
@@ -164,16 +169,22 @@ export class HUDScene extends Phaser.Scene {
     this.qinFill = this.add.rectangle(0, 0, 0, 6, 0xfef08a).setOrigin(0, 0.5);
     this.qinText = this.add.text(0, 0, '', {
       fontFamily: FONT_UI,
-      fontSize: '11px',
+      fontSize: '12px',
+      fontStyle: 'bold',
       color: '#fef08a',
+      stroke: '#04070f',
+      strokeThickness: 2.5,
     });
 
     this.soulBg = this.add.rectangle(0, 0, 106, 10, 0x0b0d14, 0.88).setStrokeStyle(1.5, 0x5eead4, 0.7);
     this.soulFill = this.add.rectangle(0, 0, 0, 6, 0x5eead4).setOrigin(0, 0.5);
     this.soulText = this.add.text(0, 0, '', {
       fontFamily: FONT_UI,
-      fontSize: '11px',
+      fontSize: '12px',
+      fontStyle: 'bold',
       color: '#5eead4',
+      stroke: '#04070f',
+      strokeThickness: 2.5,
     });
 
     // Special mode gauge
@@ -185,16 +196,18 @@ export class HUDScene extends Phaser.Scene {
     this.intentText = this.add
       .text(0, 0, '', {
         fontFamily: FONT_UI,
-        fontSize: '11px',
+        fontSize: '12px',
         fontStyle: 'bold',
         color: '#fef08a',
+        stroke: '#04070f',
+        strokeThickness: 2.5,
       })
       .setVisible(false);
 
     this.tianQingBadge = this.add
       .text(0, 0, '', {
         fontFamily: FONT_UI,
-        fontSize: '11px',
+        fontSize: '12px',
         fontStyle: 'bold',
         color: '#7dd3fc',
         backgroundColor: '#0c233a',
@@ -205,7 +218,7 @@ export class HUDScene extends Phaser.Scene {
     this.outroBadge = this.add
       .text(0, 0, '', {
         fontFamily: FONT_UI,
-        fontSize: '11px',
+        fontSize: '12px',
         fontStyle: 'bold',
         color: '#fef08a',
         backgroundColor: '#2d1424',
@@ -216,7 +229,7 @@ export class HUDScene extends Phaser.Scene {
     this.activeBuffBadge = this.add
       .text(0, 0, '', {
         fontFamily: FONT_UI,
-        fontSize: '11px',
+        fontSize: '12px',
         fontStyle: 'bold',
         color: '#a7f3d0',
         backgroundColor: '#0f2827',
@@ -244,13 +257,18 @@ export class HUDScene extends Phaser.Scene {
         fontSize: '15px',
         fontStyle: 'bold',
         color: '#ffffff',
+        stroke: '#04070f',
+        strokeThickness: 2.5,
       })
       .setOrigin(0.5);
     this.switchBtnSub = this.add
       .text(0, 0, 'HP 960', {
         fontFamily: FONT_MONO,
-        fontSize: '11px',
+        fontSize: '12px',
+        fontStyle: 'bold',
         color: '#fda4af',
+        stroke: '#04070f',
+        strokeThickness: 2,
       })
       .setOrigin(0.5);
     this.switchHpBg = this.add.rectangle(0, 0, 108, 5, 0x090d16, 0.95);

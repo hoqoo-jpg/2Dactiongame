@@ -449,7 +449,7 @@ export class HubScene extends Phaser.Scene {
     const synergyTxt = this.add
       .text(-358, 274, `雙陣營連攜｜${getDuoSynergyText(leadId, subId)}`, {
         fontFamily: FONT_UI,
-        fontSize: '11.5px',
+        fontSize: '12.5px',
         fontStyle: 'bold',
         color: FUSION_COLORS.textGold,
         wordWrap: { width: 444, useAdvancedWrap: true },
@@ -481,7 +481,7 @@ export class HubScene extends Phaser.Scene {
     const wuwaTag = this.add
       .text(panelX - 318, -34, '《鳴潮》動作身法派', {
         fontFamily: FONT_UI,
-        fontSize: '11px',
+        fontSize: '12px',
         fontStyle: 'bold',
         color: FUSION_COLORS.textCyan,
       })
@@ -489,7 +489,7 @@ export class HubScene extends Phaser.Scene {
     const hsrTag = this.add
       .text(panelX + 318, -34, '《崩鐵》命途規則派', {
         fontFamily: FONT_UI,
-        fontSize: '11px',
+        fontSize: '12px',
         fontStyle: 'bold',
         color: '#fda4af',
       })
