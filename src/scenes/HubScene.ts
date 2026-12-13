@@ -192,22 +192,14 @@ export class HubScene extends Phaser.Scene {
     this.tabIndicatorGfx.clear();
     for (const item of this.tabItems) {
       const isActive = item.id === this.activeTab;
-      item.text.setColor(isActive ? FUSION_COLORS.textGold : '#94a3b8');
+      item.text.setColor(isActive ? '#ffffff' : '#cbd5e1');
       if (isActive) {
-        this.tabIndicatorGfx.fillStyle(FUSION_COLORS.goldBright, 0.96);
-        this.tabIndicatorGfx.fillRect(item.x - 52, -295, 104, 3);
-        this.tabIndicatorGfx.lineStyle(1, FUSION_COLORS.cyan, 0.72);
-        this.tabIndicatorGfx.lineBetween(item.x - 64, -292, item.x + 64, -292);
-        this.tabIndicatorGfx.fillStyle(FUSION_COLORS.cyan, 1);
-        this.tabIndicatorGfx.fillPoints(
-          [
-            new Phaser.Geom.Point(item.x, -299),
-            new Phaser.Geom.Point(item.x + 5, -294),
-            new Phaser.Geom.Point(item.x, -289),
-            new Phaser.Geom.Point(item.x - 5, -294),
-          ],
-          true
-        );
+        this.tabIndicatorGfx.fillStyle(0x0b2238, 0.42);
+        this.tabIndicatorGfx.fillRect(item.x - 66, -342, 132, 46);
+        this.tabIndicatorGfx.fillStyle(0xe2f6ff, 0.96);
+        this.tabIndicatorGfx.fillRect(item.x - 56, -297, 112, 2.5);
+        this.tabIndicatorGfx.lineStyle(4, 0x5eead4, 0.24);
+        this.tabIndicatorGfx.lineBetween(item.x - 62, -296, item.x + 62, -296);
       }
     }
   }
@@ -463,18 +455,14 @@ export class HubScene extends Phaser.Scene {
     // ------------------------------------------------------------------
     const panelX = 240;
     const gridGfx = this.add.graphics();
-    drawOrnateFusionPanel(gridGfx, panelX, -34, 684, 442, {
-      cut: 16,
-      fillColor: 0x080f20,
-      fillAlpha: 0.84,
-      borderColor: FUSION_COLORS.gold,
-      innerColor: FUSION_COLORS.cyan,
-      topAccentBar: true,
-    });
+    gridGfx.fillStyle(0x081326, 0.68);
+    gridGfx.fillRoundedRect(panelX - 342, -255, 684, 442, 18);
+    gridGfx.lineStyle(1.4, 0xe2f1ff, 0.44);
+    gridGfx.strokeRoundedRect(panelX - 342, -255, 684, 442, 18);
     // Subtle center divider line split cleanly around faction labels
-    gridGfx.lineStyle(1.2, FUSION_COLORS.cyan, 0.48);
+    gridGfx.lineStyle(1.1, 0x99f6e4, 0.42);
     gridGfx.lineBetween(panelX - 184, -34, panelX, -34);
-    gridGfx.lineStyle(1.2, FUSION_COLORS.rose, 0.48);
+    gridGfx.lineStyle(1.1, 0xfda4af, 0.42);
     gridGfx.lineBetween(panelX, -34, panelX + 184, -34);
     this.bodyLayer.add(gridGfx);
 
@@ -670,9 +658,13 @@ export class HubScene extends Phaser.Scene {
     }
 
     const launchBtn = createFusionButton(this, panelX + 86, 264, 218, 56, '出擊戰鬥', {
-      variant: 'crimson_gold',
+      variant: 'radiant_gold',
+      fillColor: 0xe6dcc4,
+      fillAlpha: 0.94,
+      strokeColor: 0xfef3c7,
+      textColor: '#1e293b',
       titleFont: FONT_TITLE,
-      fontSize: '21px',
+      fontSize: '22px',
       onClick: () => {
         this.scene.start('BattleScene', { stageId: gameState.selectedStageId });
       },
@@ -680,8 +672,12 @@ export class HubScene extends Phaser.Scene {
 
     const manualBtn = createFusionButton(this, panelX + 274, 264, 136, 56, '操作說明', {
       variant: 'silver_glass',
+      fillColor: 0xdbe5f2,
+      fillAlpha: 0.9,
+      strokeColor: 0xf8fafc,
+      textColor: '#0f172a',
       titleFont: FONT_TITLE,
-      fontSize: '15px',
+      fontSize: '17px',
       onClick: () => this.manualModal.open('party'),
     });
 
@@ -967,10 +963,10 @@ export class HubScene extends Phaser.Scene {
 
   private layout(w: number, h: number): void {
     if (this.backdropImg) {
-      const coverScale = Math.max(w / 1280, h / 720);
+      const coverScale = Math.max(w / 1344, h / 756);
       this.backdropImg.setPosition(w / 2, h / 2).setScale(coverScale);
       this.backdropGfx.clear();
-      this.backdropGfx.fillStyle(0x050914, 0.34);
+      this.backdropGfx.fillStyle(0x050914, 0.18);
       this.backdropGfx.fillRect(0, 0, w, h);
     } else {
       drawCosmicBackdrop(this.backdropGfx, w, h);

@@ -444,9 +444,9 @@
 5. **9 格編隊引導與雙陣營連攜說明**：9 格名單明確分標 **`《鳴潮》動作身法派 (5)`** 與 **`《崩鐵》命途規則派 (4)`**，左側站台即時顯示當前雙人跨界連攜增益說明與技能預覽。
 
 #### 已永久入庫之定案參考圖（`docs/references/`）
-為確保跨對話可永久查閱已核准之視覺排版、封面與 Stage 1 美術定案，四張 v2 參考圖已永久收錄於倉庫：
-* **標題封面・2.5D 活畫無人物史詩版（`v2`）**：[title_cover_fusion_v2.jpg](references/title_cover_fusion_v2.jpg)（左：夢州玄方地界雙巨環＋晨曦暖金光＋青玉石林花海；右：曜石黑金星穹列車破空躍入深空星海；中：純白發光現代宋體大標題與細邊玻璃選單，採 2.5D Living Painting 實裝並永不過時）
-* **選角與雙陣營編隊 Hub（`v2`）**：[hub_roster_fusion_v2.jpg](references/hub_roster_fusion_v2.jpg)
+為確保跨對話可永久查閱已核准之 2026 旗艦統一視覺基準，定案參考圖已永久收錄於倉庫：
+* **標題封面・2.5D 活畫無人物史詩版（`v2`）**：[title_cover_fusion_v2.jpg](references/title_cover_fusion_v2.jpg)（左：夢州玄方地界雙巨環＋晨曦暖金光＋青玉石林花海；右：曜石黑金星穹列車破空躍入深空星海；中：純白發光現代宋體大標題與細邊玻璃選單）
+* **選角與雙人編隊 Hub（`v3` 旗艦觀景廳磨砂玻璃版）**：[hub_roster_fusion_v3.jpg](references/hub_roster_fusion_v3.jpg)（星穹列車觀景廳直面夢州玄方雙巨環與星海＋極簡純白細線磨砂編隊板＋白金流光出擊鈕；舊版 `hub_roster_fusion_v2.jpg` 留存備查）
+* **Stage 1 夢州・玄方地界戰場與清宵官方 UI（`v3` 終版）**：[stage1_battle_design_v3.jpg](references/stage1_battle_design_v3.jpg)（玄方雙巨環晨曦戰場＋清宵官方銀青雲紋「琴心／劍韻」單一對稱聲波條與 4 大官方技能圓標＋純白細邊毛玻璃 HUD；舊版 `stage1_battle_design_v2.jpg` 留存備查）
 * **星軌中繼站 · 共鳴茶歇與結算頁（`v2`）**：[result_relay_fusion_v2.jpg](references/result_relay_fusion_v2.jpg)
-* **Stage 1 夢州戰場佈局與東方機傀敵人（`v2`）**：[stage1_battle_design_v2.jpg](references/stage1_battle_design_v2.jpg)
 

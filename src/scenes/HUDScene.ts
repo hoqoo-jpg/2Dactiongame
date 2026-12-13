@@ -556,7 +556,7 @@ export class HUDScene extends Phaser.Scene {
     this.energyFill.setPosition(barLeft + 2, safe.top + 56);
     this.energyText.setPosition(barLeft + 2, safe.top + 66);
 
-    const resY = safe.top + 96;
+    const resY = safe.top + 108;
     this.resAnchorX = barLeft + 2;
     this.resAnchorY = resY;
     this.qinBg.setPosition(barLeft + 56, resY);
@@ -570,9 +570,9 @@ export class HUDScene extends Phaser.Scene {
     this.intentBg.setPosition(barLeft + 114, resY);
     this.intentFill.setPosition(barLeft + 2, resY);
     this.intentText.setPosition(barLeft + 4, resY + 10);
-    this.tianQingBadge.setPosition(barLeft + 2, resY + 32);
-    this.outroBadge.setPosition(barLeft + 2, resY + 58);
-    this.activeBuffBadge.setPosition(safe.left, resY + 32);
+    this.tianQingBadge.setPosition(barLeft + 2, resY + 28);
+    this.outroBadge.setPosition(barLeft + 2, resY + 54);
+    this.activeBuffBadge.setPosition(safe.left, resY + 28);
 
     // Top-right Sleek Wave Pill + Subtle Test Toggle + Rounded Pause Button
     const barY = safe.top + 34;
@@ -994,20 +994,36 @@ export class HUDScene extends Phaser.Scene {
       this.intentText.setText(snap.specialBar.displayText);
     } else if (useCustomDual) {
       this.drawQinSwordWaveGauge(this.resAnchorX, this.resAnchorY, snap.primaryGauge, snap.secondaryGauge);
-      this.qinText.setText(snap.primaryGauge.displayText);
-      this.soulText.setText(snap.secondaryGauge.displayText);
+      this.qinText
+        .setOrigin(0.5, 1)
+        .setPosition(this.resAnchorX + 49, this.resAnchorY - 12)
+        .setColor('#e2f6ff')
+        .setText(snap.primaryGauge.displayText);
+      this.soulText
+        .setOrigin(0.5, 1)
+        .setPosition(this.resAnchorX + 165, this.resAnchorY - 12)
+        .setColor('#e2f6ff')
+        .setText(snap.secondaryGauge.displayText);
     } else {
       this.qinBg.setStrokeStyle(1.5, snap.primaryGauge.strokeColor, 0.7);
       this.qinFill
         .setFillStyle(snap.primaryGauge.color)
         .setSize(102 * Phaser.Math.Clamp(snap.primaryGauge.value / snap.primaryGauge.max, 0, 1), 6);
-      this.qinText.setText(snap.primaryGauge.displayText);
+      this.qinText
+        .setOrigin(0, 0)
+        .setPosition(this.resAnchorX, this.resAnchorY + 8)
+        .setColor('#f3e4bc')
+        .setText(snap.primaryGauge.displayText);
 
       this.soulBg.setStrokeStyle(1.5, snap.secondaryGauge.strokeColor, 0.7);
       this.soulFill
         .setFillStyle(snap.secondaryGauge.color)
         .setSize(102 * Phaser.Math.Clamp(snap.secondaryGauge.value / snap.secondaryGauge.max, 0, 1), 6);
-      this.soulText.setText(snap.secondaryGauge.displayText);
+      this.soulText
+        .setOrigin(0, 0)
+        .setPosition(this.resAnchorX + 118, this.resAnchorY + 8)
+        .setColor('#99f6e4')
+        .setText(snap.secondaryGauge.displayText);
     }
 
     if (snap.statusBadge.visible) {
@@ -1242,45 +1258,54 @@ export class HUDScene extends Phaser.Scene {
     const rightRatio = Phaser.Math.Clamp(rightGauge.value / Math.max(1, rightGauge.max), 0, 1);
     const leftFull = leftRatio >= 1;
     const rightFull = rightRatio >= 1;
+    const bothFull = leftFull && rightFull;
 
-    // Ornate silver-cyan cloud bracket frame
-    g.lineStyle(1.4, 0x94a3b8, 0.72);
-    g.lineBetween(ax, ay + 6, ax + 96, ay + 6);
-    g.lineBetween(ax + 118, ay + 6, ax + 214, ay + 6);
-    g.lineBetween(ax - 3, ay + 1, ax, ay + 6);
-    g.lineBetween(ax + 217, ay + 1, ax + 214, ay + 6);
+    // Ornate silver-cyan cloud-scroll bracket with upturned tips (matching official image.jpeg)
+    const rimCol = bothFull ? 0x99f6e4 : 0xcbd5e1;
+    g.lineStyle(1.6, rimCol, bothFull ? 0.96 : 0.78);
+    g.lineBetween(ax, ay + 6, ax + 95, ay + 6);
+    g.lineBetween(ax + 119, ay + 6, ax + 214, ay + 6);
+    // Left upturned cloud curl
+    g.lineBetween(ax, ay + 6, ax - 6, ay + 2);
+    g.lineBetween(ax - 6, ay + 2, ax - 3, ay - 4);
+    // Right upturned cloud curl
+    g.lineBetween(ax + 214, ay + 6, ax + 220, ay + 2);
+    g.lineBetween(ax + 220, ay + 2, ax + 217, ay - 4);
+    // Inner V-accent flanking central jewel
+    g.lineStyle(1.2, 0x5eead4, 0.72);
+    g.lineBetween(ax + 86, ay + 6, midX - 9, ay + 11);
+    g.lineBetween(ax + 128, ay + 6, midX + 9, ay + 11);
 
-    // 10 symmetrical vertical soundwave bars per side (matching image.png)
+    // 10 symmetrical vertical soundwave bars per side (Left: emerald-jade, Right: sapphire-cyan)
     const bars = 10;
-    const barW = 5.5;
+    const barW = 5.2;
     const step = 8.4;
     for (let i = 0; i < bars; i++) {
       const litL = i / bars < leftRatio;
       const distRatio = 1 - Math.abs(i - (bars - 1) * 0.5) / (bars * 0.5);
-      const hL = leftFull ? 9 + Math.round(distRatio * 5) : litL ? 7 : 4;
-      g.fillStyle(litL ? leftGauge.color : 0x1e293b, litL ? (leftFull ? 1 : 0.9) : 0.65);
-      g.fillRect(ax + 8 + i * step, ay + 4 - hL, barW, hL);
+      const hL = leftFull ? 9 + Math.round(distRatio * 5) : litL ? 7 : 3.5;
+      g.fillStyle(litL ? 0x5eead4 : 0x1e293b, litL ? (leftFull ? 1 : 0.92) : 0.62);
+      g.fillRect(ax + 7 + i * step, ay + 4 - hL, barW, hL);
 
       const litR = i / bars < rightRatio;
-      const hR = rightFull ? 9 + Math.round(distRatio * 5) : litR ? 7 : 4;
-      g.fillStyle(litR ? rightGauge.color : 0x1e293b, litR ? (rightFull ? 1 : 0.9) : 0.65);
-      g.fillRect(ax + 124 + i * step, ay + 4 - hR, barW, hR);
+      const hR = rightFull ? 9 + Math.round(distRatio * 5) : litR ? 7 : 3.5;
+      g.fillStyle(litR ? 0x38bdf8 : 0x1e293b, litR ? (rightFull ? 1 : 0.92) : 0.62);
+      g.fillRect(ax + 125 + i * step, ay + 4 - hR, barW, hR);
     }
 
-    // Central jade taiji-diamond resonance jewel
-    const bothFull = leftFull && rightFull;
-    g.fillStyle(bothFull ? 0x99f6e4 : 0x38bdf8, bothFull ? 1 : 0.82);
+    // Central luminous cyan teardrop-taiji resonance jewel
+    g.fillStyle(bothFull ? 0x99f6e4 : 0x38bdf8, bothFull ? 1 : 0.88);
     g.fillPoints(
       [
-        new Phaser.Geom.Point(midX, ay - 9),
-        new Phaser.Geom.Point(midX + 8, ay),
-        new Phaser.Geom.Point(midX, ay + 9),
-        new Phaser.Geom.Point(midX - 8, ay),
+        new Phaser.Geom.Point(midX, ay - 10),
+        new Phaser.Geom.Point(midX + 7.5, ay + 1),
+        new Phaser.Geom.Point(midX, ay + 10),
+        new Phaser.Geom.Point(midX - 7.5, ay + 1),
       ],
       true
     );
-    g.lineStyle(1.4, 0xfef08a, bothFull ? 1 : 0.55);
-    g.strokeCircle(midX, ay, 8.5);
+    g.lineStyle(1.4, bothFull ? 0xffffff : 0x99f6e4, bothFull ? 0.98 : 0.72);
+    g.strokeCircle(midX, ay + 1, 8.2);
   }
 
   private drawJadeSwordGauge(ax: number, ay: number, special: HudSnapshot['specialBar']): void {
