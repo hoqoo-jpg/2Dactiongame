@@ -54,7 +54,7 @@ export class QingxiaoController implements CharacterController {
 
     this.surfSword = ctx.scene.add
       .image(ctx.playerX, ctx.groundY, 'vfx_qingxiao_sword')
-      .setScale(0.32)
+      .setScale(0.288)
       .setBlendMode(Phaser.BlendModes.NORMAL)
       .setDepth(9)
       .setVisible(false);
@@ -744,18 +744,19 @@ export class QingxiaoController implements CharacterController {
                   secondary: 0xfef08a,
                 });
 
+                const previewScale = slot.s * 0.9;
                 const preview = ctx.scene.add
                   .image(sx - pullBackX, sy - pullBackY, 'vfx_qingxiao_sword')
                   .setBlendMode(Phaser.BlendModes.NORMAL)
                   .setDepth(8)
                   .setAlpha(0)
-                  .setScale(slot.s * 0.35)
+                  .setScale(previewScale * 0.35)
                   .setRotation(aimAngle);
 
                 ctx.scene.tweens.add({
                   targets: preview,
                   alpha: 1,
-                  scale: slot.s,
+                  scale: previewScale,
                   x: sx,
                   y: sy,
                   duration: 170,
@@ -1479,7 +1480,7 @@ export class QingxiaoController implements CharacterController {
     this.surfSword.setAngle(ctx.facing * tilt);
 
     if (this.surfTrailGfx) {
-      const tx = ctx.playerBody.center.x - ctx.facing * 34;
+      const tx = ctx.playerBody.center.x - ctx.facing * 30;
       const ty = ctx.playerBody.bottom - 2;
       const prev = this.surfTrailPoints[this.surfTrailPoints.length - 1];
       if (prev && Math.hypot(tx - prev.x, ty - prev.y) > 150) {
@@ -1533,7 +1534,7 @@ export class QingxiaoController implements CharacterController {
     for (let i = 0; i < 3; i++) {
       const blade = ctx.scene.add
         .image(0, 0, 'vfx_qingxiao_sword')
-        .setScale(0.18)
+        .setScale(0.162)
         .setAlpha(0.92)
         .setBlendMode(Phaser.BlendModes.NORMAL);
       container.add(blade);
@@ -1673,7 +1674,7 @@ export class QingxiaoController implements CharacterController {
       const ry = Math.sin(a) * 28;
       blade.setPosition(rx, ry);
       blade.setRotation(a + Math.PI / 2);
-      blade.setScale(0.155 + (Math.sin(a) + 1) * 0.025);
+      blade.setScale(0.14 + (Math.sin(a) + 1) * 0.022);
       blade.setAlpha(0.6 + (Math.sin(a) + 1) * 0.18);
 
       const trail = this.spiritBladeTrails[idx];
@@ -1843,6 +1844,7 @@ export class QingxiaoController implements CharacterController {
     scale: number,
     onHit?: Parameters<CharacterContext['spawnProjectile']>[0]['onHit']
   ): void {
+    const scaled = scale * 0.9;
     ctx.spawnProjectile({
       textureKey: 'vfx_qingxiao_sword',
       x,
@@ -1859,13 +1861,13 @@ export class QingxiaoController implements CharacterController {
         color: homing ? 0x5eead4 : 0x38bdf8,
         coreColor: 0xe0f2fe,
         maxPoints: homing ? 14 : 11,
-        width: Math.max(5.5, Math.round(scale * 26)),
+        width: Math.max(5, Math.round(scaled * 26)),
         alpha: 0.74,
-        tailOffset: Math.round(scale * 80),
+        tailOffset: Math.round(scaled * 80),
         blendMode: Phaser.BlendModes.ADD,
         fadeOutMs: 130,
       },
-      scale,
+      scale: scaled,
       lifeMs: 1100,
       impactRingColor: 0x38bdf8,
       hitRingColor: 0x7dd3fc,
