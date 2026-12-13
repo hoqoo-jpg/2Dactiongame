@@ -23,12 +23,21 @@ export class QingxiaoController implements CharacterController {
   private dodgeCounterWindowUntil = 0;
 
   private surfSword: Phaser.GameObjects.Image | null = null;
+  private surfTrailGfx: Phaser.GameObjects.Graphics | null = null;
+  private surfTrailPoints: Array<{ x: number; y: number }> = [];
   private immortalAuraSprite: Phaser.GameObjects.Sprite | null = null;
+  private immortalQiBackGfx: Phaser.GameObjects.Graphics | null = null;
+  private immortalQiFrontGfx: Phaser.GameObjects.Graphics | null = null;
+  private spiritTrailGfx: Phaser.GameObjects.Graphics | null = null;
   private spiritOrb: Phaser.GameObjects.Container | null = null;
   private spiritRingBack: Phaser.GameObjects.Image | null = null;
   private spiritBlades: Phaser.GameObjects.Image[] = [];
+  private spiritBladeTrails: Array<Array<{ x: number; y: number }>> = [[], [], []];
   private spiritBobPhase = 0;
   private immortalMoteTimer = 0;
+  private immortalRippleTimer = 0;
+  private lastSpiritAnchorX = 0;
+  private lastSpiritAnchorY = 0;
   private playingTianJunFinisher = false;
   private pendingImmortalTransform = false;
   private introSkill1Boost = false;
@@ -38,6 +47,11 @@ export class QingxiaoController implements CharacterController {
   private activeUltTimeline: SkillTimelineHandle | null = null;
 
   public init(ctx: CharacterContext): void {
+    this.surfTrailGfx = ctx.scene.add
+      .graphics()
+      .setDepth(8.9)
+      .setBlendMode(Phaser.BlendModes.ADD);
+
     this.surfSword = ctx.scene.add
       .image(ctx.playerX, ctx.groundY, 'vfx_qingxiao_sword')
       .setScale(0.32)
@@ -50,8 +64,8 @@ export class QingxiaoController implements CharacterController {
       .setOrigin(0.5, ctx.feetOriginY)
       .setScale(ctx.baseScale * 1.055)
       .setBlendMode(Phaser.BlendModes.ADD)
-      .setTint(0x5eead4)
-      .setAlpha(0.18)
+      .setTint(0x7dd3fc)
+      .setAlpha(0.11)
       .setDepth(9.5)
       .setVisible(false);
 
@@ -65,6 +79,8 @@ export class QingxiaoController implements CharacterController {
     this.afterJudgementA4Until = 0;
     this.afterAir3A3Until = 0;
     this.dodgeCounterWindowUntil = 0;
+    this.surfTrailPoints = [];
+    this.surfTrailGfx?.clear();
     this.playingTianJunFinisher = false;
     this.pendingImmortalTransform = false;
     this.introSkill1Boost = false;
@@ -79,6 +95,8 @@ export class QingxiaoController implements CharacterController {
     this.afterJudgementA4Until = 0;
     this.afterAir3A3Until = 0;
     this.dodgeCounterWindowUntil = 0;
+    this.surfTrailPoints = [];
+    this.surfTrailGfx?.clear();
     this.playingTianJunFinisher = false;
     this.pendingImmortalTransform = false;
     this.introSkill1Boost = false;
@@ -1449,12 +1467,36 @@ export class QingxiaoController implements CharacterController {
       now < ctx.ultHoverUntil ||
       now < this.gentleHoverUntil;
     this.surfSword.setVisible(active);
-    if (!active) return;
+    if (!active) {
+      this.surfTrailPoints = [];
+      this.surfTrailGfx?.clear();
+      return;
+    }
 
     this.surfSword.setPosition(ctx.playerBody.center.x, ctx.playerBody.bottom - 2);
     this.surfSword.setFlipX(ctx.facing < 0);
     const tilt = Phaser.Math.Clamp(ctx.playerBody.velocity.y * 0.015, -10, 12);
     this.surfSword.setAngle(ctx.facing * tilt);
+
+    if (this.surfTrailGfx) {
+      const tx = ctx.playerBody.center.x - ctx.facing * 34;
+      const ty = ctx.playerBody.bottom - 2;
+      const prev = this.surfTrailPoints[this.surfTrailPoints.length - 1];
+      if (prev && Math.hypot(tx - prev.x, ty - prev.y) > 150) {
+        this.surfTrailPoints = [];
+      }
+      const speed = Math.hypot(ctx.playerBody.velocity.x, ctx.playerBody.velocity.y);
+      if (speed > 45 || ctx.isDashing) {
+        this.surfTrailPoints.push({ x: tx, y: ty });
+        while (this.surfTrailPoints.length > 9) {
+          this.surfTrailPoints.shift();
+        }
+      } else if (this.surfTrailPoints.length > 0) {
+        this.surfTrailPoints.shift();
+      }
+      this.surfTrailGfx.clear();
+      this.drawTaperedSilkRibbon(this.surfTrailGfx, this.surfTrailPoints, 0x38bdf8, 0xe0f2fe, 3.4, 0.42, 0.55);
+    }
   }
 
   private ensureSpiritOrb(ctx: CharacterContext): void {
@@ -1465,6 +1507,24 @@ export class QingxiaoController implements CharacterController {
       .setAlpha(0.46)
       .setBlendMode(Phaser.BlendModes.NORMAL)
       .setDepth(8.8);
+
+    this.immortalQiBackGfx = ctx.scene.add
+      .graphics()
+      .setDepth(9.4)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    this.immortalQiFrontGfx = ctx.scene.add
+      .graphics()
+      .setDepth(10.6)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    this.spiritTrailGfx = ctx.scene.add
+      .graphics()
+      .setDepth(11.6)
+      .setBlendMode(Phaser.BlendModes.ADD);
+
+    this.spiritBladeTrails = [[], [], []];
+    this.immortalRippleTimer = 0;
+    this.lastSpiritAnchorX = ctx.playerX;
+    this.lastSpiritAnchorY = ctx.playerCenterY;
 
     const container = ctx.scene.add.container(ctx.playerX, ctx.playerCenterY);
     container.setDepth(12);
@@ -1493,6 +1553,19 @@ export class QingxiaoController implements CharacterController {
       this.spiritRingBack.destroy();
       this.spiritRingBack = null;
     }
+    if (this.immortalQiBackGfx) {
+      this.immortalQiBackGfx.destroy();
+      this.immortalQiBackGfx = null;
+    }
+    if (this.immortalQiFrontGfx) {
+      this.immortalQiFrontGfx.destroy();
+      this.immortalQiFrontGfx = null;
+    }
+    if (this.spiritTrailGfx) {
+      this.spiritTrailGfx.destroy();
+      this.spiritTrailGfx = null;
+    }
+    this.spiritBladeTrails = [[], [], []];
   }
 
   private updateSpiritCompanion(ctx: CharacterContext, now: number, delta: number): void {
@@ -1522,7 +1595,39 @@ export class QingxiaoController implements CharacterController {
         .setPosition(ctx.playerSprite.x, ctx.playerSprite.y)
         .setFlipX(ctx.playerSprite.flipX)
         .setTexture(ctx.playerSprite.texture.key, ctx.playerSprite.frame.name)
-        .setAlpha(0.15 + Math.sin(this.spiritBobPhase * 1.5) * 0.045);
+        .setAlpha(0.1 + Math.sin(this.spiritBobPhase * 1.5) * 0.035);
+    }
+
+    if (
+      Math.hypot(ctx.playerX - this.lastSpiritAnchorX, ctx.playerCenterY - this.lastSpiritAnchorY) >
+      160
+    ) {
+      this.spiritBladeTrails = [[], [], []];
+    }
+    this.lastSpiritAnchorX = ctx.playerX;
+    this.lastSpiritAnchorY = ctx.playerCenterY;
+
+    this.renderImmortalQiRibbons(ctx);
+
+    this.immortalRippleTimer -= delta;
+    if (this.immortalRippleTimer <= 0) {
+      this.immortalRippleTimer = 380;
+      const rippleCol = Math.random() > 0.4 ? 0x5eead4 : 0x7dd3fc;
+      const ripple = ctx.scene.add
+        .ellipse(ctx.playerX, ctx.playerBottomY - 8, 72, 18, rippleCol, 0)
+        .setStrokeStyle(1.5, rippleCol, 0.34)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setDepth(9.3);
+      ctx.scene.tweens.add({
+        targets: ripple,
+        y: ctx.playerBottomY - 74,
+        scaleX: 1.42,
+        scaleY: 1.15,
+        alpha: 0,
+        duration: 520,
+        ease: 'Cubic.easeOut',
+        onComplete: () => ripple.destroy(),
+      });
     }
 
     this.immortalMoteTimer -= delta;
@@ -1560,15 +1665,144 @@ export class QingxiaoController implements CharacterController {
         .setAlpha(0.42 + Math.sin(this.spiritBobPhase * 1.4) * 0.08);
     }
 
-    this.spiritOrb.setPosition(ctx.playerX, ctx.playerCenterY - 6);
+    const orbY = ctx.playerCenterY - 6;
+    this.spiritOrb.setPosition(ctx.playerX, orbY);
     this.spiritBlades.forEach((blade, idx) => {
-      const a = this.spiritBobPhase * 1.35 + (idx * Math.PI * 2) / 3;
-      const rx = Math.cos(a) * 58;
+      const a = this.spiritBobPhase * 1.45 + (idx * Math.PI * 2) / 3;
+      const rx = Math.cos(a) * 60;
       const ry = Math.sin(a) * 28;
       blade.setPosition(rx, ry);
       blade.setRotation(a + Math.PI / 2);
-      blade.setAlpha(0.55 + (Math.sin(a) + 1) * 0.2);
+      blade.setScale(0.155 + (Math.sin(a) + 1) * 0.025);
+      blade.setAlpha(0.6 + (Math.sin(a) + 1) * 0.18);
+
+      const trail = this.spiritBladeTrails[idx];
+      trail.push({ x: ctx.playerX + rx, y: orbY + ry });
+      while (trail.length > 10) {
+        trail.shift();
+      }
     });
+
+    if (this.spiritTrailGfx) {
+      this.spiritTrailGfx.clear();
+      for (const trail of this.spiritBladeTrails) {
+        this.drawTaperedSilkRibbon(this.spiritTrailGfx, trail, 0x7dd3fc, 0xe0f2fe, 3.2, 0.36, 0.52);
+      }
+    }
+  }
+
+  private drawTaperedSilkRibbon(
+    gfx: Phaser.GameObjects.Graphics,
+    pts: readonly { x: number; y: number }[],
+    outerColor: number,
+    coreColor: number,
+    maxWidth: number,
+    outerAlpha: number,
+    coreAlpha: number
+  ): void {
+    if (pts.length < 2) return;
+    for (let k = 1; k < pts.length; k++) {
+      const t = k / (pts.length - 1);
+      const p0 = pts[k - 1];
+      const p1 = pts[k];
+      gfx.lineStyle(
+        Math.max(0.5, maxWidth * Math.pow(t, 1.35)),
+        outerColor,
+        outerAlpha * Math.pow(t, 1.45)
+      );
+      gfx.lineBetween(p0.x, p0.y, p1.x, p1.y);
+      gfx.lineStyle(
+        Math.max(0.4, maxWidth * 0.34 * Math.pow(t, 1.15)),
+        coreColor,
+        coreAlpha * Math.pow(t, 1.25)
+      );
+      gfx.lineBetween(p0.x, p0.y, p1.x, p1.y);
+    }
+  }
+
+  private renderImmortalQiRibbons(ctx: CharacterContext): void {
+    if (!this.immortalQiBackGfx || !this.immortalQiFrontGfx) return;
+    this.immortalQiBackGfx.clear();
+    this.immortalQiFrontGfx.clear();
+
+    const cx = ctx.playerX;
+    const baseY = ctx.playerBottomY - 6;
+    const steps = 24;
+
+    const strands: Array<{
+      outerColor: number;
+      coreColor: number;
+      turns: number;
+      height: number;
+      radius: number;
+      baseWidth: number;
+      baseAlpha: number;
+      speed: number;
+      phaseOffset: number;
+    }> = [
+      {
+        outerColor: 0x5eead4,
+        coreColor: 0xe0f2fe,
+        turns: 1.85,
+        height: 118,
+        radius: 44,
+        baseWidth: 4.8,
+        baseAlpha: 0.18,
+        speed: 1.0,
+        phaseOffset: 0,
+      },
+      {
+        outerColor: 0x38bdf8,
+        coreColor: 0xbae6fd,
+        turns: 1.65,
+        height: 108,
+        radius: 38,
+        baseWidth: 4.2,
+        baseAlpha: 0.17,
+        speed: -0.82,
+        phaseOffset: Math.PI * 0.92,
+      },
+      {
+        outerColor: 0xfef08a,
+        coreColor: 0xffffff,
+        turns: 1.45,
+        height: 102,
+        radius: 48,
+        baseWidth: 2.1,
+        baseAlpha: 0.14,
+        speed: 1.25,
+        phaseOffset: Math.PI * 1.48,
+      },
+    ];
+
+    for (const strand of strands) {
+      const phase = this.spiritBobPhase * 1.35 * strand.speed + strand.phaseOffset;
+      let prevX = 0;
+      let prevY = 0;
+      for (let i = 0; i <= steps; i++) {
+        const s = i / steps;
+        const env = Math.sin(s * Math.PI);
+        const ang = phase + s * Math.PI * 2 * strand.turns;
+        const r = strand.radius * (0.45 + env * 0.6);
+        const px = cx + Math.cos(ang) * r;
+        const py = baseY - s * strand.height;
+        if (i > 0) {
+          const z = Math.sin(ang);
+          const targetGfx = z >= 0 ? this.immortalQiFrontGfx : this.immortalQiBackGfx;
+          const faceGuard = z >= 0 && s > 0.62 ? 0.38 : 1.0;
+          const alpha = strand.baseAlpha * env * faceGuard;
+          const w = Math.max(0.6, strand.baseWidth * env);
+          if (alpha > 0.01) {
+            targetGfx.lineStyle(w, strand.outerColor, alpha);
+            targetGfx.lineBetween(prevX, prevY, px, py);
+            targetGfx.lineStyle(Math.max(0.4, w * 0.36), strand.coreColor, Math.min(0.42, alpha * 1.45));
+            targetGfx.lineBetween(prevX, prevY, px, py);
+          }
+        }
+        prevX = px;
+        prevY = py;
+      }
+    }
   }
 
   private fireSpiritCompanionSword(ctx: CharacterContext): void {
@@ -1621,6 +1855,16 @@ export class QingxiaoController implements CharacterController {
       hitstopMs,
       tint,
       blendMode: Phaser.BlendModes.NORMAL,
+      trail: {
+        color: homing ? 0x5eead4 : 0x38bdf8,
+        coreColor: 0xe0f2fe,
+        maxPoints: homing ? 14 : 11,
+        width: Math.max(5.5, Math.round(scale * 26)),
+        alpha: 0.74,
+        tailOffset: Math.round(scale * 80),
+        blendMode: Phaser.BlendModes.ADD,
+        fadeOutMs: 130,
+      },
       scale,
       lifeMs: 1100,
       impactRingColor: 0x38bdf8,
@@ -1696,8 +1940,16 @@ export class QingxiaoController implements CharacterController {
       .image(eruptX, ctx.groundY + 10, texKey)
       .setOrigin(0.5, 0.0)
       .setScale(0.78, 0.88)
+      .setAlpha(0.75)
       .setBlendMode(Phaser.BlendModes.NORMAL)
       .setDepth(18);
+    const swordSheen = ctx.scene.add
+      .image(eruptX, ctx.groundY + 10, texKey)
+      .setOrigin(0.5, 0.0)
+      .setScale(0.78, 0.88)
+      .setAlpha(0.16)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(18.1);
 
     const updateGroundCrop = () => {
       if (!sword.scene) return;
@@ -1706,6 +1958,9 @@ export class QingxiaoController implements CharacterController {
         Math.min(sword.height, Math.floor((floorClipY - sword.y) / sword.scaleY))
       );
       sword.setCrop(0, 0, sword.width, visibleH);
+      if (swordSheen.scene) {
+        swordSheen.setCrop(0, 0, swordSheen.width, visibleH);
+      }
     };
     updateGroundCrop();
 
@@ -1757,7 +2012,7 @@ export class QingxiaoController implements CharacterController {
     });
 
     ctx.scene.tweens.add({
-      targets: sword,
+      targets: [sword, swordSheen],
       y: ctx.groundY - 500,
       scaleX: 0.88,
       scaleY: 0.9,
@@ -1768,6 +2023,13 @@ export class QingxiaoController implements CharacterController {
         updateGroundCrop();
         ctx.scene.tweens.add({
           targets: sword,
+          alpha: 0.82,
+          yoyo: true,
+          duration: 150,
+          repeat: 1,
+        });
+        ctx.scene.tweens.add({
+          targets: [sword, swordSheen],
           scaleX: 0.93,
           scaleY: 0.87,
           yoyo: true,
@@ -1776,14 +2038,17 @@ export class QingxiaoController implements CharacterController {
           onUpdate: updateGroundCrop,
           onComplete: () => {
             ctx.scene.tweens.add({
-              targets: sword,
+              targets: [sword, swordSheen],
               alpha: 0,
               scaleX: 1.06,
               delay: 240,
               duration: 460,
               ease: 'Cubic.easeOut',
               onUpdate: updateGroundCrop,
-              onComplete: () => sword.destroy(),
+              onComplete: () => {
+                sword.destroy();
+                swordSheen.destroy();
+              },
             });
           },
         });
@@ -1804,14 +2069,58 @@ export class QingxiaoController implements CharacterController {
       .image(startX, startY, 'vfx_qingxiao_giant_sword')
       .setOrigin(0.5, 1.0)
       .setScale(0.9)
+      .setAlpha(0.75)
       .setBlendMode(Phaser.BlendModes.NORMAL)
       .setDepth(18);
+    const swordSheen = ctx.scene.add
+      .image(startX, startY, 'vfx_qingxiao_giant_sword')
+      .setOrigin(0.5, 1.0)
+      .setScale(0.9)
+      .setAlpha(0.16)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(18.1);
 
     const angle = Math.atan2(endY - startY, endX - startX) - Math.PI / 2;
     sword.setRotation(angle);
+    swordSheen.setRotation(angle);
+
+    // Diagonal velocity streak speed-lines parallel to the plunging sword trajectory
+    const dx = endX - startX;
+    const dy = endY - startY;
+    const dist = Math.hypot(dx, dy) || 1;
+    const ux = dx / dist;
+    const uy = dy / dist;
+    const px = -uy;
+    const py = ux;
+    const plungeGfx = ctx.scene.add
+      .graphics()
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(17.5);
+    const lineSpecs: Array<{ off: number; width: number; color: number; alpha: number }> = [
+      { off: -44, width: 2.2, color: 0xe0f2fe, alpha: 0.72 },
+      { off: -16, width: 3.4, color: 0x7dd3fc, alpha: 0.82 },
+      { off: 18, width: 3.0, color: 0x38bdf8, alpha: 0.78 },
+      { off: 46, width: 1.5, color: 0xfef08a, alpha: 0.65 },
+    ];
+    for (const ls of lineSpecs) {
+      plungeGfx.lineStyle(ls.width, ls.color, ls.alpha);
+      plungeGfx.lineBetween(
+        startX - ux * 160 + px * ls.off,
+        startY - uy * 160 + py * ls.off,
+        endX - ux * 18 + px * ls.off,
+        endY - uy * 18 + py * ls.off
+      );
+    }
+    ctx.scene.tweens.add({
+      targets: plungeGfx,
+      alpha: 0,
+      duration: 360,
+      ease: 'Cubic.easeOut',
+      onComplete: () => plungeGfx.destroy(),
+    });
 
     ctx.scene.tweens.add({
-      targets: sword,
+      targets: [sword, swordSheen],
       x: endX,
       y: endY,
       duration: 180,
@@ -1819,6 +2128,13 @@ export class QingxiaoController implements CharacterController {
       onComplete: () => {
         ctx.scene.tweens.add({
           targets: sword,
+          alpha: 0.82,
+          yoyo: true,
+          duration: 150,
+          repeat: 1,
+        });
+        ctx.scene.tweens.add({
+          targets: [sword, swordSheen],
           scaleX: 0.98,
           scaleY: 0.88,
           yoyo: true,
@@ -1826,13 +2142,16 @@ export class QingxiaoController implements CharacterController {
           repeat: 2,
           onComplete: () => {
             ctx.scene.tweens.add({
-              targets: sword,
+              targets: [sword, swordSheen],
               alpha: 0,
               scaleX: 1.15,
               delay: 300,
               duration: 580,
               ease: 'Cubic.easeOut',
-              onComplete: () => sword.destroy(),
+              onComplete: () => {
+                sword.destroy();
+                swordSheen.destroy();
+              },
             });
           },
         });

@@ -1,10 +1,12 @@
 import Phaser from 'phaser';
 import { EnemyUnit } from '../entities/EnemyUnit';
-import { ProjectileSpec } from '../characters/types';
+import { ProjectileSpec, ProjectileTrailSpec } from '../characters/types';
 
 interface ActiveProjectile {
   spec: ProjectileSpec;
   gfx: Phaser.GameObjects.Image;
+  trailGfx: Phaser.GameObjects.Graphics | null;
+  trailPoints: Array<{ x: number; y: number }>;
   vx: number;
   vy: number;
   lifeMs: number;
@@ -19,6 +21,7 @@ export class ProjectileSystem {
   private readonly scene: Phaser.Scene;
   private readonly groundY: number;
   private items: ActiveProjectile[] = [];
+  private lingeringTrails = new Set<Phaser.GameObjects.Graphics>();
 
   constructor(scene: Phaser.Scene, groundY: number) {
     this.scene = scene;
@@ -39,9 +42,25 @@ export class ProjectileSystem {
       gfx.setTint(spec.tint);
     }
 
+    let trailGfx: Phaser.GameObjects.Graphics | null = null;
+    const trailPoints: Array<{ x: number; y: number }> = [];
+    if (spec.trail) {
+      trailGfx = this.scene.add
+        .graphics()
+        .setDepth((spec.depth ?? 16) - 0.2)
+        .setBlendMode(spec.trail.blendMode ?? Phaser.BlendModes.ADD);
+      const spd = Math.hypot(spec.vx, spec.vy);
+      const ux = spd > 0.001 ? spec.vx / spd : 1;
+      const uy = spd > 0.001 ? spec.vy / spd : 0;
+      const off = spec.trail.tailOffset ?? 0;
+      trailPoints.push({ x: spec.x - ux * off, y: spec.y - uy * off });
+    }
+
     this.items.push({
       spec,
       gfx,
+      trailGfx,
+      trailPoints,
       vx: spec.vx,
       vy: spec.vy,
       lifeMs: spec.lifeMs ?? 1100,
@@ -118,6 +137,19 @@ export class ProjectileSystem {
         p.gfx.angle += spec.spinDegPerSec * dt;
       } else {
         p.gfx.setRotation(Math.atan2(p.vy, p.vx));
+      }
+
+      if (p.trailGfx && spec.trail) {
+        const spd = Math.hypot(p.vx, p.vy) || 1;
+        const ux = p.vx / spd;
+        const uy = p.vy / spd;
+        const off = spec.trail.tailOffset ?? 0;
+        p.trailPoints.push({ x: p.gfx.x - ux * off, y: p.gfx.y - uy * off });
+        const maxPts = spec.trail.maxPoints ?? 11;
+        while (p.trailPoints.length > maxPts) {
+          p.trailPoints.shift();
+        }
+        this.renderTrail(p.trailGfx, p.trailPoints, spec.trail);
       }
 
       // Ground contact handling per behavior
@@ -205,7 +237,81 @@ export class ProjectileSystem {
           spec.onExpire(p.gfx.x, p.gfx.y);
         }
         p.gfx.destroy();
+        if (p.trailGfx) {
+          const trail = p.trailGfx;
+          this.lingeringTrails.add(trail);
+          this.scene.tweens.add({
+            targets: trail,
+            alpha: 0,
+            duration: spec.trail?.fadeOutMs ?? 120,
+            ease: 'Cubic.easeOut',
+            onComplete: () => {
+              this.lingeringTrails.delete(trail);
+              if (trail.scene) trail.destroy();
+            },
+          });
+        }
         this.items.splice(i, 1);
+      }
+    }
+  }
+
+  private renderTrail(
+    gfx: Phaser.GameObjects.Graphics,
+    pts: readonly { x: number; y: number }[],
+    trail: ProjectileTrailSpec
+  ): void {
+    gfx.clear();
+    if (pts.length < 2) return;
+
+    const baseW = trail.width ?? 8;
+    const baseA = trail.alpha ?? 0.72;
+    const coreCol = trail.coreColor ?? 0xe0f2fe;
+
+    for (let k = 1; k < pts.length; k++) {
+      const t = k / (pts.length - 1);
+      const p0 = pts[k - 1];
+      const p1 = pts[k];
+
+      // Outer luminous slipstream ribbon
+      gfx.lineStyle(
+        Math.max(0.8, baseW * Math.pow(t, 1.35)),
+        trail.color,
+        baseA * Math.pow(t, 1.55)
+      );
+      gfx.lineBetween(p0.x, p0.y, p1.x, p1.y);
+
+      // Inner crisp bright filament
+      gfx.lineStyle(
+        Math.max(0.6, baseW * 0.34 * Math.pow(t, 1.15)),
+        coreCol,
+        Math.min(1, baseA * 1.2) * Math.pow(t, 1.25)
+      );
+      gfx.lineBetween(p0.x, p0.y, p1.x, p1.y);
+
+      // Twin fine parallel speed hairlines along newest half of the wake
+      if (t >= 0.45) {
+        const dx = p1.x - p0.x;
+        const dy = p1.y - p0.y;
+        const len = Math.hypot(dx, dy);
+        if (len >= 0.5) {
+          const nx = -dy / len;
+          const ny = dx / len;
+          const offset = 3.2 + t * 3.2;
+          gfx.lineStyle(1.05, trail.color, 0.34 * t);
+          gfx.lineBetween(
+            p0.x + nx * offset,
+            p0.y + ny * offset,
+            p1.x + nx * offset,
+            p1.y + ny * offset
+          );
+          gfx.lineBetween(
+            p0.x - nx * offset,
+            p0.y - ny * offset,
+            p1.x - nx * offset,
+            p1.y - ny * offset
+          );
+        }
       }
     }
   }
@@ -232,7 +338,13 @@ export class ProjectileSystem {
   public clear(): void {
     for (const p of this.items) {
       p.gfx.destroy();
+      p.trailGfx?.destroy();
     }
     this.items = [];
+    for (const trail of this.lingeringTrails) {
+      this.scene.tweens.killTweensOf(trail);
+      if (trail.scene) trail.destroy();
+    }
+    this.lingeringTrails.clear();
   }
 }

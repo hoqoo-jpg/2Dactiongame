@@ -131,6 +131,17 @@ export type CharactersRegistry = Record<CharacterId, CharacterConfig>;
 
 export type ProjectileBehavior = 'linear' | 'homing' | 'boomerang' | 'parabolic_bounce';
 
+export interface ProjectileTrailSpec {
+  color: number;
+  coreColor?: number;
+  maxPoints?: number;
+  width?: number;
+  alpha?: number;
+  tailOffset?: number;
+  blendMode?: Phaser.BlendModes;
+  fadeOutMs?: number;
+}
+
 export interface ProjectileSpec {
   textureKey: string;
   x: number;
@@ -144,6 +155,7 @@ export interface ProjectileSpec {
   scale?: number;
   tint?: number;
   blendMode?: Phaser.BlendModes;
+  trail?: ProjectileTrailSpec;
   depth?: number;
   lifeMs?: number;
   hitRadius?: number;
