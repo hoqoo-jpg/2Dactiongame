@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { SkillTimelineHandle, runSkillTimeline } from '../combat/SkillTimeline';
 import { CharacterContext } from './CharacterContext';
 import { CharacterController, SuperArmorConfig } from './CharacterController';
 import { CharacterHudSlice, HeroAnimKey, hexToNumber } from './types';
@@ -28,6 +29,7 @@ export class QingxiaoController implements CharacterController {
   private introSkill1Boost = false;
   private gentleHoverUntil = 0;
   private gentleHoverOffsetY = 72;
+  private activeUltTimeline: SkillTimelineHandle | null = null;
 
   public init(ctx: CharacterContext): void {
     this.surfSword = ctx.scene.add
@@ -61,6 +63,8 @@ export class QingxiaoController implements CharacterController {
   }
 
   public onExitActive(ctx: CharacterContext, _now: number): void {
+    this.activeUltTimeline?.cancel();
+    this.activeUltTimeline = null;
     this.playingTianJunFinisher = false;
     this.pendingImmortalTransform = false;
     this.introSkill1Boost = false;
@@ -319,28 +323,18 @@ export class QingxiaoController implements CharacterController {
   }
 
   public onUltimate(ctx: CharacterContext, now: number): void {
+    this.activeUltTimeline?.cancel();
     ctx.autoFaceNearestEnemy(1400);
     ctx.consumeEnergy(ctx.maxEnergy);
     ctx.setDashing(false);
-    ctx.setAttacking(true);
-    ctx.setInvulnerable(true);
     this.tianQingBuff = true;
-    ctx.setUltHoverUntil(now + 2860);
     const startedInImmortal = now < this.spiritActiveUntil;
     if (startedInImmortal) {
-      this.spiritActiveUntil = Math.max(this.spiritActiveUntil, now + 3100);
+      this.spiritActiveUntil = Math.max(this.spiritActiveUntil, now + 3350);
       ctx.setHeroForm('alt');
     }
 
-    // Beat 0 (0-240ms): Physically ascend onto flying sword FIRST (before hitstop pauses BattleScene!)
-    ctx.setHeroStaticFrame('ult', 0);
-    ctx.soundMgr.playDash();
-    ctx.spawnRingVfx(ctx.playerX, ctx.groundY - 12, 0x5eead4);
-    ctx.spawnHitSpark(ctx.playerX, ctx.playerCenterY + 24, ctx.facing, false, {
-      primary: 0x5eead4,
-      secondary: 0xfef08a,
-    });
-
+    const accentColor = startedInImmortal ? 0x5eead4 : 0x38bdf8;
     const getEnemyTargetX = () => {
       const target = ctx.getPrimaryTarget(1400);
       return target ? target.sprite.x : ctx.playerX + ctx.facing * 280;
@@ -349,201 +343,295 @@ export class QingxiaoController implements CharacterController {
     let originX = ctx.playerX - ctx.facing * 72;
     let originY = Math.max(150, ctx.groundY - 360);
     let lockedImpactX = Phaser.Math.Clamp(getEnemyTargetX(), 90, 2310);
+    const arrayedSwords: Array<{
+      obj: Phaser.GameObjects.Image;
+      x: number;
+      y: number;
+      gold: boolean;
+      scale: number;
+    }> = [];
+    let cloudVeil: Phaser.GameObjects.Rectangle | null = null;
 
-    // Beat 1 (240ms): Now suspended high in mid-air -> trigger clean Cut-in & hitstop freeze
-    ctx.scene.time.delayedCall(240, () => {
-      if (!ctx.scene.scene.isActive()) return;
-      ctx.setHeroStaticFrame('ult', 0);
-      ctx.soundMgr.playUltimate();
-      const useImmortalCutin =
-        startedInImmortal && ctx.scene.textures.exists('cutin_qingxiao_alt');
-      const immortalPhase2Key =
-        useImmortalCutin && ctx.scene.textures.exists('cutin_qingxiao_alt_phase2')
-          ? 'cutin_qingxiao_alt_phase2'
-          : undefined;
-      ctx.emitCutIn({
-        title: ctx.config.hud.ultTitle,
-        subtitle: ctx.config.hud.ultSubtitle,
-        textureKey: useImmortalCutin ? 'cutin_qingxiao_alt' : 'cutin_qingxiao_ult',
-        phase2TextureKey: immortalPhase2Key,
-        phase2DelayMs: 420,
-        theme: ctx.config.cutinTheme,
-        videoKey: ctx.config.assets.cutinVideo ? 'cutin_qingxiao_video' : undefined,
-        foregroundKey: ctx.config.assets.cutinForeground ? 'cutin_qingxiao_fg' : undefined,
-      });
-      ctx.triggerHitstop(520);
-      ctx.scene.cameras.main.flash(260, 180, 255, 240);
-
-      const cloudVeil = ctx.scene.add
-        .rectangle(
-          ctx.scene.scale.width / 2,
-          ctx.scene.scale.height / 2,
-          ctx.scene.scale.width + 80,
-          ctx.scene.scale.height + 80,
-          0x04182b,
-          0.58
-        )
-        .setDepth(5)
-        .setScrollFactor(0);
-
-      ctx.scene.tweens.add({
-        targets: cloudVeil,
-        alpha: 0,
-        delay: 2320,
-        duration: 450,
-        onComplete: () => cloudVeil.destroy(),
-      });
-    });
-
-    // Beat 2 (760ms): Physics unfreezes cleanly before Cut-in cross-fade (980-1360ms)
-    ctx.scene.time.delayedCall(760, () => {
-      if (!ctx.scene.scene.isActive()) return;
-      ctx.setHeroStaticFrame('ult', 1);
-    });
-
-    const arrayedSwords: Array<{ obj: Phaser.GameObjects.Image; x: number; y: number; gold: boolean; scale: number }> = [];
-    ctx.scene.time.delayedCall(800, () => {
-      if (!ctx.scene.scene.isActive()) return;
-      ctx.autoFaceNearestEnemy(1400);
-      originX = ctx.playerX - ctx.facing * 72;
-      originY = Math.max(150, ctx.playerCenterY - 168);
-      const tx = getEnemyTargetX();
-      const ty = ctx.groundY - 36;
-
-      // Single authoritative golden rune circle directly behind/above levitating Qingxiao
-      ctx.soundMgr.playSwordSummon();
-      this.spawnGoldenRuneCircle(ctx, originX, originY + 26, 1.05, false, 1300, 7, 0.78);
-
-      // 12 higher, irregular star-constellation positions appearing ONE BY ONE in shuffled timing
-      const starPattern: Array<{ dx: number; dy: number; gold: boolean; s: number }> = [
-        { dx: -195, dy: -68, gold: true, s: 0.41 },
-        { dx: -145, dy: -98, gold: false, s: 0.31 },
-        { dx: -95, dy: -42, gold: false, s: 0.34 },
-        { dx: -48, dy: -104, gold: true, s: 0.43 },
-        { dx: 12, dy: -76, gold: false, s: 0.3 },
-        { dx: 64, dy: -95, gold: true, s: 0.39 },
-        { dx: 126, dy: -56, gold: false, s: 0.35 },
-        { dx: 185, dy: -82, gold: false, s: 0.29 },
-        { dx: -172, dy: 14, gold: false, s: 0.28 },
-        { dx: -72, dy: 28, gold: true, s: 0.37 },
-        { dx: 42, dy: 18, gold: false, s: 0.33 },
-        { dx: 152, dy: 42, gold: true, s: 0.38 },
-      ];
-      const spawnOrder = [5, 9, 2, 11, 0, 7, 3, 10, 1, 6, 8, 4];
-
-      let accDelay = 0;
-      spawnOrder.forEach((slotIdx, orderStep) => {
-        if (orderStep > 0) {
-          accDelay += Phaser.Math.Between(36, 76);
-        }
-        const slot = starPattern[slotIdx];
-        const spawnDelay = accDelay;
-
-        ctx.scene.time.delayedCall(spawnDelay, () => {
-          if (!ctx.scene.scene.isActive()) return;
-          const sx = originX + slot.dx * ctx.facing + Phaser.Math.Between(-16, 16);
-          const sy = Math.max(72, originY + slot.dy + Phaser.Math.Between(-14, 14));
-          const aimAngle = Math.atan2(ty - sy, tx - sx);
-          const pullBackX = Math.cos(aimAngle) * 26;
-          const pullBackY = Math.sin(aimAngle) * 26;
-
-          if (orderStep % 3 === 0) {
+    this.activeUltTimeline = runSkillTimeline(
+      ctx.scene,
+      [
+        {
+          atMs: 0,
+          label: 'cinematic_rise_guqin',
+          run: () => {
+            ctx.autoFaceNearestEnemy(1400);
+            ctx.setAttacking(true);
+            ctx.setInvulnerable(true);
+            ctx.grantInvul(3380);
+            ctx.setHover(3000, 145, 7);
+            ctx.startAfterimageTrail(460, 58, accentColor, 0.48);
+            ctx.setCinematicLetterbox(true, 220, accentColor);
+            ctx.cameraZoomTo(1.1, 360, 'Cubic.easeOut');
+            ctx.setHeroStaticFrame('ult', 0);
+            ctx.soundMgr.playDash();
             ctx.soundMgr.playSwordSummon();
-          }
-          ctx.spawnHitSpark(sx, sy, ctx.facing, slot.gold, {
-            primary: 0x5eead4,
-            secondary: 0xfef08a,
-          });
+            this.spawnGuqinStringsVfx(ctx, ctx.playerX, ctx.playerCenterY - 8);
+            ctx.spawnRingVfx(ctx.playerX, ctx.groundY - 12, 0x5eead4);
+            ctx.spawnHitSpark(ctx.playerX, ctx.playerCenterY + 24, ctx.facing, false, {
+              primary: 0x5eead4,
+              secondary: 0xfef08a,
+            });
+          },
+        },
+        {
+          atMs: 220,
+          label: 'hover_peak_resonance',
+          run: () => {
+            ctx.setHover(2780, 195, 5);
+            this.spawnGuqinStringsVfx(ctx, ctx.playerX + ctx.facing * 22, ctx.playerCenterY - 12);
+            ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY, 0xfef08a, 1.35);
+          },
+        },
+        {
+          atMs: 420,
+          label: 'cutin_awaken',
+          run: () => {
+            ctx.setHeroStaticFrame('ult', 0);
+            ctx.soundMgr.playUltimate();
+            const useImmortalCutin =
+              startedInImmortal && ctx.scene.textures.exists('cutin_qingxiao_alt');
+            const immortalPhase2Key =
+              useImmortalCutin && ctx.scene.textures.exists('cutin_qingxiao_alt_phase2')
+                ? 'cutin_qingxiao_alt_phase2'
+                : undefined;
+            ctx.emitCutIn({
+              title: ctx.config.hud.ultTitle,
+              subtitle: ctx.config.hud.ultSubtitle,
+              textureKey: useImmortalCutin ? 'cutin_qingxiao_alt' : 'cutin_qingxiao_ult',
+              phase2TextureKey: immortalPhase2Key,
+              phase2DelayMs: 420,
+              theme: ctx.config.cutinTheme,
+              videoKey: ctx.config.assets.cutinVideo ? 'cutin_qingxiao_video' : undefined,
+              foregroundKey: ctx.config.assets.cutinForeground ? 'cutin_qingxiao_fg' : undefined,
+            });
+            ctx.triggerHitstop(520);
+            ctx.scene.cameras.main.flash(240, 165, 245, 235);
 
-          const preview = ctx.scene.add
-            .image(sx - pullBackX, sy - pullBackY, 'vfx_qingxiao_sword')
-            .setBlendMode(Phaser.BlendModes.ADD)
-            .setDepth(8)
-            .setAlpha(0)
-            .setScale(slot.s * 0.35)
-            .setRotation(aimAngle);
-          if (slot.gold) preview.setTint(0xfef08a);
+            cloudVeil = ctx.scene.add
+              .rectangle(
+                ctx.scene.scale.width / 2,
+                ctx.scene.scale.height / 2,
+                ctx.scene.scale.width + 80,
+                ctx.scene.scale.height + 80,
+                0x04182b,
+                0.56
+              )
+              .setDepth(5)
+              .setScrollFactor(0);
 
-          ctx.scene.tweens.add({
-            targets: preview,
-            alpha: 1,
-            scale: slot.s,
-            x: sx,
-            y: sy,
-            duration: 170,
-            ease: 'Back.easeOut',
-          });
-          arrayedSwords.push({ obj: preview, x: sx, y: sy, gold: slot.gold, scale: slot.s });
-        });
-      });
-    });
+            ctx.scene.tweens.add({
+              targets: cloudVeil,
+              alpha: 0,
+              delay: 2260,
+              duration: 420,
+              onComplete: () => {
+                cloudVeil?.destroy();
+                cloudVeil = null;
+              },
+            });
+          },
+        },
+        {
+          atMs: 920,
+          label: 'summon_pose',
+          run: () => {
+            ctx.setHeroStaticFrame('ult', 1);
+            ctx.cameraZoomTo(1.04, 340, 'Sine.easeInOut');
+          },
+        },
+        {
+          atMs: 960,
+          label: 'constellation_array',
+          run: () => {
+            ctx.autoFaceNearestEnemy(1400);
+            originX = ctx.playerX - ctx.facing * 72;
+            originY = Math.max(150, ctx.playerCenterY - 168);
+            const tx = getEnemyTargetX();
+            const ty = ctx.groundY - 36;
 
-    // Beat 3 (1660ms): Irregular rapid salvo launch from mid-air sky formation
-    ctx.scene.time.delayedCall(1660, () => {
-      if (!ctx.scene.scene.isActive()) return;
-      ctx.setHeroStaticFrame('ult', 2);
-      const tx = getEnemyTargetX();
-      const ty = ctx.groundY - 36;
-      let fireDelay = 0;
-      arrayedSwords.forEach((entry, idx) => {
-        if (idx > 0) {
-          fireDelay += Phaser.Math.Between(22, 42);
-        }
-        ctx.scene.time.delayedCall(fireDelay, () => {
+            ctx.soundMgr.playSwordSummon();
+            this.spawnGoldenRuneCircle(ctx, originX, originY + 26, 1.05, false, 1300, 7, 0.78);
+
+            const starPattern: Array<{ dx: number; dy: number; gold: boolean; s: number }> = [
+              { dx: -195, dy: -68, gold: true, s: 0.41 },
+              { dx: -145, dy: -98, gold: false, s: 0.31 },
+              { dx: -95, dy: -42, gold: false, s: 0.34 },
+              { dx: -48, dy: -104, gold: true, s: 0.43 },
+              { dx: 12, dy: -76, gold: false, s: 0.3 },
+              { dx: 64, dy: -95, gold: true, s: 0.39 },
+              { dx: 126, dy: -56, gold: false, s: 0.35 },
+              { dx: 185, dy: -82, gold: false, s: 0.29 },
+              { dx: -172, dy: 14, gold: false, s: 0.28 },
+              { dx: -72, dy: 28, gold: true, s: 0.37 },
+              { dx: 42, dy: 18, gold: false, s: 0.33 },
+              { dx: 152, dy: 42, gold: true, s: 0.38 },
+            ];
+            const spawnOrder = [5, 9, 2, 11, 0, 7, 3, 10, 1, 6, 8, 4];
+
+            let accDelay = 0;
+            spawnOrder.forEach((slotIdx, orderStep) => {
+              if (orderStep > 0) {
+                accDelay += Phaser.Math.Between(36, 76);
+              }
+              const slot = starPattern[slotIdx];
+              const t = ctx.scene.time.delayedCall(accDelay, () => {
+                if (!ctx.scene.scene.isActive() || this.activeUltTimeline?.isCanceled) return;
+                const sx = originX + slot.dx * ctx.facing + Phaser.Math.Between(-16, 16);
+                const sy = Math.max(72, originY + slot.dy + Phaser.Math.Between(-14, 14));
+                const aimAngle = Math.atan2(ty - sy, tx - sx);
+                const pullBackX = Math.cos(aimAngle) * 26;
+                const pullBackY = Math.sin(aimAngle) * 26;
+
+                if (orderStep % 3 === 0) {
+                  ctx.soundMgr.playSwordSummon();
+                }
+                ctx.spawnHitSpark(sx, sy, ctx.facing, slot.gold, {
+                  primary: 0x5eead4,
+                  secondary: 0xfef08a,
+                });
+
+                const preview = ctx.scene.add
+                  .image(sx - pullBackX, sy - pullBackY, 'vfx_qingxiao_sword')
+                  .setBlendMode(Phaser.BlendModes.ADD)
+                  .setDepth(8)
+                  .setAlpha(0)
+                  .setScale(slot.s * 0.35)
+                  .setRotation(aimAngle);
+                if (slot.gold) preview.setTint(0xfef08a);
+
+                ctx.scene.tweens.add({
+                  targets: preview,
+                  alpha: 1,
+                  scale: slot.s,
+                  x: sx,
+                  y: sy,
+                  duration: 170,
+                  ease: 'Back.easeOut',
+                });
+                arrayedSwords.push({ obj: preview, x: sx, y: sy, gold: slot.gold, scale: slot.s });
+              });
+              this.activeUltTimeline?.addTimer(t);
+            });
+          },
+        },
+        {
+          atMs: 1820,
+          label: 'salvo_launch',
+          run: () => {
+            ctx.setHeroStaticFrame('ult', 2);
+            const tx = getEnemyTargetX();
+            const ty = ctx.groundY - 36;
+            let fireDelay = 0;
+            arrayedSwords.forEach((entry, idx) => {
+              if (idx > 0) {
+                fireDelay += Phaser.Math.Between(22, 42);
+              }
+              const t = ctx.scene.time.delayedCall(fireDelay, () => {
+                if (entry.obj.scene) entry.obj.destroy();
+                if (!ctx.scene.scene.isActive() || this.activeUltTimeline?.isCanceled) return;
+                if (idx % 2 === 0) ctx.soundMgr.playSlash(3);
+                const dx = tx + Phaser.Math.Between(-50, 50) - entry.x;
+                const dy = ty - entry.y;
+                const len = Math.hypot(dx, dy) || 1;
+                this.spawnFlyingSword(
+                  ctx,
+                  entry.x,
+                  entry.y,
+                  (dx / len) * 1080,
+                  (dy / len) * 1080,
+                  false,
+                  34,
+                  9,
+                  16,
+                  entry.gold ? 0xfef08a : 0xffffff,
+                  entry.scale
+                );
+              });
+              this.activeUltTimeline?.addTimer(t);
+            });
+          },
+        },
+        {
+          atMs: 2220,
+          label: 'colossal_sword_drop',
+          run: () => {
+            ctx.autoFaceNearestEnemy(1400);
+            lockedImpactX = Phaser.Math.Clamp(getEnemyTargetX(), 90, 2310);
+            this.spawnColossalUltimateSword(
+              ctx,
+              originX - ctx.facing * 20,
+              originY - 35,
+              lockedImpactX
+            );
+          },
+        },
+        {
+          atMs: 2400,
+          label: 'colossal_impact',
+          run: () => {
+            ctx.soundMgr.playBreak();
+            ctx.scene.cameras.main.flash(240, 200, 248, 255);
+            ctx.scene.cameras.main.shake(340, 0.022);
+            ctx.cameraZoomPunch(1.14, 160);
+            this.spawnGoldenRuneCircle(ctx, lockedImpactX, ctx.groundY - 6, 1.35);
+            this.spawnGiantSwordQiAura(ctx, lockedImpactX, ctx.groundY, 920);
+            ctx.spawnGroundDust(lockedImpactX, ctx.groundY, 12, 115);
+            ctx.spawnRingVfx(lockedImpactX, ctx.groundY - 36, 0x7dd3fc);
+            const lockTarget = ctx.getPrimaryTarget(1400);
+            const ultDmg = Math.round(
+              165 * (lockTarget ? lockTarget.getMindLockMultiplier() : 1)
+            );
+            ctx.checkAoeHitAt(
+              lockedImpactX,
+              ctx.groundY - 130,
+              340,
+              280,
+              ultDmg,
+              56,
+              ctx.facing * 260,
+              -320,
+              140
+            );
+          },
+        },
+        {
+          atMs: 2680,
+          label: 'closing_pose_letterbox_out',
+          run: () => {
+            ctx.setHeroStaticFrame('ult', 3);
+            ctx.setCinematicLetterbox(false, 280);
+            ctx.cameraZoomTo(1.0, 260, 'Cubic.easeInOut');
+          },
+        },
+        {
+          atMs: 3000,
+          label: 'finish',
+          run: () => {
+            ctx.setAttacking(false);
+            ctx.setInvulnerable(false);
+            this.activeUltTimeline = null;
+          },
+        },
+      ],
+      () => {
+        for (const entry of arrayedSwords) {
           if (entry.obj.scene) entry.obj.destroy();
-          if (!ctx.scene.scene.isActive()) return;
-          if (idx % 2 === 0) ctx.soundMgr.playSlash(3);
-          const dx = tx + Phaser.Math.Between(-50, 50) - entry.x;
-          const dy = ty - entry.y;
-          const len = Math.hypot(dx, dy) || 1;
-          this.spawnFlyingSword(
-            ctx,
-            entry.x,
-            entry.y,
-            (dx / len) * 1080,
-            (dy / len) * 1080,
-            false,
-            34,
-            9,
-            16,
-            entry.gold ? 0xfef08a : 0xffffff,
-            entry.scale
-          );
-        });
-      });
-    });
-
-    ctx.scene.time.delayedCall(2060, () => {
-      if (!ctx.scene.scene.isActive()) return;
-      ctx.autoFaceNearestEnemy(1400);
-      lockedImpactX = Phaser.Math.Clamp(getEnemyTargetX(), 90, 2310);
-      this.spawnColossalUltimateSword(ctx, originX - ctx.facing * 20, originY - 35, lockedImpactX);
-    });
-
-    ctx.scene.time.delayedCall(2240, () => {
-      if (!ctx.scene.scene.isActive()) return;
-      ctx.soundMgr.playBreak();
-      ctx.scene.cameras.main.flash(260, 210, 250, 255);
-      ctx.scene.cameras.main.shake(340, 0.022);
-      ctx.cameraZoomPunch(1.14, 160);
-      this.spawnGoldenRuneCircle(ctx, lockedImpactX, ctx.groundY - 6, 1.35);
-      this.spawnGiantSwordQiAura(ctx, lockedImpactX, ctx.groundY, 920);
-      ctx.spawnGroundDust(lockedImpactX, ctx.groundY, 12, 115);
-      ctx.spawnRingVfx(lockedImpactX, ctx.groundY - 36, 0x7dd3fc);
-      const lockTarget = ctx.getPrimaryTarget(1400);
-      const ultDmg = Math.round(165 * (lockTarget ? lockTarget.getMindLockMultiplier() : 1));
-      ctx.checkAoeHitAt(lockedImpactX, ctx.groundY - 130, 340, 280, ultDmg, 56, ctx.facing * 260, -320, 140);
-    });
-
-    ctx.scene.time.delayedCall(2440, () => {
-      if (!ctx.scene.scene.isActive()) return;
-      ctx.setHeroStaticFrame('ult', 3);
-    });
-
-    ctx.scene.time.delayedCall(2860, () => {
-      ctx.setAttacking(false);
-      ctx.setInvulnerable(false);
-    });
+        }
+        arrayedSwords.length = 0;
+        cloudVeil?.destroy();
+        cloudVeil = null;
+        ctx.setCinematicLetterbox(false, 120);
+        ctx.cameraZoomTo(1.0, 160);
+        ctx.setAttacking(false);
+        ctx.setInvulnerable(false);
+        this.activeUltTimeline = null;
+      }
+    );
   }
 
   public onIntro(ctx: CharacterContext, _now: number): void {

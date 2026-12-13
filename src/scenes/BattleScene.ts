@@ -93,6 +93,20 @@ export class BattleScene extends Phaser.Scene {
   private godMode = false;
   private lowGravityUntil = 0;
   private ultHoverUntil = 0;
+  private timedInvulUntil = 0;
+  private hoverTargetHeight = 195;
+  private hoverBobAmp = 0;
+  private hoverStartMs = 0;
+  private trailUntil = 0;
+  private trailIntervalMs = 55;
+  private trailCooldown = 0;
+  private trailTint = 0x5eead4;
+  private trailAlpha = 0.42;
+  private letterboxTop: Phaser.GameObjects.Rectangle | null = null;
+  private letterboxBot: Phaser.GameObjects.Rectangle | null = null;
+  private letterboxTopEdge: Phaser.GameObjects.Rectangle | null = null;
+  private letterboxBotEdge: Phaser.GameObjects.Rectangle | null = null;
+  private letterboxActive = false;
 
   private s1ReadyAt = 0;
   private s2ReadyAt = 0;
@@ -157,6 +171,17 @@ export class BattleScene extends Phaser.Scene {
     this.godMode = false;
     this.lowGravityUntil = 0;
     this.ultHoverUntil = 0;
+    this.timedInvulUntil = 0;
+    this.hoverTargetHeight = 195;
+    this.hoverBobAmp = 0;
+    this.hoverStartMs = 0;
+    this.trailUntil = 0;
+    this.trailCooldown = 0;
+    this.letterboxTop = null;
+    this.letterboxBot = null;
+    this.letterboxTopEdge = null;
+    this.letterboxBotEdge = null;
+    this.letterboxActive = false;
     this.s1ReadyAt = 0;
     this.s2ReadyAt = 0;
     this.dashReadyAt = 0;
@@ -404,8 +429,14 @@ export class BattleScene extends Phaser.Scene {
     this.game.events.on('hud:finishBattle', onHudFinishBattle);
     this.game.events.on('hud:returnHub', onHudReturnHub);
 
+    const onResize = (sz: Phaser.Structs.Size) => {
+      this.layoutCinematicLetterbox(sz.width, sz.height);
+    };
+    this.scale.on('resize', onResize);
+
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       try {
+        this.scale.off('resize', onResize);
         this.game.events.off('hud:move', onHudMove);
         this.game.events.off('hud:action', onHudAction);
         this.game.events.off('hud:attackRelease', onHudAttackRelease);
@@ -414,8 +445,14 @@ export class BattleScene extends Phaser.Scene {
         this.game.events.off('hud:testAction', onHudTestAction);
         this.game.events.off('hud:finishBattle', onHudFinishBattle);
         this.game.events.off('hud:returnHub', onHudReturnHub);
+        this.controllers?.[this.activeCharId]?.onExitActive(this.charContext, this.time?.now ?? 0);
         if (this.time) this.time.timeScale = 1;
         if (this.physics?.world) this.physics.world.timeScale = 1;
+        if (this.cameras?.main) {
+          this.tweens?.killTweensOf(this.cameras.main);
+          this.cameras.main.setZoom(1);
+        }
+        this.destroyCinematicLetterbox();
         this.stageMap?.destroy();
         this.stageMap = null;
         this.waveManager?.destroy();
@@ -566,7 +603,9 @@ export class BattleScene extends Phaser.Scene {
     this.wasOnFloor = onFloor;
 
     if (now < this.ultHoverUntil) {
-      const hoverTargetY = this.GROUND_Y - 195;
+      const bob =
+        this.hoverBobAmp > 0 ? Math.sin((now - this.hoverStartMs) * 0.007) * this.hoverBobAmp : 0;
+      const hoverTargetY = this.GROUND_Y - this.hoverTargetHeight + bob;
       this.playerBody.setAllowGravity(false);
       this.playerBody.setVelocityX(0);
       this.playerBody.setVelocityY((hoverTargetY - this.playerBody.center.y) * 10);
@@ -593,6 +632,12 @@ export class BattleScene extends Phaser.Scene {
       if (this.ghostTimer <= 0) {
         this.ghostTimer = 45;
         this.spawnGhostAfterimage(this.activeController.getDashTint());
+      }
+    } else if (now < this.trailUntil) {
+      this.trailCooldown -= delta;
+      if (this.trailCooldown <= 0) {
+        this.trailCooldown = this.trailIntervalMs;
+        this.spawnGhostAfterimage(this.trailTint, this.trailAlpha);
       }
     }
 
@@ -825,8 +870,15 @@ export class BattleScene extends Phaser.Scene {
     this.isDashing = false;
     this.isHurt = false;
     this.hurtStunUntil = 0;
+    this.timedInvulUntil = 0;
     this.ultHoverUntil = 0;
+    this.hoverTargetHeight = 195;
+    this.hoverBobAmp = 0;
+    this.trailUntil = 0;
+    this.trailCooldown = 0;
     this.lowGravityUntil = 0;
+    this.setCinematicLetterbox(false, 120);
+    this.cameraZoomTo(1, 160);
     this.tweens.killTweensOf(this.playerSprite);
     this.playerSprite.setAlpha(1).clearTint().setTexture(`hero_${incomingId}`);
 
@@ -1064,7 +1116,14 @@ export class BattleScene extends Phaser.Scene {
     sourceX: number
   ): void {
     const now = this.time.now;
-    if (this.isInvulnerable || this.godMode || now < this.hurtInvulUntil) return;
+    if (
+      this.isInvulnerable ||
+      this.godMode ||
+      now < this.hurtInvulUntil ||
+      now < this.timedInvulUntil
+    ) {
+      return;
+    }
 
     const armor = this.activeController.getSuperArmorConfig(now);
     const incoming = Math.round(damage * (armor.active ? armor.damageMultiplier : 1));
@@ -1347,7 +1406,7 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  private spawnGhostAfterimage(tint = 0x5eead4): void {
+  private spawnGhostAfterimage(tint = 0x5eead4, alpha = 0.45): void {
     const ghost = this.add
       .sprite(
         this.playerSprite.x,
@@ -1359,7 +1418,7 @@ export class BattleScene extends Phaser.Scene {
       .setScale(this.playerSprite.scaleX, this.playerSprite.scaleY)
       .setFlipX(this.playerSprite.flipX)
       .setTint(tint)
-      .setAlpha(0.45)
+      .setAlpha(alpha)
       .setDepth(8);
 
     this.tweens.add({
@@ -1368,6 +1427,167 @@ export class BattleScene extends Phaser.Scene {
       duration: 200,
       onComplete: () => ghost.destroy(),
     });
+  }
+
+  private cameraZoomTo(targetZoom: number, durationMs = 260, ease = 'Cubic.easeOut'): void {
+    const cam = this.cameras.main;
+    if (!cam) return;
+    this.tweens.killTweensOf(cam);
+    this.tweens.add({
+      targets: cam,
+      zoom: targetZoom,
+      duration: durationMs,
+      ease,
+    });
+  }
+
+  private ensureCinematicLetterbox(): void {
+    if (
+      this.letterboxTop &&
+      this.letterboxBot &&
+      this.letterboxTopEdge &&
+      this.letterboxBotEdge
+    ) {
+      return;
+    }
+    const w = this.scale.width;
+    const h = this.scale.height;
+    const slabW = Math.max(2400, w + 400);
+    const slabH = Math.max(96, Math.round(h * 0.14));
+
+    this.letterboxTop = this.add
+      .rectangle(w / 2, -16, slabW, slabH, 0x020617, 0.94)
+      .setOrigin(0.5, 1)
+      .setScrollFactor(0)
+      .setDepth(18)
+      .setVisible(false);
+    this.letterboxBot = this.add
+      .rectangle(w / 2, h + 16, slabW, slabH, 0x020617, 0.94)
+      .setOrigin(0.5, 0)
+      .setScrollFactor(0)
+      .setDepth(18)
+      .setVisible(false);
+
+    this.letterboxTopEdge = this.add
+      .rectangle(w / 2, -16, slabW, 2, 0x5eead4, 0.85)
+      .setOrigin(0.5, 0.5)
+      .setScrollFactor(0)
+      .setDepth(18.1)
+      .setVisible(false);
+    this.letterboxBotEdge = this.add
+      .rectangle(w / 2, h + 16, slabW, 2, 0x5eead4, 0.85)
+      .setOrigin(0.5, 0.5)
+      .setScrollFactor(0)
+      .setDepth(18.1)
+      .setVisible(false);
+  }
+
+  private setCinematicLetterbox(
+    active: boolean,
+    durationMs = 220,
+    accentColor = 0x5eead4
+  ): void {
+    this.letterboxActive = active;
+    if (!active && !this.letterboxTop) return;
+
+    this.ensureCinematicLetterbox();
+    if (
+      !this.letterboxTop ||
+      !this.letterboxBot ||
+      !this.letterboxTopEdge ||
+      !this.letterboxBotEdge
+    ) {
+      return;
+    }
+
+    const w = this.scale.width;
+    const h = this.scale.height;
+    const visH = Math.max(40, Math.round(h * 0.068));
+
+    this.letterboxTop.setPosition(w / 2, this.letterboxTop.y);
+    this.letterboxBot.setPosition(w / 2, this.letterboxBot.y);
+    this.letterboxTopEdge.setFillStyle(accentColor, 0.85).setPosition(w / 2, this.letterboxTop.y);
+    this.letterboxBotEdge.setFillStyle(accentColor, 0.85).setPosition(w / 2, this.letterboxBot.y);
+
+    this.tweens.killTweensOf([
+      this.letterboxTop,
+      this.letterboxBot,
+      this.letterboxTopEdge,
+      this.letterboxBotEdge,
+    ]);
+
+    if (active) {
+      this.letterboxTop.setVisible(true);
+      this.letterboxBot.setVisible(true);
+      this.letterboxTopEdge.setVisible(true);
+      this.letterboxBotEdge.setVisible(true);
+
+      this.tweens.add({
+        targets: [this.letterboxTop, this.letterboxTopEdge],
+        y: visH,
+        duration: durationMs,
+        ease: 'Cubic.easeOut',
+      });
+      this.tweens.add({
+        targets: [this.letterboxBot, this.letterboxBotEdge],
+        y: h - visH,
+        duration: durationMs,
+        ease: 'Cubic.easeOut',
+      });
+    } else {
+      this.tweens.add({
+        targets: [this.letterboxTop, this.letterboxTopEdge],
+        y: -16,
+        duration: durationMs,
+        ease: 'Cubic.easeIn',
+        onComplete: () => {
+          if (!this.letterboxActive) {
+            this.letterboxTop?.setVisible(false);
+            this.letterboxTopEdge?.setVisible(false);
+          }
+        },
+      });
+      this.tweens.add({
+        targets: [this.letterboxBot, this.letterboxBotEdge],
+        y: h + 16,
+        duration: durationMs,
+        ease: 'Cubic.easeIn',
+        onComplete: () => {
+          if (!this.letterboxActive) {
+            this.letterboxBot?.setVisible(false);
+            this.letterboxBotEdge?.setVisible(false);
+          }
+        },
+      });
+    }
+  }
+
+  private layoutCinematicLetterbox(w: number, h: number): void {
+    if (
+      !this.letterboxTop ||
+      !this.letterboxBot ||
+      !this.letterboxTopEdge ||
+      !this.letterboxBotEdge
+    ) {
+      return;
+    }
+    const visH = Math.max(40, Math.round(h * 0.068));
+    this.letterboxTop.setPosition(w / 2, this.letterboxActive ? visH : -16);
+    this.letterboxTopEdge.setPosition(w / 2, this.letterboxTop.y);
+    this.letterboxBot.setPosition(w / 2, this.letterboxActive ? h - visH : h + 16);
+    this.letterboxBotEdge.setPosition(w / 2, this.letterboxBot.y);
+  }
+
+  private destroyCinematicLetterbox(): void {
+    this.letterboxActive = false;
+    this.letterboxTop?.destroy();
+    this.letterboxBot?.destroy();
+    this.letterboxTopEdge?.destroy();
+    this.letterboxBotEdge?.destroy();
+    this.letterboxTop = null;
+    this.letterboxBot = null;
+    this.letterboxTopEdge = null;
+    this.letterboxBotEdge = null;
   }
 
   private createGround(): void {
@@ -1624,7 +1844,30 @@ export class BattleScene extends Phaser.Scene {
         return self.ultHoverUntil;
       },
       setUltHoverUntil(time: number) {
+        self.hoverTargetHeight = 195;
+        self.hoverBobAmp = 0;
         self.ultHoverUntil = time;
+      },
+      setHover(durationMs: number, heightFromGround = 195, bobAmp = 0) {
+        self.hoverTargetHeight = heightFromGround;
+        self.hoverBobAmp = bobAmp;
+        self.hoverStartMs = self.time.now;
+        self.ultHoverUntil = self.time.now + durationMs;
+      },
+      grantInvul(durationMs: number) {
+        self.timedInvulUntil = Math.max(self.timedInvulUntil, self.time.now + durationMs);
+      },
+      startAfterimageTrail(
+        durationMs: number,
+        intervalMs = 55,
+        tint = 0x5eead4,
+        alpha = 0.42
+      ) {
+        self.trailIntervalMs = Math.max(24, intervalMs);
+        self.trailTint = tint;
+        self.trailAlpha = alpha;
+        self.trailCooldown = 0;
+        self.trailUntil = self.time.now + durationMs;
       },
       resetGhostTimer() {
         self.ghostTimer = 0;
@@ -1680,6 +1923,10 @@ export class BattleScene extends Phaser.Scene {
         self.applyHitToEnemy(target, damage, toughnessDamage, kbX, kbY, hitstopMs, sourceX),
       triggerHitstop: (ms) => self.triggerHitstop(ms),
       cameraZoomPunch: (peakZoom, holdMs) => self.cameraZoomPunch(peakZoom, holdMs),
+      cameraZoomTo: (targetZoom, durationMs, ease) =>
+        self.cameraZoomTo(targetZoom, durationMs, ease),
+      setCinematicLetterbox: (active, durationMs, accentColor) =>
+        self.setCinematicLetterbox(active, durationMs, accentColor),
       emitBanner: (msg) => self.game.events.emit('hud:banner', msg),
       emitCutIn: (payload: CutinPayload) => self.game.events.emit('hud:cutin', payload),
       setOutroBuff: (dmgMult, durationMs, label) => {

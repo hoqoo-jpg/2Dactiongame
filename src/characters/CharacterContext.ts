@@ -47,6 +47,9 @@ export interface CharacterContext {
   setLowGravityUntil(time: number): void;
   readonly ultHoverUntil: number;
   setUltHoverUntil(time: number): void;
+  setHover(durationMs: number, heightFromGround?: number, bobAmp?: number): void;
+  grantInvul(durationMs: number): void;
+  startAfterimageTrail(durationMs: number, intervalMs?: number, tint?: number, alpha?: number): void;
   resetGhostTimer(): void;
 
   readonly energy: number;
@@ -106,6 +109,8 @@ export interface CharacterContext {
 
   triggerHitstop(ms: number): void;
   cameraZoomPunch(peakZoom?: number, holdMs?: number): void;
+  cameraZoomTo(targetZoom: number, durationMs?: number, ease?: string): void;
+  setCinematicLetterbox(active: boolean, durationMs?: number, accentColor?: number): void;
   emitBanner(msg: string): void;
   emitCutIn(payload: CutinPayload): void;
   setOutroBuff(dmgMult: number, durationMs: number, label: string): void;
