@@ -40,3 +40,11 @@
 * **跨 Skill 優先權與禁區**：通用模板實戰精華（紅白預警、零 Blur VFX、Boss 三拍進場、7 層視差與平台手感）已改寫並整合進 `2dactiongame-project-guide` 第 9 章；本專案**嚴禁**套用 16-bit 像素風提示詞、`pixelArt: true`、`Scale.FIT`／`640×360`、或額外掛載 DOM `nipplejs`（維持原生 Canvas `createFloatingJoystick`）。
 * **目前進度（2026-12）**：✅ Phase 1–3 全段（5 原型白盒 AI、手機優先橫屏 HUD、`MobileTestDrawer`）＋ **融合 UI 骨架＆【優先批次 1】打磨**（`HubScene` 雙人實戰待機底座＆滿版卡面、`ResultScene` 漸層遮罩＆左上八芒星印記、`HUDScene` 技能圓鈕圖示與雙波形槽）＋ **清宵 Option B 雙形態、香草社節奏＆電影導演層**（常態／白髮待機頭身比例鎖定、`SkillTimeline`＋浮空／無敵／殘影／黑邊／鏡頭原語實裝並完成實機驗證）＋ **定案參考圖入庫**（`docs/references/*_v2.jpg`），並已備妥 [銀狼 LV.999 原畫](input/characters/silverwolf_999/base-source.png) 與 [千咲原畫](input/characters/chisa/base-source.png)／[千咲規劃書](docs/chisa_skills.md)；⏳ 下一步為 Phase 4（千咲／飲月／銀狼精靈動畫與 VFX 產出實裝 ＋ Stage 1 夢州視差地圖＆Boss 戰）。
 
+## 5. 上線／對外試玩前安全防護門檻（Pre-Release Security Gate）
+* **開發期原則（不提前過度防護）**：在本專案維持 Private 倉庫且僅供開發者自測期間，**不提前加入重度混淆、防 F12 斷點陷阱或過早架設後端**，並保留 `MobileTestDrawer` 方便手機實機驗收與高速建置查錯。
+* **對外分享試玩前必做（方案 A・前端防護強化）**：首次將線上網址分享給外部玩家或朋友試玩前，必須先完成以下 4 項處理並通過 `npm run build`：
+  1. **建置防洩漏**：於 `vite.config.ts` 顯式鎖定 `sourcemap: false`、正式版剝離 `console.*`，並套用**不拖慢 Phaser 60fps 戰鬥效能的輕～中度 JS 混淆**。
+  2. **正式版隱藏／剝離測試台**：以環境變數（如 `VITE_ENABLE_TEST_DRAWER` 或 `import.meta.env.DEV`）控制 `MobileTestDrawer` 與 `HUDScene` 測試按鈕，正式對外版預設不顯示且不殘留無門檻後門。
+  3. **僅正式版啟用防檢視模組**：新增獨立 `src/core/antiInspect.ts`（僅於 production build 啟用，防右鍵選單、攔截 `F12`／常見 DevTools 快捷鍵與桌面端偵測暫停；`npm run dev` 完全不干擾）。
+  4. **存檔防竄改校驗**：為 `src/core/GameState.ts` 的 `localStorage`（`cross_arpg_save_v1`）加上編碼與校驗簽章，防止一般玩家直接以明文 JSON 修改貨幣與最高評級。
+* **正式公開上線／跨裝置存檔階段（方案 B・前後端升級）**：待核心養成、角色解鎖（如 Stage 4 解鎖星神☆阿哈）、圖鑑與關卡存檔資料結構定型後，若需防改分、雲端存檔或排行榜，優先以 **Cloudflare Workers + D1**（同站 `/api/*`）承接後端驗證與存檔，60fps Phaser 戰鬥循環維持在前端。
