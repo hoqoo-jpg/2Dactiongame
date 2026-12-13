@@ -1,3 +1,4 @@
+import type Phaser from 'phaser';
 import type { SkillIconId } from '../ui/SkillIcons';
 
 export type CharacterId = 'qingxiao' | 'huohua';
@@ -142,6 +143,7 @@ export interface ProjectileSpec {
   hitstopMs: number;
   scale?: number;
   tint?: number;
+  blendMode?: Phaser.BlendModes;
   depth?: number;
   lifeMs?: number;
   hitRadius?: number;

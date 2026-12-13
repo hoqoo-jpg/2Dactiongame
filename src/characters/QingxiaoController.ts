@@ -16,6 +16,11 @@ export class QingxiaoController implements CharacterController {
   private attackComboStep = 0;
   private airComboStep = 0;
   private attackComboWindowUntil = 0;
+  private s1LingXiaoReadyAt = 0;
+  private s1AirReadyAt = 0;
+  private afterJudgementA4Until = 0;
+  private afterAir3A3Until = 0;
+  private dodgeCounterWindowUntil = 0;
 
   private surfSword: Phaser.GameObjects.Image | null = null;
   private immortalAuraSprite: Phaser.GameObjects.Sprite | null = null;
@@ -29,13 +34,14 @@ export class QingxiaoController implements CharacterController {
   private introSkill1Boost = false;
   private gentleHoverUntil = 0;
   private gentleHoverOffsetY = 72;
+  private activeSkill1Timeline: SkillTimelineHandle | null = null;
   private activeUltTimeline: SkillTimelineHandle | null = null;
 
   public init(ctx: CharacterContext): void {
     this.surfSword = ctx.scene.add
       .image(ctx.playerX, ctx.groundY, 'vfx_qingxiao_sword')
       .setScale(0.32)
-      .setBlendMode(Phaser.BlendModes.ADD)
+      .setBlendMode(Phaser.BlendModes.NORMAL)
       .setDepth(9)
       .setVisible(false);
 
@@ -56,6 +62,9 @@ export class QingxiaoController implements CharacterController {
     ctx.soundMgr.setProfile(ctx.config.soundProfile);
     this.attackComboStep = 0;
     this.airComboStep = 0;
+    this.afterJudgementA4Until = 0;
+    this.afterAir3A3Until = 0;
+    this.dodgeCounterWindowUntil = 0;
     this.playingTianJunFinisher = false;
     this.pendingImmortalTransform = false;
     this.introSkill1Boost = false;
@@ -63,8 +72,13 @@ export class QingxiaoController implements CharacterController {
   }
 
   public onExitActive(ctx: CharacterContext, _now: number): void {
+    this.activeSkill1Timeline?.cancel();
+    this.activeSkill1Timeline = null;
     this.activeUltTimeline?.cancel();
     this.activeUltTimeline = null;
+    this.afterJudgementA4Until = 0;
+    this.afterAir3A3Until = 0;
+    this.dodgeCounterWindowUntil = 0;
     this.playingTianJunFinisher = false;
     this.pendingImmortalTransform = false;
     this.introSkill1Boost = false;
@@ -76,6 +90,10 @@ export class QingxiaoController implements CharacterController {
   }
 
   public update(ctx: CharacterContext, now: number, delta: number, onFloor: boolean): void {
+    if (this.activeSkill1Timeline && !ctx.isAttacking) {
+      this.activeSkill1Timeline.cancel();
+      this.activeSkill1Timeline = null;
+    }
     if (now < this.gentleHoverUntil) {
       const targetCenterY =
         ctx.groundY -
@@ -113,8 +131,11 @@ export class QingxiaoController implements CharacterController {
     return 0x5eead4;
   }
 
-  public onLand(_ctx: CharacterContext, _now: number): void {
+  public onLand(_ctx: CharacterContext, now: number): void {
     this.airComboStep = 0;
+    if (now <= this.afterAir3A3Until) {
+      this.afterAir3A3Until = Math.max(this.afterAir3A3Until, now + 850);
+    }
   }
 
   public onPerfectDodge(ctx: CharacterContext, _now: number): void {
@@ -135,6 +156,8 @@ export class QingxiaoController implements CharacterController {
   }
 
   public onHeavyAttack(ctx: CharacterContext, now: number, onFloor: boolean): void {
+    this.activeSkill1Timeline?.cancel();
+    this.activeSkill1Timeline = null;
     const inImmortal = now < this.spiritActiveUntil;
     if (inImmortal) {
       if (this.heartSwordIntent >= 100) {
@@ -179,11 +202,14 @@ export class QingxiaoController implements CharacterController {
   }
 
   public onDodgeCounter(ctx: CharacterContext, now: number): void {
+    this.activeSkill1Timeline?.cancel();
+    this.activeSkill1Timeline = null;
     ctx.autoFaceNearestEnemy();
     ctx.setAttacking(true);
     ctx.setInvulnerable(true);
     this.attackComboStep = 3; // Next J chains directly into Step 4 藏劍式
     this.attackComboWindowUntil = now + 950;
+    this.dodgeCounterWindowUntil = now + 1150;
 
     ctx.playHeroAnim(ctx.hasHeroAnim('atk3') ? 'atk3' : 'attack', 0);
     ctx.soundMgr.playParry();
@@ -211,97 +237,300 @@ export class QingxiaoController implements CharacterController {
   }
 
   public onSkill1(ctx: CharacterContext, now: number, onFloor: boolean): void {
-    if (now < ctx.s1ReadyAt) return;
-    ctx.autoFaceNearestEnemy();
-    ctx.setS1ReadyAt(now + ctx.s1CooldownMs);
-    ctx.setAttacking(true);
-    ctx.setDashing(true);
-    ctx.resetGhostTimer();
-
     const inImmortal = now < this.spiritActiveUntil;
-    const isLingXiao =
-      !onFloor ||
+
+    // Variant 3: Mid-air Skill 1 -> 空斬・弦劍三段 (空三, independent 0.8s CD)
+    if (!onFloor) {
+      if (now < this.s1AirReadyAt) return;
+      this.s1AirReadyAt = now + 800;
+      this.activeSkill1Timeline?.cancel();
+      ctx.autoFaceNearestEnemy();
+      ctx.setAttacking(true);
+      ctx.setDashing(false);
+      this.afterJudgementA4Until = 0;
+      this.dodgeCounterWindowUntil = 0;
+
+      this.activeSkill1Timeline = runSkillTimeline(
+        ctx.scene,
+        [
+          {
+            atMs: 0,
+            label: 'air3_start',
+            run: () => {
+              ctx.playHeroAnim(ctx.hasHeroAnim('atk3') ? 'atk3' : 'attack', 0);
+              ctx.grantInvul(140);
+              ctx.setLowGravityUntil(0);
+              ctx.startAfterimageTrail(240, 48, inImmortal ? 0x7dd3fc : 0x5eead4, 0.42);
+              ctx.playerBody.setVelocity(ctx.facing * 210, 460);
+              ctx.soundMgr.playSlash(3);
+              ctx.emitBanner('浮聲一剎・空斬三段');
+            },
+          },
+          {
+            atMs: 95,
+            label: 'air3_hit',
+            run: () => {
+              this.spawnJadeInkSlash(ctx, ctx.playerX + ctx.facing * 64, ctx.playerCenterY + 6, 0x38bdf8, 1.22, -28);
+              this.spawnJadeInkSlash(ctx, ctx.playerX + ctx.facing * 64, ctx.playerCenterY + 6, 0x5eead4, 1.22, 28);
+              const hit = ctx.checkMeleeHit(175, inImmortal ? 72 : 58, 20, ctx.facing * 140, 120, 52);
+              if (hit) {
+                if (inImmortal) {
+                  this.heartSwordIntent = Math.min(100, this.heartSwordIntent + 20);
+                } else {
+                  this.swordSoul = Math.min(100, this.swordSoul + 20);
+                }
+              }
+              if (inImmortal) {
+                this.fireSpiritCompanionSword(ctx);
+              }
+            },
+          },
+          {
+            atMs: 210,
+            label: 'air3_cancel_window',
+            run: () => {
+              ctx.setAttackCancelable(true);
+              this.afterAir3A3Until = ctx.scene.time.now + 950;
+              if (ctx.playerBottomY >= ctx.groundY - 40) {
+                ctx.spawnGroundDust(ctx.playerX, ctx.groundY, 6, 56);
+              }
+            },
+          },
+          {
+            atMs: 360,
+            label: 'air3_end',
+            run: () => {
+              ctx.setAttacking(false);
+              this.activeSkill1Timeline = null;
+            },
+          },
+        ],
+        () => {
+          ctx.setAttacking(false);
+          this.activeSkill1Timeline = null;
+        }
+      );
+      return;
+    }
+
+    // Variant 2: During A2, A3, or Dodge Counter window -> 浮聲一剎・凌霄 (independent 2.5s CD)
+    const inLingXiaoWindow =
       (now <= this.attackComboWindowUntil &&
-        (this.attackComboStep === 2 || this.attackComboStep === 3));
-    const introBoost = this.introSkill1Boost && !isLingXiao;
+        (this.attackComboStep === 2 || this.attackComboStep === 3)) ||
+      now <= this.dodgeCounterWindowUntil;
+
+    if (inLingXiaoWindow) {
+      if (now < this.s1LingXiaoReadyAt) return;
+      this.s1LingXiaoReadyAt = now + 2500;
+      this.dodgeCounterWindowUntil = 0;
+      this.afterJudgementA4Until = 0;
+      this.afterAir3A3Until = 0;
+      this.activeSkill1Timeline?.cancel();
+      ctx.autoFaceNearestEnemy();
+      ctx.setAttacking(true);
+      ctx.setDashing(false);
+      let anyHit = false;
+
+      this.activeSkill1Timeline = runSkillTimeline(
+        ctx.scene,
+        [
+          {
+            atMs: 0,
+            label: 'lingxiao_launch',
+            run: () => {
+              ctx.playHeroAnim(ctx.hasHeroAnim('atk2') ? 'atk2' : 'attack', 0);
+              ctx.grantInvul(160);
+              ctx.startAfterimageTrail(280, 48, inImmortal ? 0x7dd3fc : 0x5eead4, 0.45);
+              ctx.cameraZoomTo(1.03, 140, 'Cubic.easeOut');
+              ctx.playerBody.setVelocity(ctx.facing * 240, -470);
+              ctx.setJumpCount(1);
+              ctx.setLowGravityUntil(ctx.scene.time.now + 950);
+              ctx.soundMgr.playSlash(3);
+              ctx.spawnRingVfx(ctx.playerX, ctx.playerBottomY - 12, 0x38bdf8);
+              ctx.emitBanner('浮聲一剎・凌霄');
+            },
+          },
+          {
+            atMs: 75,
+            label: 'lingxiao_hit1',
+            run: () => {
+              this.spawnJadeInkSlash(ctx, ctx.playerX + ctx.facing * 60, ctx.playerCenterY - 10, 0x38bdf8, 1.28, -38);
+              if (ctx.checkMeleeHit(180, inImmortal ? 28 : 22, 8, ctx.facing * 120, -260, 28)) {
+                anyHit = true;
+              }
+            },
+          },
+          {
+            atMs: 145,
+            label: 'lingxiao_hit2',
+            run: () => {
+              this.spawnJadeInkSlash(ctx, ctx.playerX + ctx.facing * 64, ctx.playerCenterY - 20, 0x7dd3fc, 1.34, -52);
+              if (ctx.checkMeleeHit(185, inImmortal ? 30 : 24, 8, ctx.facing * 135, -310, 32)) {
+                anyHit = true;
+              }
+            },
+          },
+          {
+            atMs: 220,
+            label: 'lingxiao_hit3',
+            run: () => {
+              this.spawnJadeInkSlash(ctx, ctx.playerX + ctx.facing * 68, ctx.playerCenterY - 26, 0x5eead4, 1.42, -22);
+              if (
+                ctx.checkMeleeHit(190, inImmortal ? 38 : 30, 10, ctx.facing * 160, -340, 58, (enemy) =>
+                  enemy.addMindLock(1)
+                )
+              ) {
+                anyHit = true;
+              }
+              if (anyHit) {
+                if (inImmortal) {
+                  this.heartSwordIntent = Math.min(100, this.heartSwordIntent + 20);
+                } else {
+                  this.swordSoul = Math.min(100, this.swordSoul + 30);
+                }
+              }
+              if (inImmortal) {
+                this.fireSpiritCompanionSword(ctx);
+              }
+            },
+          },
+          {
+            atMs: 285,
+            label: 'lingxiao_cancel_window',
+            run: () => {
+              ctx.setAttackCancelable(true);
+              ctx.cameraZoomTo(1.0, 180, 'Cubic.easeInOut');
+            },
+          },
+          {
+            atMs: 420,
+            label: 'lingxiao_end',
+            run: () => {
+              ctx.setAttacking(false);
+              this.activeSkill1Timeline = null;
+            },
+          },
+        ],
+        () => {
+          ctx.cameraZoomTo(1.0, 120);
+          ctx.setAttacking(false);
+          this.activeSkill1Timeline = null;
+        }
+      );
+      return;
+    }
+
+    // Variant 1: Ground Default -> 浮聲一剎・行罰 (6.0s CD, Row 8 skill1)
+    if (now < ctx.s1ReadyAt) return;
+    ctx.setS1ReadyAt(now + ctx.s1CooldownMs);
+    const introBoost = this.introSkill1Boost;
     this.introSkill1Boost = false;
+    this.afterAir3A3Until = 0;
+    this.activeSkill1Timeline?.cancel();
+    ctx.autoFaceNearestEnemy();
+    ctx.setAttacking(true);
+    ctx.setDashing(false);
+    let anyHit = false;
 
-    let arrayX = ctx.playerX + ctx.facing * 54;
-    let arrayY = ctx.playerCenterY - 22;
-
-    ctx.playHeroAnim(
-      'skill1',
-      0,
-      {
-        1: () => {
-          ctx.soundMgr.playSwordSummon();
-          arrayX = ctx.playerX + ctx.facing * 54;
-          arrayY = ctx.playerCenterY - 22;
-          this.spawnGoldenRuneCircle(ctx, arrayX, arrayY, 0.44, false, 360);
+    this.activeSkill1Timeline = runSkillTimeline(
+      ctx.scene,
+      [
+        {
+          atMs: 0,
+          label: 'judgement_windup',
+          run: () => {
+            ctx.playHeroAnim('skill1', 0);
+            ctx.playerBody.setVelocityX(ctx.facing * 180);
+            ctx.grantInvul(180);
+            ctx.cameraZoomTo(1.04, 160, 'Cubic.easeOut');
+            ctx.soundMgr.playSwordSummon();
+            ctx.emitBanner(introBoost ? '金聲玉振・浮聲一剎行罰！' : '浮聲一剎・行罰');
+          },
         },
-        2: () => {
-          if (isLingXiao) {
-            ctx.emitBanner('浮聲一剎・凌霄');
-            ctx.playerBody.setVelocity(ctx.facing * 420, -490);
-            ctx.setJumpCount(1);
-            ctx.setLowGravityUntil(ctx.scene.time.now + 700);
-            this.spawnJadeInkSlash(ctx, ctx.playerX + ctx.facing * 65, ctx.playerCenterY - 26, 0x22d3ee, 1.45, -35);
-            ctx.spawnRingVfx(ctx.playerX, ctx.playerBottomY - 12, 0x5eead4);
-            if (
-              ctx.checkMeleeHit(185, 68, 22, ctx.facing * 160, -340, 60, (enemy) =>
-                enemy.addMindLock(1)
-              ) &&
-              !inImmortal
-            ) {
-              this.swordSoul = Math.min(100, this.swordSoul + 30);
+        {
+          atMs: 110,
+          label: 'judgement_guqin_hit1',
+          run: () => {
+            this.spawnGuqinStringsVfx(ctx, ctx.playerX + ctx.facing * 52, ctx.playerCenterY - 10);
+            ctx.spawnRingVfx(ctx.playerX + ctx.facing * 64, ctx.playerCenterY - 6, 0x38bdf8);
+            if (ctx.checkMeleeHit(190, introBoost ? 34 : 26, 9, ctx.facing * 90, -40, 28)) {
+              anyHit = true;
             }
-          } else {
-            ctx.emitBanner(introBoost ? '變奏共鳴・浮聲一剎行罰！' : '浮聲一剎・行罰');
-            ctx.playerBody.setVelocityX(ctx.facing * 500);
-            this.spawnGuqinStringsVfx(ctx, ctx.playerX + ctx.facing * 60, ctx.playerCenterY);
-            ctx.spawnRingVfx(ctx.playerX + ctx.facing * 85, ctx.playerCenterY, 0x38bdf8);
-            const hit = ctx.checkMeleeHit(195, introBoost ? 78 : 62, 22, ctx.facing * 200, -90, 55, (enemy) =>
-              enemy.addMindLock(1)
+          },
+        },
+        {
+          atMs: 245,
+          label: 'judgement_cleave_hit2',
+          run: () => {
+            ctx.playerBody.setVelocityX(0);
+            ctx.soundMgr.playSlash(4);
+            this.spawnJadeInkSlash(
+              ctx,
+              ctx.playerX + ctx.facing * 78,
+              ctx.playerCenterY - 4,
+              introBoost ? 0xfef08a : 0x5eead4,
+              1.38,
+              18
             );
-            if (!inImmortal) {
-              const gain = hit ? (introBoost ? 75 : 45) : introBoost ? 30 : 0;
-              if (gain > 0) this.qinHeart = Math.min(100, this.qinHeart + gain);
+            ctx.spawnRingVfx(ctx.playerX + ctx.facing * 88, ctx.groundY - 14, 0x7dd3fc, 1.45);
+            ctx.spawnGroundDust(ctx.playerX + ctx.facing * 75, ctx.groundY, 8, 70);
+            if (
+              ctx.checkMeleeHit(205, introBoost ? 82 : 64, 22, ctx.facing * 170, -85, 65, (enemy) =>
+                enemy.addMindLock(1)
+              )
+            ) {
+              anyHit = true;
             }
-          }
 
-          const offsets = [
-            { ox: 0, oy: -28, delay: 0 },
-            { ox: 18, oy: 0, delay: 75 },
-            { ox: -12, oy: 24, delay: 150 },
-          ];
-          for (const o of offsets) {
-            ctx.scene.time.delayedCall(o.delay, () => {
-              if (!ctx.scene.scene.isActive()) return;
-              ctx.soundMgr.playSlash(2);
+            if (!inImmortal) {
+              const gain = anyHit ? (introBoost ? 75 : 45) : introBoost ? 30 : 0;
+              if (gain > 0) this.qinHeart = Math.min(100, this.qinHeart + gain);
+              this.afterJudgementA4Until = ctx.scene.time.now + 950;
+            } else {
+              if (anyHit) {
+                this.heartSwordIntent = Math.min(100, this.heartSwordIntent + 20);
+              }
               this.spawnFlyingSword(
                 ctx,
-                arrayX + o.ox * ctx.facing,
-                arrayY + o.oy,
-                ctx.facing * 600,
-                0,
-                inImmortal,
-                42,
+                ctx.playerX + ctx.facing * 44,
+                ctx.playerCenterY - 14,
+                ctx.facing * 700,
+                -40,
+                true,
+                48,
                 12,
-                35,
-                0x7dd3fc,
-                0.32
+                32,
+                0xffffff,
+                0.34
               );
-            });
-          }
+              this.fireSpiritCompanionSword(ctx);
+            }
+          },
         },
-        3: () => {
-          ctx.setDashing(false);
-          ctx.playerBody.setVelocityX(0);
+        {
+          atMs: 440,
+          label: 'judgement_sheathe_cancel',
+          run: () => {
+            ctx.setAttackCancelable(true);
+            ctx.cameraZoomTo(1.0, 180, 'Cubic.easeInOut');
+          },
         },
-      },
+        {
+          atMs: 615,
+          label: 'judgement_end',
+          run: () => {
+            ctx.setAttacking(false);
+            this.activeSkill1Timeline = null;
+          },
+        },
+      ],
       () => {
-        ctx.setDashing(false);
+        if (!ctx.isDashing) {
+          ctx.playerBody.setVelocityX(0);
+        }
+        ctx.cameraZoomTo(1.0, 120);
         ctx.setAttacking(false);
+        this.activeSkill1Timeline = null;
       }
     );
   }
@@ -323,6 +552,8 @@ export class QingxiaoController implements CharacterController {
   }
 
   public onUltimate(ctx: CharacterContext, now: number): void {
+    this.activeSkill1Timeline?.cancel();
+    this.activeSkill1Timeline = null;
     this.activeUltTimeline?.cancel();
     ctx.autoFaceNearestEnemy(1400);
     ctx.consumeEnergy(ctx.maxEnergy);
@@ -497,12 +728,11 @@ export class QingxiaoController implements CharacterController {
 
                 const preview = ctx.scene.add
                   .image(sx - pullBackX, sy - pullBackY, 'vfx_qingxiao_sword')
-                  .setBlendMode(Phaser.BlendModes.ADD)
+                  .setBlendMode(Phaser.BlendModes.NORMAL)
                   .setDepth(8)
                   .setAlpha(0)
                   .setScale(slot.s * 0.35)
                   .setRotation(aimAngle);
-                if (slot.gold) preview.setTint(0xfef08a);
 
                 ctx.scene.tweens.add({
                   targets: preview,
@@ -548,7 +778,7 @@ export class QingxiaoController implements CharacterController {
                   34,
                   9,
                   16,
-                  entry.gold ? 0xfef08a : 0xffffff,
+                  0xffffff,
                   entry.scale
                 );
               });
@@ -664,13 +894,41 @@ export class QingxiaoController implements CharacterController {
     const themeColor = hexToNumber(ctx.config.hud.themeColor);
     const accentColor = hexToNumber(ctx.config.hud.accentColor);
     const s1RemainMs = Math.max(0, ctx.s1ReadyAt - now);
+    const s1LingXiaoRemainMs = Math.max(0, this.s1LingXiaoReadyAt - now);
+    const s1AirRemainMs = Math.max(0, this.s1AirReadyAt - now);
     const spiritRemainMs = Math.max(0, this.spiritActiveUntil - now);
     const inImmortal = spiritRemainMs > 0;
     const dualReady = this.qinHeart >= 100 && this.swordSoul >= 100;
+    const onFloor = ctx.playerBody.blocked.down || ctx.playerBody.touching.down;
     const inLingXiaoWindow =
-      now <= this.attackComboWindowUntil &&
-      (this.attackComboStep === 2 || this.attackComboStep === 3);
-    const skill1JudgementMode = this.introSkill1Boost || inLingXiaoWindow;
+      onFloor &&
+      ((now <= this.attackComboWindowUntil &&
+        (this.attackComboStep === 2 || this.attackComboStep === 3)) ||
+        now <= this.dodgeCounterWindowUntil);
+
+    let skill1Label = '行罰';
+    let skill1SubText =
+      s1RemainMs > 0 ? `${(s1RemainMs / 1000).toFixed(1)}s` : this.introSkill1Boost ? '金聲!' : '';
+    let skill1Highlight = this.introSkill1Boost && s1RemainMs <= 0;
+    let skill1Icon: CharacterHudSlice['buttons']['skill1Icon'] = this.introSkill1Boost
+      ? 'qx_skill1_judgement'
+      : 'qx_skill1_base';
+    let skill1GlowColor = this.introSkill1Boost ? 0xfacc15 : 0x10b981;
+
+    if (!onFloor) {
+      skill1Label = '空三';
+      skill1SubText = s1AirRemainMs > 0 ? `${(s1AirRemainMs / 1000).toFixed(1)}s` : '下斬';
+      skill1Highlight = s1AirRemainMs <= 0;
+      skill1Icon = 'qx_skill1_judgement';
+      skill1GlowColor = 0x38bdf8;
+    } else if (inLingXiaoWindow) {
+      skill1Label = '凌霄';
+      skill1SubText =
+        s1LingXiaoRemainMs > 0 ? `${(s1LingXiaoRemainMs / 1000).toFixed(1)}s` : '升空';
+      skill1Highlight = s1LingXiaoRemainMs <= 0;
+      skill1Icon = 'qx_skill1_judgement';
+      skill1GlowColor = 0x22d3ee;
+    }
 
     return {
       themeColor,
@@ -731,11 +989,11 @@ export class QingxiaoController implements CharacterController {
         dashIcon: 'qx_dash',
         jumpLabel: ctx.config.hud.jumpLabel,
         jumpIcon: 'qx_jump',
-        skill1Label: ctx.config.hud.skill1Label,
-        skill1SubText: s1RemainMs > 0 ? `${(s1RemainMs / 1000).toFixed(1)}s` : '',
-        skill1Highlight: skill1JudgementMode && s1RemainMs <= 0,
-        skill1Icon: skill1JudgementMode ? 'qx_skill1_judgement' : 'qx_skill1_base',
-        skill1GlowColor: 0x10b981,
+        skill1Label,
+        skill1SubText,
+        skill1Highlight,
+        skill1Icon,
+        skill1GlowColor,
         skill2Label: inImmortal ? ctx.config.hud.skill2ActiveLabel : ctx.config.hud.skill2Label,
         skill2SubText: inImmortal
           ? this.heartSwordIntent >= 100
@@ -758,19 +1016,30 @@ export class QingxiaoController implements CharacterController {
   // ==================== Private Qingxiao Combat Helpers ====================
 
   private performGroundAttack(ctx: CharacterContext, now: number): void {
+    this.activeSkill1Timeline?.cancel();
+    this.activeSkill1Timeline = null;
     ctx.autoFaceNearestEnemy();
     ctx.setAttacking(true);
 
-    if (now > this.attackComboWindowUntil) {
-      this.attackComboStep = 0;
+    const inImmortal = now < this.spiritActiveUntil;
+    this.dodgeCounterWindowUntil = 0;
+    if (!inImmortal && now <= this.afterJudgementA4Until) {
+      this.afterJudgementA4Until = 0;
+      this.attackComboStep = 4;
+    } else if (now <= this.afterAir3A3Until) {
+      this.afterAir3A3Until = 0;
+      this.attackComboStep = 3;
+    } else {
+      if (now > this.attackComboWindowUntil) {
+        this.attackComboStep = 0;
+      }
+      this.attackComboStep = (this.attackComboStep % 4) + 1;
     }
-    this.attackComboStep = (this.attackComboStep % 4) + 1;
     this.attackComboWindowUntil = now + 950;
 
     const step = this.attackComboStep;
     const isHiddenSword = step === 1 || step === 4;
     const isFinisher = step === 4;
-    const inImmortal = now < this.spiritActiveUntil;
 
     if (step === 1) {
       ctx.playerBody.setVelocityX(ctx.facing * 40);
@@ -812,8 +1081,8 @@ export class QingxiaoController implements CharacterController {
               24,
               6,
               25,
-              0x7dd3fc,
-              0.26
+              0xffffff,
+              0.3
             );
           } else if (step === 2) {
             this.spawnJadeInkSlash(ctx, ctx.playerX + ctx.facing * 68, ctx.playerCenterY, 0x5eead4, 1.05, -14);
@@ -834,8 +1103,8 @@ export class QingxiaoController implements CharacterController {
                 32,
                 10,
                 25,
-                0x7dd3fc,
-                0.3
+                0xffffff,
+                0.34
               );
             }
           }
@@ -881,6 +1150,8 @@ export class QingxiaoController implements CharacterController {
   }
 
   private performAerialAttack(ctx: CharacterContext, now: number): void {
+    this.activeSkill1Timeline?.cancel();
+    this.activeSkill1Timeline = null;
     ctx.autoFaceNearestEnemy();
     ctx.setAttacking(true);
     ctx.setLowGravityUntil(now + 460);
@@ -917,8 +1188,8 @@ export class QingxiaoController implements CharacterController {
               dmg,
               tough,
               42,
-              0x7dd3fc,
-              0.28,
+              0xffffff,
+              0.32,
               () => {
                 if (ctx.scene.scene.isActive() && ctx.scene.time.now < this.spiritActiveUntil) {
                   this.heartSwordIntent = Math.min(100, this.heartSwordIntent + 20);
@@ -956,6 +1227,8 @@ export class QingxiaoController implements CharacterController {
   }
 
   private performSkill2(ctx: CharacterContext, now: number): void {
+    this.activeSkill1Timeline?.cancel();
+    this.activeSkill1Timeline = null;
     ctx.autoFaceNearestEnemy(1400);
     this.qinHeart = 0;
     this.swordSoul = 0;
@@ -1025,6 +1298,8 @@ export class QingxiaoController implements CharacterController {
 
   private performTianJunFinisher(ctx: CharacterContext): void {
     if (this.playingTianJunFinisher) return;
+    this.activeSkill1Timeline?.cancel();
+    this.activeSkill1Timeline = null;
     ctx.autoFaceNearestEnemy(1400);
     const now = ctx.scene.time.now;
     this.spiritActiveUntil = 0;
@@ -1075,13 +1350,12 @@ export class QingxiaoController implements CharacterController {
       oy: number;
       vx: number;
       vy: number;
-      tint: number;
     }> = [
-      { delay: 110, ox: -36, oy: -42, vx: -180, vy: -320, tint: 0x5eead4 },
-      { delay: 185, ox: -8, oy: -64, vx: 220, vy: -380, tint: 0x7dd3fc },
-      { delay: 260, ox: 28, oy: -48, vx: 420, vy: -240, tint: 0xfef08a },
-      { delay: 335, ox: 42, oy: -18, vx: 480, vy: -110, tint: 0x5eead4 },
-      { delay: 410, ox: 18, oy: 10, vx: 380, vy: -60, tint: 0x7dd3fc },
+      { delay: 110, ox: -36, oy: -42, vx: -180, vy: -320 },
+      { delay: 185, ox: -8, oy: -64, vx: 220, vy: -380 },
+      { delay: 260, ox: 28, oy: -48, vx: 420, vy: -240 },
+      { delay: 335, ox: 42, oy: -18, vx: 480, vy: -110 },
+      { delay: 410, ox: 18, oy: 10, vx: 380, vy: -60 },
     ];
     for (const swordSpec of homingBarrage) {
       ctx.scene.time.delayedCall(swordSpec.delay, () => {
@@ -1097,8 +1371,8 @@ export class QingxiaoController implements CharacterController {
           Math.round(24 * tqMult),
           7,
           18,
-          swordSpec.tint,
-          0.3
+          0xffffff,
+          0.32
         );
       });
     }
@@ -1187,10 +1461,9 @@ export class QingxiaoController implements CharacterController {
     if (this.spiritOrb) return;
     this.spiritRingBack = ctx.scene.add
       .image(ctx.playerX, ctx.playerCenterY, 'vfx_qingxiao_rune_ring')
-      .setScale(0.32)
-      .setAlpha(0.3)
-      .setTint(0x5eead4)
-      .setBlendMode(Phaser.BlendModes.ADD)
+      .setScale(0.34)
+      .setAlpha(0.46)
+      .setBlendMode(Phaser.BlendModes.NORMAL)
       .setDepth(8.8);
 
     const container = ctx.scene.add.container(ctx.playerX, ctx.playerCenterY);
@@ -1200,10 +1473,9 @@ export class QingxiaoController implements CharacterController {
     for (let i = 0; i < 3; i++) {
       const blade = ctx.scene.add
         .image(0, 0, 'vfx_qingxiao_sword')
-        .setScale(0.15)
-        .setAlpha(0.88)
-        .setTint(i === 0 ? 0xfef08a : 0xbae6fd)
-        .setBlendMode(Phaser.BlendModes.ADD);
+        .setScale(0.18)
+        .setAlpha(0.92)
+        .setBlendMode(Phaser.BlendModes.NORMAL);
       container.add(blade);
       this.spiritBlades.push(blade);
     }
@@ -1285,7 +1557,7 @@ export class QingxiaoController implements CharacterController {
       this.spiritRingBack
         .setPosition(ctx.playerX, ctx.playerCenterY - 4)
         .setAngle(this.spiritRingBack.angle + delta * 0.055)
-        .setAlpha(0.28 + Math.sin(this.spiritBobPhase * 1.4) * 0.06);
+        .setAlpha(0.42 + Math.sin(this.spiritBobPhase * 1.4) * 0.08);
     }
 
     this.spiritOrb.setPosition(ctx.playerX, ctx.playerCenterY - 6);
@@ -1301,7 +1573,7 @@ export class QingxiaoController implements CharacterController {
 
   private fireSpiritCompanionSword(ctx: CharacterContext): void {
     if (!this.spiritOrb) return;
-    ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY, 0x5eead4);
+    ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY, 0x38bdf8);
     const yOffsets = [-22, 18];
     yOffsets.forEach((yo, idx) => {
       ctx.scene.time.delayedCall(idx * 65, () => {
@@ -1317,7 +1589,7 @@ export class QingxiaoController implements CharacterController {
           8,
           20,
           0xffffff,
-          0.26
+          0.3
         );
       });
     });
@@ -1348,10 +1620,11 @@ export class QingxiaoController implements CharacterController {
       toughnessDamage,
       hitstopMs,
       tint,
+      blendMode: Phaser.BlendModes.NORMAL,
       scale,
       lifeMs: 1100,
-      impactRingColor: 0x5eead4,
-      hitRingColor: 0x99f6e4,
+      impactRingColor: 0x38bdf8,
+      hitRingColor: 0x7dd3fc,
       onHit,
     });
   }
@@ -1422,8 +1695,8 @@ export class QingxiaoController implements CharacterController {
     const sword = ctx.scene.add
       .image(eruptX, ctx.groundY + 10, texKey)
       .setOrigin(0.5, 0.0)
-      .setScale(0.76, 0.86)
-      .setBlendMode(Phaser.BlendModes.ADD)
+      .setScale(0.78, 0.88)
+      .setBlendMode(Phaser.BlendModes.NORMAL)
       .setDepth(18);
 
     const updateGroundCrop = () => {
@@ -1436,11 +1709,11 @@ export class QingxiaoController implements CharacterController {
     };
     updateGroundCrop();
 
-    // 4 sky-piercing cyan-white vertical light beams matching IMG_5829.png
-    const beamOffsets = [-34, -10, 12, 36];
+    // 4 sky-piercing cyan-white vertical light beams matching reference screenshot
+    const beamOffsets = [-30, -9, 11, 32];
     beamOffsets.forEach((bx, idx) => {
       const beam = ctx.scene.add
-        .rectangle(eruptX + bx, ctx.groundY, idx === 1 || idx === 2 ? 12 : 6, 720, 0xbae6fd, 0.72)
+        .rectangle(eruptX + bx, ctx.groundY, idx === 1 || idx === 2 ? 8 : 4, 720, 0xbae6fd, 0.52)
         .setOrigin(0.5, 1.0)
         .setBlendMode(Phaser.BlendModes.ADD)
         .setDepth(17)
@@ -1456,17 +1729,20 @@ export class QingxiaoController implements CharacterController {
       });
     });
 
-    // 2 helical golden-cyan energy ribbon arcs wrapping the erupting pillar
-    const arcGfx = ctx.scene.add.graphics({ x: eruptX, y: ctx.groundY }).setBlendMode(Phaser.BlendModes.ADD).setDepth(19);
+    // 2 hair-thin helical celestial ribbon arcs wrapping the erupting sapphire blade
+    const arcGfx = ctx.scene.add
+      .graphics({ x: eruptX, y: ctx.groundY })
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(19);
     for (let s = 0; s < 2; s++) {
       const dir = s === 0 ? 1 : -1;
-      arcGfx.lineStyle(3.2, s === 0 ? 0xfef08a : 0x5eead4, 0.92);
+      arcGfx.lineStyle(1.8, s === 0 ? 0xfef08a : 0x7dd3fc, 0.88);
       arcGfx.beginPath();
       arcGfx.moveTo(-110 * dir, 0);
       for (let i = 1; i <= 12; i++) {
         const t = i / 12;
         const ax = Math.sin(t * Math.PI * 1.65) * 96 * dir;
-        const ay = -t * 430;
+        const ay = -t * 450;
         arcGfx.lineTo(ax, ay);
       }
       arcGfx.strokePath();
@@ -1482,7 +1758,7 @@ export class QingxiaoController implements CharacterController {
 
     ctx.scene.tweens.add({
       targets: sword,
-      y: ctx.groundY - 460,
+      y: ctx.groundY - 500,
       scaleX: 0.88,
       scaleY: 0.9,
       duration: 150,
@@ -1528,7 +1804,7 @@ export class QingxiaoController implements CharacterController {
       .image(startX, startY, 'vfx_qingxiao_giant_sword')
       .setOrigin(0.5, 1.0)
       .setScale(0.9)
-      .setBlendMode(Phaser.BlendModes.ADD)
+      .setBlendMode(Phaser.BlendModes.NORMAL)
       .setDepth(18);
 
     const angle = Math.atan2(endY - startY, endX - startX) - Math.PI / 2;
@@ -1572,7 +1848,7 @@ export class QingxiaoController implements CharacterController {
     squashed = true,
     holdMs = 480,
     depth?: number,
-    peakAlpha = 0.9
+    peakAlpha = 0.92
   ): void {
     const resolvedDepth = depth ?? (squashed ? 8 : 15);
     const container = ctx.scene.add
@@ -1583,11 +1859,15 @@ export class QingxiaoController implements CharacterController {
 
     const ring = ctx.scene.add
       .image(0, 0, 'vfx_qingxiao_rune_ring')
-      .setBlendMode(Phaser.BlendModes.ADD);
-    container.add(ring);
+      .setBlendMode(Phaser.BlendModes.NORMAL);
+    const ringGlow = ctx.scene.add
+      .image(0, 0, 'vfx_qingxiao_rune_ring')
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setAlpha(0.22);
+    container.add([ring, ringGlow]);
 
     ctx.scene.tweens.add({
-      targets: ring,
+      targets: [ring, ringGlow],
       angle: 110,
       duration: Math.max(660, holdMs + 420),
       ease: 'Linear',
@@ -1625,7 +1905,7 @@ export class QingxiaoController implements CharacterController {
         if (!ctx.scene.scene.isActive()) return;
         for (let i = 0; i < 5; i++) {
           const xOff = Phaser.Math.Between(-88, 88);
-          const color = i % 2 === 0 ? 0xfef08a : 0x5eead4;
+          const color = i === 0 ? 0xfef08a : i % 2 === 0 ? 0x38bdf8 : 0x7dd3fc;
           const len = Phaser.Math.Between(42, 78);
           const wid = Phaser.Math.Between(3, 6);
           const needle = ctx.scene.add
@@ -1682,8 +1962,8 @@ export class QingxiaoController implements CharacterController {
         }
 
         const windRing = ctx.scene.add
-          .ellipse(x, groundY - 18, 175, 34, 0x5eead4, 0)
-          .setStrokeStyle(3, w % 2 === 0 ? 0x5eead4 : 0xfef08a, 0.85)
+          .ellipse(x, groundY - 18, 175, 34, 0x38bdf8, 0)
+          .setStrokeStyle(3, w % 2 === 0 ? 0x38bdf8 : 0x7dd3fc, 0.85)
           .setBlendMode(Phaser.BlendModes.ADD)
           .setDepth(20);
 

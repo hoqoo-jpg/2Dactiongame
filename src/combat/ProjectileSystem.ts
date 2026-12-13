@@ -28,7 +28,7 @@ export class ProjectileSystem {
   public spawn(spec: ProjectileSpec): void {
     const gfx = this.scene.add
       .image(spec.x, spec.y, spec.textureKey)
-      .setBlendMode(Phaser.BlendModes.ADD)
+      .setBlendMode(spec.blendMode ?? Phaser.BlendModes.ADD)
       .setDepth(spec.depth ?? 16)
       .setScale(spec.scale ?? 0.3);
 
