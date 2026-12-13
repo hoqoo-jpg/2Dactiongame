@@ -1,15 +1,15 @@
 import Phaser from 'phaser';
 
-export const FONT_UI = '"Chakra Petch", "Noto Sans TC", "PingFang TC", -apple-system, system-ui, sans-serif';
+export const FONT_UI = '"Noto Sans TC", "PingFang TC", -apple-system, system-ui, sans-serif';
 export const FONT_TITLE = '"Noto Serif TC", "Noto Sans TC", "PingFang TC", serif';
-export const FONT_DISPLAY = '"Chakra Petch", "Noto Serif TC", "PingFang TC", sans-serif';
+export const FONT_DISPLAY = '"Chakra Petch", "Noto Sans TC", "PingFang TC", sans-serif';
 export const FONT_MONO = '"Chakra Petch", "Noto Sans TC", "PingFang TC", ui-monospace, monospace';
 
 const FONT_WARM_FACES = [
   '700 20px "Noto Serif TC"',
   '900 32px "Noto Serif TC"',
-  '500 14px "Noto Sans TC"',
-  '700 16px "Noto Sans TC"',
+  '500 16px "Noto Sans TC"',
+  '700 18px "Noto Sans TC"',
   '700 18px "Chakra Petch"',
   'italic 700 28px "Chakra Petch"',
 ] as const;

@@ -152,7 +152,7 @@ export class ResultScene extends Phaser.Scene {
         `${report.stageTitle}  ·  完成 ${t.wavesCleared}/${t.totalWaves} 波次`,
         {
           fontFamily: FONT_UI,
-          fontSize: '13px',
+          fontSize: '15px',
           color: FUSION_COLORS.textCyan,
         }
       )
@@ -196,7 +196,7 @@ export class ResultScene extends Phaser.Scene {
     const campCaption = this.add
       .text(-330, 304, '《星軌中繼站 · 共鳴茶歇》  特調飲料與狀態整補中', {
         fontFamily: FONT_TITLE,
-        fontSize: '13px',
+        fontSize: '15px',
         fontStyle: 'bold',
         color: FUSION_COLORS.textGold,
       })
@@ -244,7 +244,7 @@ export class ResultScene extends Phaser.Scene {
       const kTxt = this.add
         .text(px + 60, st.y - 12, st.k, {
           fontFamily: FONT_UI,
-          fontSize: '12px',
+          fontSize: '14px',
           color: FUSION_COLORS.textMuted,
         })
         .setOrigin(0, 0.5);
@@ -272,7 +272,7 @@ export class ResultScene extends Phaser.Scene {
     const multBadge = this.add
       .text(px + 266, 6, `連戰倍率 ×${multStr}`, {
         fontFamily: FONT_MONO,
-        fontSize: '13px',
+        fontSize: '15px',
         fontStyle: 'bold',
         color: FUSION_COLORS.textGold,
         backgroundColor: '#1f2937',
@@ -314,7 +314,7 @@ export class ResultScene extends Phaser.Scene {
       const nameTxt = this.add
         .text(dx, dy + 19, drop.name, {
           fontFamily: FONT_UI,
-          fontSize: '13px',
+          fontSize: '15px',
           fontStyle: 'bold',
           color: '#f8fafc',
         })
@@ -322,7 +322,7 @@ export class ResultScene extends Phaser.Scene {
       const tagTxt = this.add
         .text(dx, dy + 40, drop.tag, {
           fontFamily: FONT_UI,
-          fontSize: '11px',
+          fontSize: '13px',
           color: FUSION_COLORS.textCyan,
         })
         .setOrigin(0.5);
@@ -414,7 +414,7 @@ export class ResultScene extends Phaser.Scene {
       const tag = this.add
         .text(bx, by - 36, brew.factionTag, {
           fontFamily: FONT_MONO,
-          fontSize: '11px',
+          fontSize: '13px',
           fontStyle: 'bold',
           color: '#0f172a',
           backgroundColor: `#${brew.accentColor.toString(16).padStart(6, '0')}`,
@@ -432,7 +432,7 @@ export class ResultScene extends Phaser.Scene {
       const desc = this.add
         .text(bx, by + 34, brew.desc, {
           fontFamily: FONT_UI,
-          fontSize: '13px',
+          fontSize: '15px',
           color: '#cbd5e1',
           wordWrap: { width: 296, useAdvancedWrap: true },
           align: 'center',

@@ -25,6 +25,7 @@ interface ActionButtonRef {
 
 export class HUDScene extends Phaser.Scene {
   private topLeftPanelGfx!: Phaser.GameObjects.Graphics;
+  private hudChromeGfx!: Phaser.GameObjects.Graphics;
   private avatarRingOuter!: Phaser.GameObjects.Arc;
   private avatarRingInner!: Phaser.GameObjects.Arc;
   private avatarBg!: Phaser.GameObjects.Arc;
@@ -58,7 +59,7 @@ export class HUDScene extends Phaser.Scene {
   private activeBuffBadge!: Phaser.GameObjects.Text;
 
   // Right-edge thumb Tag-Switch card + standby circular portrait + micro HP bar
-  private switchBtnBg!: Phaser.GameObjects.Rectangle;
+  private switchBtnBg!: Phaser.GameObjects.Zone;
   private switchAvatarBg!: Phaser.GameObjects.Arc;
   private switchAvatarRing!: Phaser.GameObjects.Arc;
   private switchAvatarImg!: Phaser.GameObjects.Image;
@@ -69,6 +70,8 @@ export class HUDScene extends Phaser.Scene {
   private switchBtnSub!: Phaser.GameObjects.Text;
   private switchHpBg!: Phaser.GameObjects.Rectangle;
   private switchHpFill!: Phaser.GameObjects.Rectangle;
+  private lastSwitchThemeColor = 0xfb7185;
+  private lastSwitchReady = true;
 
   private comboText!: Phaser.GameObjects.Text;
   private controlsHint!: Phaser.GameObjects.Text;
@@ -81,21 +84,21 @@ export class HUDScene extends Phaser.Scene {
   private pkLeftText!: Phaser.GameObjects.Text;
   private pkRightText!: Phaser.GameObjects.Text;
 
-  // Top-right mobile compact wave status + test drawer + pause/manual button
-  private wavePillBg!: Phaser.GameObjects.Rectangle;
+  // Top-right mobile compact wave pill + subtle test toggle + pause/manual button
+  private wavePillBg!: Phaser.GameObjects.Zone;
   private wavePillTitle!: Phaser.GameObjects.Text;
   private wavePillSub!: Phaser.GameObjects.Text;
-  private testBtnBg!: Phaser.GameObjects.Rectangle;
+  private testBtnBg!: Phaser.GameObjects.Zone;
   private testBtnLabel!: Phaser.GameObjects.Text;
-  private pauseBtnBg!: Phaser.GameObjects.Rectangle;
+  private pauseBtnBg!: Phaser.GameObjects.Zone;
   private pauseBtnLabel!: Phaser.GameObjects.Text;
   private testDrawer!: MobileTestDrawer;
   private manualModal!: CombatManualModal;
+  private lastTestHasCheat = false;
 
   private joyBase!: Phaser.GameObjects.Arc;
+  private joyInnerRing!: Phaser.GameObjects.Arc;
   private joyThumb!: Phaser.GameObjects.Arc;
-  private joyLeftHint!: Phaser.GameObjects.Text;
-  private joyRightHint!: Phaser.GameObjects.Text;
   private leftZone!: Phaser.GameObjects.Zone;
   private joyPointerId: number | null = null;
   private joyDefaultX = 160;
@@ -112,6 +115,8 @@ export class HUDScene extends Phaser.Scene {
   private customGaugeGfx!: Phaser.GameObjects.Graphics;
   private resAnchorX = 96;
   private resAnchorY = 98;
+  private cachedW = 1280;
+  private cachedH = 720;
 
   constructor() {
     super('HUDScene');
@@ -126,80 +131,85 @@ export class HUDScene extends Phaser.Scene {
     this.joyPointerId = null;
 
     this.topLeftPanelGfx = this.add.graphics().setDepth(-1);
+    this.hudChromeGfx = this.add.graphics().setDepth(-1);
     this.customGaugeGfx = this.add.graphics().setDepth(2);
     this.counterArcGfx = this.add.graphics().setDepth(15);
     this.dashArcGfx = this.add.graphics().setDepth(15);
 
-    // Top-Left Circular Portrait (54px diameter) + WuWa x HSR double frame
-    this.avatarBg = this.add.circle(58, 52, 27, 0x0b1224, 0.95);
-    this.avatarImg = this.add.image(58, 52, 'portrait_qingxiao').setDisplaySize(60, 60);
+    // Top-Left Circular Portrait (68px diameter, matching stage1_battle_design_v2)
+    this.avatarBg = this.add.circle(64, 54, 34, 0x0a1324, 0.88);
+    this.avatarImg = this.add.image(64, 54, 'portrait_qingxiao').setDisplaySize(72, 72);
     this.avatarMaskGfx = this.make.graphics({});
     this.avatarMaskGfx.fillStyle(0xffffff);
-    this.avatarMaskGfx.fillCircle(58, 52, 25);
+    this.avatarMaskGfx.fillCircle(64, 54, 31);
     this.avatarMask = this.avatarMaskGfx.createGeometryMask();
     this.avatarImg.setMask(this.avatarMask);
-    this.avatarRingOuter = this.add.circle(58, 52, 28, 0x000000, 0).setStrokeStyle(2.4, 0x38f2d1, 0.96);
-    this.avatarRingInner = this.add.circle(58, 52, 25, 0x000000, 0).setStrokeStyle(1.2, 0xe8c77b, 0.72);
+    this.avatarRingOuter = this.add.circle(64, 54, 35, 0x000000, 0).setStrokeStyle(2.2, 0xe2f1ff, 0.92);
+    this.avatarRingInner = this.add.circle(64, 54, 31.5, 0x000000, 0).setStrokeStyle(1.3, 0x5eead4, 0.85);
 
-    // Top-left HP & ULT Energy
-    this.hpBg = this.add.rectangle(180, 38, 248, 15, 0x0b0d14, 0.88).setStrokeStyle(1.8, 0x475569);
-    this.hpFill = this.add.rectangle(32, 38, 244, 11, 0x38f2d1).setOrigin(0, 0.5);
-    this.hpText = this.add.text(36, 16, '清宵  HP 1000 / 1000', {
-      fontFamily: FONT_TITLE,
-      fontSize: '15px',
-      fontStyle: 'bold',
-      color: '#f4f1ea',
-      stroke: '#04070f',
-      strokeThickness: 3,
-    });
+    // Top-left sleek frameless HP & ULT Energy bars
+    this.hpBg = this.add.rectangle(180, 42, 248, 12, 0x07101f, 0.72);
+    this.hpFill = this.add.rectangle(32, 42, 248, 10, 0x5eead4).setOrigin(0, 0.5);
+    this.hpText = this.add
+      .text(36, 16, '清宵  1000 / 1000', {
+        fontFamily: FONT_TITLE,
+        fontSize: '18px',
+        fontStyle: 'bold',
+        color: '#f8fdff',
+        stroke: '#06101f',
+        strokeThickness: 3,
+      })
+      .setShadow(0, 2, '#020617', 4, false, true);
 
-    this.energyBg = this.add.rectangle(160, 62, 218, 11, 0x0b0d14, 0.88).setStrokeStyle(1.8, 0x475569);
-    this.energyFill = this.add.rectangle(32, 62, 0, 7, 0xe8c77b).setOrigin(0, 0.5);
-    this.energyText = this.add.text(36, 71, '共鳴能量 45 / 100', {
-      fontFamily: FONT_MONO,
-      fontSize: '12px',
-      fontStyle: 'bold',
-      color: '#fde047',
-      stroke: '#04070f',
-      strokeThickness: 2.5,
-    });
+    this.energyBg = this.add.rectangle(160, 62, 212, 7, 0x07101f, 0.72);
+    this.energyFill = this.add.rectangle(32, 62, 0, 5, 0xe8c77b).setOrigin(0, 0.5);
+    this.energyText = this.add
+      .text(36, 70, '共鳴 45/100', {
+        fontFamily: FONT_UI,
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#f3e4bc',
+        stroke: '#06101f',
+        strokeThickness: 2.5,
+      })
+      .setShadow(0, 1, '#020617', 3, false, true);
 
-    // Dual resource bars
-    this.qinBg = this.add.rectangle(0, 0, 106, 10, 0x0b0d14, 0.88).setStrokeStyle(1.5, 0xfef08a, 0.7);
-    this.qinFill = this.add.rectangle(0, 0, 0, 6, 0xfef08a).setOrigin(0, 0.5);
+    // Dual resource bars (clean frameless tracks + readable 14px mobile labels)
+    this.qinBg = this.add.rectangle(0, 0, 108, 8, 0x07101f, 0.74);
+    this.qinFill = this.add.rectangle(0, 0, 0, 6, 0xf3e4bc).setOrigin(0, 0.5);
     this.qinText = this.add.text(0, 0, '', {
       fontFamily: FONT_UI,
-      fontSize: '12px',
+      fontSize: '14px',
       fontStyle: 'bold',
-      color: '#fef08a',
-      stroke: '#04070f',
+      color: '#f3e4bc',
+      stroke: '#06101f',
       strokeThickness: 2.5,
     });
 
-    this.soulBg = this.add.rectangle(0, 0, 106, 10, 0x0b0d14, 0.88).setStrokeStyle(1.5, 0x5eead4, 0.7);
+    this.soulBg = this.add.rectangle(0, 0, 108, 8, 0x07101f, 0.74);
     this.soulFill = this.add.rectangle(0, 0, 0, 6, 0x5eead4).setOrigin(0, 0.5);
     this.soulText = this.add.text(0, 0, '', {
       fontFamily: FONT_UI,
-      fontSize: '12px',
+      fontSize: '14px',
       fontStyle: 'bold',
-      color: '#5eead4',
-      stroke: '#04070f',
+      color: '#99f6e4',
+      stroke: '#06101f',
       strokeThickness: 2.5,
     });
 
     // Special mode gauge
     this.intentBg = this.add
-      .rectangle(0, 0, 218, 12, 0x0b0d14, 0.92)
-      .setStrokeStyle(2, 0xfef08a, 0.95)
+      .rectangle(0, 0, 224, 10, 0x07101f, 0.8)
+      .setStrokeStyle(1.4, 0xf3e4bc, 0.85)
       .setVisible(false);
     this.intentFill = this.add.rectangle(0, 0, 0, 8, 0x38bdf8).setOrigin(0, 0.5).setVisible(false);
     this.intentText = this.add
       .text(0, 0, '', {
         fontFamily: FONT_UI,
-        fontSize: '12px',
+        fontSize: '14px',
         fontStyle: 'bold',
-        color: '#fef08a',
-        stroke: '#04070f',
+        color: '#f3e4bc',
+        stroke: '#06101f',
         strokeThickness: 2.5,
       })
       .setVisible(false);
@@ -207,102 +217,96 @@ export class HUDScene extends Phaser.Scene {
     this.tianQingBadge = this.add
       .text(0, 0, '', {
         fontFamily: FONT_UI,
-        fontSize: '12px',
+        fontSize: '14px',
         fontStyle: 'bold',
-        color: '#7dd3fc',
-        backgroundColor: '#0c233a',
-        padding: { x: 6, y: 2 },
+        color: '#bae6fd',
+        backgroundColor: 'rgba(9, 25, 48, 0.84)',
+        padding: { x: 8, y: 3 },
       })
       .setVisible(false);
 
     this.outroBadge = this.add
       .text(0, 0, '', {
         fontFamily: FONT_UI,
-        fontSize: '12px',
+        fontSize: '14px',
         fontStyle: 'bold',
-        color: '#fef08a',
-        backgroundColor: '#2d1424',
-        padding: { x: 6, y: 2 },
+        color: '#fde68a',
+        backgroundColor: 'rgba(42, 18, 34, 0.84)',
+        padding: { x: 8, y: 3 },
       })
       .setVisible(false);
 
     this.activeBuffBadge = this.add
       .text(0, 0, '', {
         fontFamily: FONT_UI,
-        fontSize: '12px',
+        fontSize: '14px',
         fontStyle: 'bold',
         color: '#a7f3d0',
-        backgroundColor: '#0f2827',
-        padding: { x: 7, y: 2 },
+        backgroundColor: 'rgba(10, 34, 34, 0.84)',
+        padding: { x: 8, y: 3 },
       })
       .setVisible(false);
 
-    // Right-Edge Mobile Thumb Tag-Switch Card (180x62) + standby avatar circle
-    this.switchBtnBg = this.add
-      .rectangle(0, 0, 180, 62, 0x070d1b, 0.72)
-      .setStrokeStyle(2.2, 0xfb7185, 0.95)
-      .setInteractive({ useHandCursor: true });
-    this.switchAvatarBg = this.add.circle(0, 0, 19, 0x070b17, 0.95);
-    this.switchAvatarImg = this.add.image(0, 0, 'portrait_huohua').setDisplaySize(42, 42);
+    // Right-Edge Sleek Glass Tag-Switch Pill + Standby Circular Portrait
+    this.switchBtnBg = this.add.zone(0, 0, 192, 56).setInteractive({ useHandCursor: true });
+    this.switchAvatarBg = this.add.circle(0, 0, 23, 0x070d1b, 0.92);
+    this.switchAvatarImg = this.add.image(0, 0, 'portrait_huohua').setDisplaySize(50, 50);
     this.switchAvatarMaskGfx = this.make.graphics({});
     this.switchAvatarMaskGfx.fillStyle(0xffffff);
-    this.switchAvatarMaskGfx.fillCircle(0, 0, 18);
+    this.switchAvatarMaskGfx.fillCircle(0, 0, 21.5);
     this.switchAvatarMask = this.switchAvatarMaskGfx.createGeometryMask();
     this.switchAvatarImg.setMask(this.switchAvatarMask);
-    this.switchAvatarRing = this.add.circle(0, 0, 19, 0x000000, 0).setStrokeStyle(1.8, 0xfb7185, 0.95);
+    this.switchAvatarRing = this.add.circle(0, 0, 23, 0x000000, 0).setStrokeStyle(1.8, 0xe2f1ff, 0.9);
 
     this.switchBtnLabel = this.add
       .text(0, 0, '⇄ 切換', {
         fontFamily: FONT_TITLE,
-        fontSize: '15px',
+        fontSize: '17px',
         fontStyle: 'bold',
-        color: '#ffffff',
-        stroke: '#04070f',
+        color: '#f8fafc',
+        stroke: '#06101f',
         strokeThickness: 2.5,
       })
       .setOrigin(0.5);
     this.switchBtnSub = this.add
       .text(0, 0, 'HP 960', {
         fontFamily: FONT_MONO,
-        fontSize: '12px',
+        fontSize: '13px',
         fontStyle: 'bold',
-        color: '#fda4af',
-        stroke: '#04070f',
+        color: '#e2e8f0',
+        stroke: '#06101f',
         strokeThickness: 2,
       })
       .setOrigin(0.5);
-    this.switchHpBg = this.add.rectangle(0, 0, 108, 5, 0x090d16, 0.95);
+    this.switchHpBg = this.add.rectangle(0, 0, 108, 5, 0x091324, 0.82);
     this.switchHpFill = this.add.rectangle(0, 0, 108, 5, 0xfb7185).setOrigin(0, 0.5);
 
     this.switchBtnBg.on('pointerdown', () => {
       if (this.testDrawer.isOpen() || this.manualModal.isOpen()) return;
-      this.switchBtnBg.setScale(0.94);
       this.game.events.emit('hud:action', 'switch');
     });
-    this.switchBtnBg.on('pointerup', () => this.switchBtnBg.setScale(1));
-    this.switchBtnBg.on('pointerout', () => this.switchBtnBg.setScale(1));
 
     // Full-screen neon livestream overlay
     this.liveBorder = this.add
       .rectangle(640, 360, 1272, 712, 0x000000, 0)
-      .setStrokeStyle(6, 0xfb7185, 0.92)
+      .setStrokeStyle(5, 0xfb7185, 0.86)
       .setDepth(1)
       .setVisible(false);
     this.livePill = this.add
       .text(640, 18, '● LIVE  火星花連線中', {
-        fontFamily: FONT_DISPLAY,
-        fontSize: '14px',
-        fontStyle: 'bold italic',
+        fontFamily: FONT_UI,
+        fontSize: '15px',
+        fontStyle: 'bold',
         color: '#ffffff',
         backgroundColor: '#e11d48',
-        padding: { x: 12, y: 4 },
+        padding: { x: 14, y: 4 },
       })
       .setOrigin(0.5, 0)
       .setDepth(5)
       .setVisible(false);
     this.tweens.add({
       targets: this.livePill,
-      alpha: { from: 1, to: 0.65 },
+      alpha: { from: 1, to: 0.68 },
       duration: 550,
       yoyo: true,
       repeat: -1,
@@ -310,28 +314,28 @@ export class HUDScene extends Phaser.Scene {
     });
 
     this.pkBg = this.add
-      .rectangle(640, 56, 364, 24, 0x18181b, 0.92)
-      .setStrokeStyle(2, 0xfb7185, 0.95)
+      .rectangle(640, 56, 364, 26, 0x111827, 0.88)
+      .setStrokeStyle(1.6, 0xfb7185, 0.9)
       .setDepth(5)
       .setVisible(false);
     this.pkLeftFill = this.add
-      .rectangle(460, 56, 210, 18, 0xfb7185, 0.95)
+      .rectangle(460, 56, 210, 20, 0xfb7185, 0.92)
       .setOrigin(0, 0.5)
       .setDepth(6)
       .setVisible(false);
     this.pkRightFill = this.add
-      .rectangle(820, 56, 150, 18, 0x475569, 0.85)
+      .rectangle(820, 56, 150, 20, 0x475569, 0.82)
       .setOrigin(1, 0.5)
       .setDepth(6)
       .setVisible(false);
     this.pkLeftText = this.add
       .text(468, 56, '🔥 火星花 1200', {
-        fontFamily: FONT_DISPLAY,
-        fontSize: '12px',
-        fontStyle: 'bold italic',
+        fontFamily: FONT_UI,
+        fontSize: '14px',
+        fontStyle: 'bold',
         color: '#ffffff',
         stroke: '#881337',
-        strokeThickness: 3,
+        strokeThickness: 2.5,
       })
       .setOrigin(0, 0.5)
       .setDepth(7)
@@ -339,8 +343,8 @@ export class HUDScene extends Phaser.Scene {
     this.pkRightText = this.add
       .text(812, 56, '0 人氣 / 涼了', {
         fontFamily: FONT_UI,
-        fontSize: '11px',
-        color: '#cbd5e1',
+        fontSize: '13px',
+        color: '#e2e8f0',
       })
       .setOrigin(1, 0.5)
       .setDepth(7)
@@ -349,12 +353,13 @@ export class HUDScene extends Phaser.Scene {
     this.bannerText = this.add
       .text(640, 110, '', {
         fontFamily: FONT_TITLE,
-        fontSize: '28px',
+        fontSize: '30px',
         fontStyle: 'bold',
-        color: '#ffd166',
-        stroke: '#000000',
-        strokeThickness: 5,
+        color: '#f8fdff',
+        stroke: '#071122',
+        strokeThickness: 4,
       })
+      .setShadow(0, 3, '#020617', 8, false, true)
       .setOrigin(0.5)
       .setDepth(20)
       .setAlpha(0);
@@ -362,99 +367,83 @@ export class HUDScene extends Phaser.Scene {
     this.comboText = this.add
       .text(1080, 110, '', {
         fontFamily: FONT_DISPLAY,
-        fontSize: '34px',
+        fontSize: '42px',
         fontStyle: 'bold italic',
-        color: '#fef08a',
-        stroke: '#090d16',
-        strokeThickness: 5,
+        color: '#fff7dc',
+        stroke: '#0a1426',
+        strokeThickness: 4,
       })
+      .setShadow(0, 3, '#020617', 6, false, true)
       .setOrigin(1, 0);
 
     this.controlsHint = this.add
       .text(
         640,
         714,
-        'PC: A/D移動 | Space跳 | J攻(長按重擊) | K閃避 | U技1 | I技2 | O大招 | Q切人 | 1-5切波',
+        'A/D 移動 · Space 跳躍 · J 攻擊(長按重擊) · K 閃避 · U/I 戰技 · O 絕招 · Q 切人',
         {
           fontFamily: FONT_UI,
-          fontSize: '11px',
+          fontSize: '13px',
           color: '#cbd5e1',
-          backgroundColor: 'rgba(11,13,20,0.68)',
-          padding: { x: 10, y: 4 },
+          backgroundColor: 'rgba(8,15,28,0.58)',
+          padding: { x: 12, y: 4 },
         }
       )
       .setOrigin(0.5, 1);
 
-    // Top-right Mobile Compact Wave Pill + Test UI Drawer Toggle + Pause/Manual Button
-    this.wavePillBg = this.add
-      .rectangle(0, 0, 196, 52, 0x0a1224, 0.88)
-      .setStrokeStyle(1.8, 0x38f2d1, 0.8)
-      .setInteractive({ useHandCursor: true });
+    // Top-right Sleek Glass Wave Pill + Subtle Test Toggle + Rounded Pause Button
+    this.wavePillBg = this.add.zone(0, 0, 224, 46).setInteractive({ useHandCursor: true });
     this.wavePillTitle = this.add
       .text(0, 0, 'Stage 1 · W1', {
         fontFamily: FONT_TITLE,
-        fontSize: '12px',
+        fontSize: '15px',
         fontStyle: 'bold',
         color: '#f8fafc',
       })
       .setOrigin(0.5);
     this.wavePillSub = this.add
-      .text(0, 0, '存活 4/4 · 點擊切波', {
+      .text(0, 0, '存活 4/4', {
         fontFamily: FONT_UI,
-        fontSize: '11px',
-        color: '#7dd3fc',
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#99f6e4',
       })
       .setOrigin(0.5);
     this.wavePillBg.on('pointerdown', () => {
       if (this.manualModal.isOpen()) return;
-      this.wavePillBg.setScale(0.95);
       this.testDrawer.toggle();
     });
-    this.wavePillBg.on('pointerup', () => this.wavePillBg.setScale(1));
-    this.wavePillBg.on('pointerout', () => this.wavePillBg.setScale(1));
 
-    this.testBtnBg = this.add
-      .rectangle(0, 0, 114, 52, 0x0a1224, 0.92)
-      .setStrokeStyle(2, 0xfacc15, 0.92)
-      .setInteractive({ useHandCursor: true });
+    this.testBtnBg = this.add.zone(0, 0, 74, 46).setInteractive({ useHandCursor: true });
     this.testBtnLabel = this.add
-      .text(0, 0, '🧪 測試', {
-        fontFamily: FONT_TITLE,
-        fontSize: '15px',
+      .text(0, 0, '測試', {
+        fontFamily: FONT_UI,
+        fontSize: '14px',
         fontStyle: 'bold',
-        color: '#fef08a',
+        color: '#e2e8f0',
       })
       .setOrigin(0.5);
     this.testBtnBg.on('pointerdown', () => {
       if (this.manualModal.isOpen()) return;
-      this.testBtnBg.setScale(0.94);
       this.testDrawer.toggle();
     });
-    this.testBtnBg.on('pointerup', () => this.testBtnBg.setScale(1));
-    this.testBtnBg.on('pointerout', () => this.testBtnBg.setScale(1));
 
-    this.pauseBtnBg = this.add
-      .rectangle(0, 0, 48, 52, 0x0a1224, 0.92)
-      .setStrokeStyle(2, 0xe8c77b, 0.92)
-      .setInteractive({ useHandCursor: true });
+    this.pauseBtnBg = this.add.zone(0, 0, 46, 46).setInteractive({ useHandCursor: true });
     this.pauseBtnLabel = this.add
       .text(0, 0, '⏸', {
         fontFamily: FONT_UI,
-        fontSize: '18px',
+        fontSize: '19px',
         fontStyle: 'bold',
-        color: '#fef08a',
+        color: '#f8fafc',
       })
       .setOrigin(0.5);
     this.pauseBtnBg.on('pointerdown', () => {
-      this.pauseBtnBg.setScale(0.94);
       if (this.testDrawer.isOpen()) this.testDrawer.close();
       if (this.scene.isActive('BattleScene')) {
         this.scene.pause('BattleScene');
       }
       this.manualModal.open('party');
     });
-    this.pauseBtnBg.on('pointerup', () => this.pauseBtnBg.setScale(1));
-    this.pauseBtnBg.on('pointerout', () => this.pauseBtnBg.setScale(1));
 
     this.createFloatingJoystick();
     this.createActionButtons();
@@ -539,70 +528,71 @@ export class HUDScene extends Phaser.Scene {
   }
 
   private layoutHUD(width: number, height: number): void {
+    this.cachedW = width;
+    this.cachedH = height;
     const safe = this.getSafeInsets(height);
     const isTouchOnly = window.matchMedia('(pointer: coarse)').matches;
 
-    const avX = safe.left + 29;
-    const avY = safe.top + 38;
+    const avX = safe.left + 36;
+    const avY = safe.top + 42;
     this.topLeftPanelGfx.clear();
-    this.topLeftPanelGfx.fillStyle(0x070d1b, 0.34);
-    this.topLeftPanelGfx.fillRoundedRect(safe.left + 32, safe.top + 10, 268, 52, 8);
-    this.topLeftPanelGfx.fillStyle(0x070d1b, 0.2);
-    this.topLeftPanelGfx.fillRect(safe.left + 42, safe.top + 64, 240, 26);
+    // Subtle translucent soft backing behind bars (no heavy boxy borders)
+    this.topLeftPanelGfx.fillStyle(0x06101f, 0.34);
+    this.topLeftPanelGfx.fillRoundedRect(safe.left + 58, safe.top + 14, 274, 62, 14);
     this.avatarBg.setPosition(avX, avY);
     this.avatarImg.setPosition(avX, avY);
     this.avatarRingOuter.setPosition(avX, avY);
     this.avatarRingInner.setPosition(avX, avY);
     this.avatarMaskGfx.clear();
     this.avatarMaskGfx.fillStyle(0xffffff);
-    this.avatarMaskGfx.fillCircle(avX, avY, 25);
+    this.avatarMaskGfx.fillCircle(avX, avY, 31);
 
-    const barLeft = safe.left + 68;
-    this.hpText.setPosition(barLeft + 2, safe.top - 2);
-    this.hpBg.setPosition(barLeft + 124, safe.top + 24);
-    this.hpFill.setPosition(barLeft + 2, safe.top + 24);
+    const barLeft = safe.left + 78;
+    this.hpText.setPosition(barLeft + 2, safe.top + 10);
+    this.hpBg.setPosition(barLeft + 126, safe.top + 40);
+    this.hpFill.setPosition(barLeft + 2, safe.top + 40);
 
-    this.energyBg.setPosition(barLeft + 109, safe.top + 46);
-    this.energyFill.setPosition(barLeft + 2, safe.top + 46);
-    this.energyText.setPosition(barLeft + 2, safe.top + 55);
+    this.energyBg.setPosition(barLeft + 108, safe.top + 56);
+    this.energyFill.setPosition(barLeft + 2, safe.top + 56);
+    this.energyText.setPosition(barLeft + 2, safe.top + 66);
 
-    const resY = safe.top + 80;
+    const resY = safe.top + 96;
     this.resAnchorX = barLeft + 2;
     this.resAnchorY = resY;
-    this.qinBg.setPosition(barLeft + 53, resY);
+    this.qinBg.setPosition(barLeft + 56, resY);
     this.qinFill.setPosition(barLeft + 2, resY);
     this.qinText.setPosition(barLeft + 2, resY + 8);
 
-    this.soulBg.setPosition(barLeft + 169, resY);
-    this.soulFill.setPosition(barLeft + 118, resY);
-    this.soulText.setPosition(barLeft + 118, resY + 8);
+    this.soulBg.setPosition(barLeft + 174, resY);
+    this.soulFill.setPosition(barLeft + 120, resY);
+    this.soulText.setPosition(barLeft + 120, resY + 8);
 
-    this.intentBg.setPosition(barLeft + 109, resY);
+    this.intentBg.setPosition(barLeft + 114, resY);
     this.intentFill.setPosition(barLeft + 2, resY);
-    this.intentText.setPosition(barLeft + 4, resY + 9);
-    this.tianQingBadge.setPosition(barLeft + 2, resY + 26);
-    this.outroBadge.setPosition(barLeft + 2, resY + 46);
-    this.activeBuffBadge.setPosition(safe.left, resY + 26);
+    this.intentText.setPosition(barLeft + 4, resY + 10);
+    this.tianQingBadge.setPosition(barLeft + 2, resY + 32);
+    this.outroBadge.setPosition(barLeft + 2, resY + 58);
+    this.activeBuffBadge.setPosition(safe.left, resY + 32);
 
-    // Top-right Compact Wave Pill + Test UI Drawer Toggle + Pause/Manual Button
-    const barY = safe.top + 38;
-    const pauseX = width - safe.right - 24;
+    // Top-right Sleek Wave Pill + Subtle Test Toggle + Rounded Pause Button
+    const barY = safe.top + 34;
+    const pauseX = width - safe.right - 23;
     this.pauseBtnBg.setPosition(pauseX, barY);
     this.pauseBtnLabel.setPosition(pauseX, barY);
 
-    const testX = width - safe.right - 113;
+    const testX = width - safe.right - 92;
     this.testBtnBg.setPosition(testX, barY);
     this.testBtnLabel.setPosition(testX, barY);
 
-    const pillX = width - safe.right - 276;
+    const pillX = width - safe.right - 252;
     this.wavePillBg.setPosition(pillX, barY);
     this.wavePillTitle.setPosition(pillX, barY - 9);
     this.wavePillSub.setPosition(pillX, barY + 10);
 
-    // Right-Edge Mobile Thumb Tag-Switch Card + Standby Circular Portrait
-    const swX = width - safe.right - 90;
-    const swY = safe.top + 114;
-    const swAvX = swX + 62;
+    // Right-Edge Sleek Glass Tag-Switch Pill + Standby Circular Portrait
+    const swX = width - safe.right - 96;
+    const swY = safe.top + 106;
+    const swAvX = swX + 66;
     const swAvY = swY;
     this.switchBtnBg.setPosition(swX, swY);
     this.switchAvatarBg.setPosition(swAvX, swAvY);
@@ -610,14 +600,16 @@ export class HUDScene extends Phaser.Scene {
     this.switchAvatarRing.setPosition(swAvX, swAvY);
     this.switchAvatarMaskGfx.clear();
     this.switchAvatarMaskGfx.fillStyle(0xffffff);
-    this.switchAvatarMaskGfx.fillCircle(swAvX, swAvY, 18);
+    this.switchAvatarMaskGfx.fillCircle(swAvX, swAvY, 21.5);
 
-    this.switchBtnLabel.setPosition(swX - 20, swY - 12);
-    this.switchBtnSub.setPosition(swX - 20, swY + 6);
-    this.switchHpBg.setPosition(swX - 20, swY + 21);
-    this.switchHpFill.setPosition(swX - 20 - 54, swY + 21);
+    this.switchBtnLabel.setPosition(swX - 24, swY - 11);
+    this.switchBtnSub.setPosition(swX - 24, swY + 7);
+    this.switchHpBg.setPosition(swX - 24, swY + 21);
+    this.switchHpFill.setPosition(swX - 24 - 54, swY + 21);
 
-    this.comboText.setPosition(width - safe.right - 196, safe.top + 96);
+    this.redrawHudChrome();
+
+    this.comboText.setPosition(width - safe.right - 20, safe.top + 152);
     this.controlsHint
       .setPosition(width / 2, height - safe.bottom - 4)
       .setVisible(!isTouchOnly);
@@ -655,12 +647,12 @@ export class HUDScene extends Phaser.Scene {
       b.outerRing.setPosition(bx, by);
       b.circle.setPosition(bx, by);
       b.glowCircle.setPosition(bx, by);
-      b.iconImg.setPosition(bx, by - Math.round(b.radius * 0.14));
+      b.iconImg.setPosition(bx, by - Math.round(b.radius * 0.16));
       b.label.setPosition(bx, by + Math.round(b.radius * 0.56));
       const subY =
         b.action === 'skill1' || b.action === 'skill2'
-          ? by - b.radius - 11
-          : by + b.radius + 11;
+          ? by - b.radius - 13
+          : by + b.radius + 13;
       b.subLabel.setPosition(bx, subY);
     }
 
@@ -668,36 +660,61 @@ export class HUDScene extends Phaser.Scene {
     this.manualModal.layout(width, height);
   }
 
+  private redrawHudChrome(): void {
+    const g = this.hudChromeGfx;
+    g.clear();
+    const safe = this.getSafeInsets(this.cachedH);
+    const width = this.cachedW;
+    const barY = safe.top + 34;
+
+    // 1. Top-right wave pill (translucent rounded glass capsule)
+    const pillX = width - safe.right - 252;
+    g.fillStyle(0x071224, 0.64);
+    g.fillRoundedRect(pillX - 112, barY - 23, 224, 46, 23);
+    g.lineStyle(1.3, 0xe2f1ff, 0.45);
+    g.strokeRoundedRect(pillX - 112, barY - 23, 224, 46, 23);
+
+    // 2. Subtle test toggle pill (harmonized glass, emerald rim when cheat active)
+    const testX = width - safe.right - 92;
+    g.fillStyle(0x071224, 0.62);
+    g.fillRoundedRect(testX - 37, barY - 23, 74, 46, 12);
+    g.lineStyle(1.3, this.lastTestHasCheat ? 0x5eead4 : 0xe2f1ff, this.lastTestHasCheat ? 0.85 : 0.42);
+    g.strokeRoundedRect(testX - 37, barY - 23, 74, 46, 12);
+
+    // 3. Rounded square pause button (matching stage1_battle_design_v2)
+    const pauseX = width - safe.right - 23;
+    g.fillStyle(0x071224, 0.66);
+    g.fillRoundedRect(pauseX - 23, barY - 23, 46, 46, 12);
+    g.lineStyle(1.3, 0xe2f1ff, 0.48);
+    g.strokeRoundedRect(pauseX - 23, barY - 23, 46, 46, 12);
+
+    // 4. Right-edge standby tag-switch glass pill
+    const swX = width - safe.right - 96;
+    const swY = safe.top + 106;
+    const swAlpha = this.lastSwitchReady ? 0.66 : 0.36;
+    g.fillStyle(0x071224, swAlpha);
+    g.fillRoundedRect(swX - 96, swY - 28, 192, 56, 28);
+    g.lineStyle(1.4, this.lastSwitchReady ? this.lastSwitchThemeColor : 0x64748b, this.lastSwitchReady ? 0.72 : 0.36);
+    g.strokeRoundedRect(swX - 96, swY - 28, 192, 56, 28);
+  }
+
   private syncJoystickVisuals(baseX: number, baseY: number, thumbX: number, thumbY: number): void {
     this.joyBase.setPosition(baseX, baseY);
+    this.joyInnerRing.setPosition(baseX, baseY);
     this.joyThumb.setPosition(thumbX, thumbY);
-    this.joyLeftHint.setPosition(baseX - 48, baseY);
-    this.joyRightHint.setPosition(baseX + 48, baseY);
   }
 
   private createFloatingJoystick(): void {
+    // Minimalist frosted-glass concentric joystick (matching stage1_battle_design_v2)
     this.joyBase = this.add
-      .circle(this.joyDefaultX, this.joyDefaultY, this.joyRadius, 0x080f1e, 0.36)
-      .setStrokeStyle(2.2, 0x94a3b8, 0.55);
-    this.joyLeftHint = this.add
-      .text(this.joyDefaultX - 48, this.joyDefaultY, '◀', {
-        fontFamily: FONT_UI,
-        fontSize: '12px',
-        color: '#94a3b8',
-      })
-      .setOrigin(0.5)
-      .setAlpha(0.7);
-    this.joyRightHint = this.add
-      .text(this.joyDefaultX + 48, this.joyDefaultY, '▶', {
-        fontFamily: FONT_UI,
-        fontSize: '12px',
-        color: '#94a3b8',
-      })
-      .setOrigin(0.5)
-      .setAlpha(0.7);
+      .circle(this.joyDefaultX, this.joyDefaultY, this.joyRadius, 0x071224, 0.24)
+      .setStrokeStyle(1.8, 0xe2f1ff, 0.45);
+    this.joyInnerRing = this.add
+      .circle(this.joyDefaultX, this.joyDefaultY, this.joyRadius - 18, 0x000000, 0)
+      .setStrokeStyle(1, 0xe2f1ff, 0.2);
     this.joyThumb = this.add
-      .circle(this.joyDefaultX, this.joyDefaultY, 32, 0x38f2d1, 0.24)
-      .setStrokeStyle(2.2, 0x67e8f9, 0.9);
+      .circle(this.joyDefaultX, this.joyDefaultY, 30, 0xe2f1ff, 0.26)
+      .setStrokeStyle(2, 0xf8fafc, 0.72);
 
     this.leftZone = this.add.zone(0, 120, 620, 600).setOrigin(0, 0).setInteractive();
 
@@ -708,10 +725,9 @@ export class HUDScene extends Phaser.Scene {
       const maxY = this.scale.height - 86;
       this.joyOriginX = Phaser.Math.Clamp(pointer.x, 86, maxX);
       this.joyOriginY = Phaser.Math.Clamp(pointer.y, 180, maxY);
-      this.joyBase.setAlpha(1);
+      this.joyBase.setAlpha(0.95);
+      this.joyInnerRing.setAlpha(0.95);
       this.joyThumb.setAlpha(1);
-      this.joyLeftHint.setAlpha(0.9);
-      this.joyRightHint.setAlpha(0.9);
       this.syncJoystickVisuals(this.joyOriginX, this.joyOriginY, this.joyOriginX, this.joyOriginY);
     });
 
@@ -734,10 +750,9 @@ export class HUDScene extends Phaser.Scene {
     const resetJoy = (pointer: Phaser.Input.Pointer) => {
       if (pointer.id !== this.joyPointerId) return;
       this.joyPointerId = null;
-      this.joyBase.setAlpha(0.78);
-      this.joyThumb.setAlpha(0.78);
-      this.joyLeftHint.setAlpha(0.65);
-      this.joyRightHint.setAlpha(0.65);
+      this.joyBase.setAlpha(0.75);
+      this.joyInnerRing.setAlpha(0.75);
+      this.joyThumb.setAlpha(0.8);
       this.syncJoystickVisuals(this.joyDefaultX, this.joyDefaultY, this.joyDefaultX, this.joyDefaultY);
       this.game.events.emit('hud:move', 0);
     };
@@ -747,6 +762,7 @@ export class HUDScene extends Phaser.Scene {
   }
 
   private createActionButtons(): void {
+    // Harmonized frosted-glass circular buttons (matching stage1_battle_design_v2)
     const specs: Array<{
       action: ActionName;
       offsetX: number;
@@ -755,22 +771,23 @@ export class HUDScene extends Phaser.Scene {
       title: string;
       color: number;
     }> = [
-      { action: 'attack', offsetX: 148, offsetY: 122, r: 68, title: '普攻', color: 0x38bdf8 },
-      { action: 'dash', offsetX: 296, offsetY: 98, r: 48, title: '閃避', color: 0x4cc9f0 },
-      { action: 'skill1', offsetX: 282, offsetY: 228, r: 46, title: '戰技一', color: 0x22d3ee },
-      { action: 'skill2', offsetX: 186, offsetY: 304, r: 46, title: '戰技二', color: 0x34d399 },
-      { action: 'jump', offsetX: 72, offsetY: 258, r: 46, title: '跳躍', color: 0x06d6a0 },
-      { action: 'ult', offsetX: 76, offsetY: 392, r: 48, title: '絕招', color: 0xffd166 },
+      { action: 'attack', offsetX: 146, offsetY: 120, r: 68, title: '普攻', color: 0xe2f1ff },
+      { action: 'dash', offsetX: 298, offsetY: 96, r: 48, title: '閃避', color: 0xe2f1ff },
+      { action: 'skill1', offsetX: 282, offsetY: 226, r: 46, title: '戰技一', color: 0xe2f1ff },
+      { action: 'skill2', offsetX: 186, offsetY: 304, r: 46, title: '戰技二', color: 0xe2f1ff },
+      { action: 'jump', offsetX: 70, offsetY: 256, r: 46, title: '跳躍', color: 0xe2f1ff },
+      { action: 'ult', offsetX: 74, offsetY: 390, r: 48, title: '絕招', color: 0xf3e4bc },
     ];
 
     for (const spec of specs) {
+      const isUlt = spec.action === 'ult';
       const outerRing = this.add
         .circle(0, 0, spec.r + 5, 0x000000, 0)
-        .setStrokeStyle(1.2, FUSION_COLORS.gold, 0.42);
+        .setStrokeStyle(isUlt ? 1.8 : 1.1, isUlt ? FUSION_COLORS.gold : 0xe2f1ff, isUlt ? 0.65 : 0.28);
 
       const circle = this.add
-        .circle(0, 0, spec.r, 0x070d1b, 0.56)
-        .setStrokeStyle(2.2, spec.color, 0.92)
+        .circle(0, 0, spec.r, 0x081326, 0.52)
+        .setStrokeStyle(spec.action === 'attack' ? 2.4 : 1.8, spec.color, 0.82)
         .setInteractive({ useHandCursor: true });
 
       const glowCircle = this.add.circle(0, 0, spec.r - 3, spec.color, 0);
@@ -780,10 +797,10 @@ export class HUDScene extends Phaser.Scene {
       const label = this.add
         .text(0, 0, spec.title, {
           fontFamily: FONT_TITLE,
-          fontSize: spec.action === 'attack' ? '14px' : '11px',
+          fontSize: spec.action === 'attack' ? '18px' : '15px',
           fontStyle: 'bold',
-          color: '#ffffff',
-          stroke: '#050914',
+          color: '#f8fafc',
+          stroke: '#050b18',
           strokeThickness: 3,
         })
         .setOrigin(0.5);
@@ -791,11 +808,11 @@ export class HUDScene extends Phaser.Scene {
       const subLabel = this.add
         .text(0, 0, '', {
           fontFamily: FONT_MONO,
-          fontSize: '12px',
+          fontSize: '14px',
           fontStyle: 'bold',
-          color: '#e2e8f0',
-          stroke: '#050914',
-          strokeThickness: 2,
+          color: '#f1f5f9',
+          stroke: '#050b18',
+          strokeThickness: 2.5,
         })
         .setOrigin(0.5);
 
@@ -818,7 +835,7 @@ export class HUDScene extends Phaser.Scene {
       circle.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
         if (this.testDrawer.isOpen() || this.manualModal.isOpen() || ref.pointerId !== null) return;
         ref.pointerId = pointer.id;
-        circle.setFillStyle(spec.color, 0.58);
+        circle.setFillStyle(isUlt ? 0xf3e4bc : 0x38bdf8, 0.42);
         this.game.events.emit('hud:action', spec.action);
       });
 
@@ -829,7 +846,7 @@ export class HUDScene extends Phaser.Scene {
       for (const b of this.buttons) {
         if (b.pointerId !== pointer.id) continue;
         b.pointerId = null;
-        b.circle.setFillStyle(0x070d1b, 0.56);
+        b.circle.setFillStyle(0x081326, 0.52);
         if (b.action === 'attack') {
           this.game.events.emit('hud:attackRelease');
         } else if (b.action === 'skill1') {
@@ -849,10 +866,10 @@ export class HUDScene extends Phaser.Scene {
     const activePortraitKey = `portrait_${snap.activeCharId}`;
     if (activePortraitKey !== this.lastActivePortraitKey && this.textures.exists(activePortraitKey)) {
       this.lastActivePortraitKey = activePortraitKey;
-      this.avatarImg.setTexture(activePortraitKey).setDisplaySize(60, 60);
+      this.avatarImg.setTexture(activePortraitKey).setDisplaySize(72, 72);
     }
-    this.avatarRingOuter.setStrokeStyle(2.4, snap.themeColor, 0.96);
-    this.avatarRingInner.setStrokeStyle(1.2, snap.accentColor, 0.78);
+    this.avatarRingOuter.setStrokeStyle(2.2, 0xe2f1ff, 0.92);
+    this.avatarRingInner.setStrokeStyle(1.4, snap.themeColor, 0.9);
 
     const standbyPortraitKey = `portrait_${snap.standbyCharId}`;
     if (
@@ -860,27 +877,30 @@ export class HUDScene extends Phaser.Scene {
       this.textures.exists(standbyPortraitKey)
     ) {
       this.lastStandbyPortraitKey = standbyPortraitKey;
-      this.switchAvatarImg.setTexture(standbyPortraitKey).setDisplaySize(42, 42);
+      this.switchAvatarImg.setTexture(standbyPortraitKey).setDisplaySize(50, 50);
     }
-    this.switchAvatarRing.setStrokeStyle(1.8, snap.standbyThemeColor, 0.96);
+    this.switchAvatarRing.setStrokeStyle(1.8, snap.standbyThemeColor, 0.92);
 
     const hpRatio = Phaser.Math.Clamp(snap.hp / snap.maxHp, 0, 1);
-    this.hpFill.setSize(244 * hpRatio, 11).setFillStyle(snap.themeColor);
-    const godSuffix = snap.testState?.godMode ? '  🛡無敵' : '';
-    this.hpText.setText(`${snap.activeName}  HP ${snap.hp} / ${snap.maxHp}${godSuffix}`);
+    this.hpFill.setSize(248 * hpRatio, 10).setFillStyle(snap.themeColor);
+    const godSuffix = snap.testState?.godMode ? '  無敵' : '';
+    this.hpText.setText(`${snap.activeName}  ${snap.hp} / ${snap.maxHp}${godSuffix}`);
 
     const enRatio = Phaser.Math.Clamp(snap.energy / snap.maxEnergy, 0, 1);
-    this.energyFill.setSize(214 * enRatio, 7).setFillStyle(snap.accentColor);
+    this.energyFill.setSize(212 * enRatio, 5).setFillStyle(snap.accentColor);
     const ultText = isTouch ? snap.ultReadyText.replace(/\s*\(O\)/g, '') : snap.ultReadyText;
     this.energyText.setText(
-      snap.energy >= snap.maxEnergy ? ultText : `共鳴能量 ${snap.energy} / ${snap.maxEnergy}`
+      snap.energy >= snap.maxEnergy ? ultText : `共鳴 ${snap.energy} / ${snap.maxEnergy}`
     );
 
     const switchReady = snap.switchRemainMs <= 0;
-    this.switchBtnBg
-      .setAlpha(switchReady ? 0.94 : 0.52)
-      .setStrokeStyle(2.2, snap.standbyThemeColor, 0.96);
-    this.switchBtnLabel.setText(`⇄ ${snap.standbyName}`);
+    let chromeDirty = false;
+    if (switchReady !== this.lastSwitchReady || snap.standbyThemeColor !== this.lastSwitchThemeColor) {
+      this.lastSwitchReady = switchReady;
+      this.lastSwitchThemeColor = snap.standbyThemeColor;
+      chromeDirty = true;
+    }
+    this.switchBtnLabel.setText(`⇄ ${snap.standbyName}`).setAlpha(switchReady ? 1 : 0.6);
     const keyHint = isTouch ? '' : ' (Q)';
     this.switchBtnSub.setText(
       switchReady
@@ -913,8 +933,8 @@ export class HUDScene extends Phaser.Scene {
       );
       const leftW = Math.round(360 * ratio);
       const rightW = Math.max(20, 360 - leftW);
-      this.pkLeftFill.setSize(leftW, 18);
-      this.pkRightFill.setSize(rightW, 18);
+      this.pkLeftFill.setSize(leftW, 20);
+      this.pkRightFill.setSize(rightW, 20);
       const pop = snap.livestreamUi.popularity;
       this.pkLeftText.setText(`🔥 火星花 ${pop >= 9999 ? '9999+' : pop}`);
     }
@@ -924,17 +944,24 @@ export class HUDScene extends Phaser.Scene {
       this.wavePillTitle.setText(`${snap.stageTitle} · W${snap.wave.waveIndex}${multSuffix}`);
       const subStr =
         snap.wave.clearingInMs > 0
-          ? `清場! ${(snap.wave.clearingInMs / 1000).toFixed(1)}s後下波`
-          : `存活 ${snap.wave.aliveCount}/${snap.wave.totalCount} · 點擊切波`;
+          ? `清場 ${(snap.wave.clearingInMs / 1000).toFixed(1)}s`
+          : `存活 ${snap.wave.aliveCount}/${snap.wave.totalCount}`;
       this.wavePillSub.setText(subStr);
     }
 
     if (snap.testState) {
       const hasCheat = snap.testState.godMode || snap.testState.enemyAiFrozen;
-      this.testBtnBg.setStrokeStyle(2, hasCheat ? 0x34d399 : 0xfacc15, 0.94);
+      if (hasCheat !== this.lastTestHasCheat) {
+        this.lastTestHasCheat = hasCheat;
+        chromeDirty = true;
+      }
       this.testBtnLabel
-        .setText(hasCheat ? '🧪 測試●' : '🧪 測試')
-        .setColor(hasCheat ? '#a7f3d0' : '#fef08a');
+        .setText(hasCheat ? '測試 ●' : '測試')
+        .setColor(hasCheat ? '#99f6e4' : '#e2e8f0');
+    }
+
+    if (chromeDirty) {
+      this.redrawHudChrome();
     }
 
     this.testDrawer.sync(snap);
@@ -1054,13 +1081,13 @@ export class HUDScene extends Phaser.Scene {
           this.counterArcGfx.clear();
           b.label.setText(snap.buttons.attackLabel).setColor('#ffffff');
           b.subLabel.setText('');
-          if (b.pointerId === null) b.circle.setFillStyle(0x070d1b, 0.56);
+          if (b.pointerId === null) b.circle.setFillStyle(0x081326, 0.52);
           const atkHi = Boolean(snap.buttons.attackHighlight);
           b.circle
-            .setStrokeStyle(atkHi ? 3.2 : 2.2, atkHi ? (snap.buttons.attackGlowColor ?? 0x2dd4bf) : b.baseColor, 0.92)
+            .setStrokeStyle(atkHi ? 3.2 : 2.4, atkHi ? (snap.buttons.attackGlowColor ?? 0x5eead4) : 0xe2f1ff, atkHi ? 0.98 : 0.82)
             .setScale(1);
           b.outerRing
-            .setStrokeStyle(1.2, atkHi ? 0x99f6e4 : FUSION_COLORS.gold, atkHi ? 0.78 : 0.42)
+            .setStrokeStyle(1.1, atkHi ? 0x99f6e4 : 0xe2f1ff, atkHi ? 0.78 : 0.28)
             .setScale(1);
           b.glowCircle.setScale(1);
         }
@@ -1069,7 +1096,7 @@ export class HUDScene extends Phaser.Scene {
         b.label.setText(snap.buttons.dashLabel);
         const dashAvail = snap.dashCharges > 0;
         b.circle.setAlpha(dashAvail ? 1 : 0.48);
-        b.outerRing.setAlpha(dashAvail ? 1 : 0.36);
+        b.outerRing.setAlpha(dashAvail ? 1 : 0.3);
         b.iconImg.setAlpha(dashAvail ? 1 : 0.45);
         b.subLabel
           .setText(
@@ -1077,7 +1104,7 @@ export class HUDScene extends Phaser.Scene {
               ? `×${snap.dashCharges}`
               : `${((1 - snap.dashRechargeRatio) * 1.1).toFixed(1)}s`
           )
-          .setColor(dashAvail ? '#67e8f9' : '#94a3b8');
+          .setColor(dashAvail ? '#99f6e4' : '#94a3b8');
 
         this.dashArcGfx.clear();
         const gap = 0.24;
@@ -1088,18 +1115,18 @@ export class HUDScene extends Phaser.Scene {
         ];
         for (let i = 0; i < segments.length; i++) {
           const seg = segments[i];
-          this.dashArcGfx.lineStyle(3.5, 0x334155, 0.65);
+          this.dashArcGfx.lineStyle(3.2, 0x334155, 0.55);
           this.dashArcGfx.beginPath();
           this.dashArcGfx.arc(b.circle.x, b.circle.y, arcRadius, seg.start, seg.start + seg.span, false);
           this.dashArcGfx.strokePath();
 
           if (i < snap.dashCharges) {
-            this.dashArcGfx.lineStyle(4, 0x38f2d1, 0.98);
+            this.dashArcGfx.lineStyle(3.8, 0x5eead4, 0.95);
             this.dashArcGfx.beginPath();
             this.dashArcGfx.arc(b.circle.x, b.circle.y, arcRadius, seg.start, seg.start + seg.span, false);
             this.dashArcGfx.strokePath();
           } else if (i === snap.dashCharges && snap.dashRechargeRatio > 0) {
-            this.dashArcGfx.lineStyle(4, 0x7dd3fc, 0.9);
+            this.dashArcGfx.lineStyle(3.8, 0x7dd3fc, 0.88);
             this.dashArcGfx.beginPath();
             this.dashArcGfx.arc(
               b.circle.x,
@@ -1120,18 +1147,18 @@ export class HUDScene extends Phaser.Scene {
           b,
           snap.buttons.skill1Icon,
           snap.buttons.skill1Highlight,
-          snap.buttons.skill1GlowColor ?? 0x10b981
+          snap.buttons.skill1GlowColor ?? 0x5eead4
         );
         b.label.setText(snap.buttons.skill1Label);
         b.circle.setStrokeStyle(
-          snap.buttons.skill1Highlight ? 3.5 : 2.2,
-          snap.buttons.skill1Highlight ? (snap.buttons.skill1GlowColor ?? 0xfacc15) : b.baseColor,
-          0.95
+          snap.buttons.skill1Highlight ? 3.2 : 1.8,
+          snap.buttons.skill1Highlight ? (snap.buttons.skill1GlowColor ?? 0xf3e4bc) : 0xe2f1ff,
+          snap.buttons.skill1Highlight ? 0.96 : 0.82
         );
         b.outerRing.setStrokeStyle(
-          1.3,
-          snap.buttons.skill1Highlight ? 0x99f6e4 : FUSION_COLORS.gold,
-          snap.buttons.skill1Highlight ? 0.85 : 0.42
+          1.2,
+          snap.buttons.skill1Highlight ? 0x99f6e4 : 0xe2f1ff,
+          snap.buttons.skill1Highlight ? 0.82 : 0.28
         );
         b.subLabel.setText(snap.buttons.skill1SubText);
       } else if (b.action === 'skill2') {
@@ -1139,24 +1166,24 @@ export class HUDScene extends Phaser.Scene {
           b,
           snap.buttons.skill2Icon,
           snap.buttons.skill2Highlight,
-          snap.buttons.skill2GlowColor ?? 0x2dd4bf
+          snap.buttons.skill2GlowColor ?? 0x5eead4
         );
         b.label.setText(snap.buttons.skill2Label);
         b.circle
           .setStrokeStyle(
-            snap.buttons.skill2Highlight ? 3.5 : 2.2,
-            snap.buttons.skill2Highlight ? (snap.buttons.skill2GlowColor ?? 0xfacc15) : b.baseColor,
-            0.95
+            snap.buttons.skill2Highlight ? 3.2 : 1.8,
+            snap.buttons.skill2Highlight ? (snap.buttons.skill2GlowColor ?? 0xf3e4bc) : 0xe2f1ff,
+            snap.buttons.skill2Highlight ? 0.96 : 0.82
           )
-          .setAlpha(snap.buttons.skill2Ready ? 1 : 0.55);
+          .setAlpha(snap.buttons.skill2Ready ? 1 : 0.52);
         b.outerRing
           .setStrokeStyle(
-            1.3,
-            snap.buttons.skill2Highlight ? 0x99f6e4 : FUSION_COLORS.gold,
-            snap.buttons.skill2Highlight ? 0.85 : 0.42
+            1.2,
+            snap.buttons.skill2Highlight ? 0x99f6e4 : 0xe2f1ff,
+            snap.buttons.skill2Highlight ? 0.82 : 0.28
           )
-          .setAlpha(snap.buttons.skill2Ready ? 1 : 0.36);
-        b.iconImg.setAlpha(snap.buttons.skill2Ready ? 1 : 0.52);
+          .setAlpha(snap.buttons.skill2Ready ? 1 : 0.28);
+        b.iconImg.setAlpha(snap.buttons.skill2Ready ? 1 : 0.48);
         b.subLabel.setText(snap.buttons.skill2SubText);
       } else if (b.action === 'ult') {
         const ready = snap.energy >= snap.maxEnergy;
@@ -1164,13 +1191,15 @@ export class HUDScene extends Phaser.Scene {
           b,
           snap.buttons.ultIcon,
           ready,
-          snap.buttons.ultGlowColor ?? 0xfacc15
+          snap.buttons.ultGlowColor ?? 0xf3e4bc
         );
         b.label.setText(snap.buttons.ultLabel);
-        b.circle.setAlpha(ready ? 1 : 0.45);
-        b.outerRing.setAlpha(ready ? 0.92 : 0.3);
-        b.iconImg.setAlpha(ready ? 1 : 0.5);
-        b.label.setAlpha(ready ? 1 : 0.6);
+        b.circle
+          .setStrokeStyle(ready ? 2.8 : 1.8, ready ? 0xfef08a : 0xf3e4bc, ready ? 0.98 : 0.55)
+          .setAlpha(ready ? 1 : 0.48);
+        b.outerRing.setAlpha(ready ? 0.95 : 0.28);
+        b.iconImg.setAlpha(ready ? 1 : 0.48);
+        b.label.setAlpha(ready ? 1 : 0.58);
       }
     }
   }

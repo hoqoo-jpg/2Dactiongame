@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { CharactersRegistry, VfxAssetSpec } from '../characters/types';
 import rawCharactersData from '../data/characters.json';
 import { FONT_TITLE, FONT_UI, ensureFontsLoaded } from '../ui/fonts';
-import { FUSION_COLORS, drawChamferedRect, drawCosmicBackdrop } from '../ui/FusionUI';
+import { drawCosmicBackdrop } from '../ui/FusionUI';
 
 const charactersData = rawCharactersData as unknown as CharactersRegistry;
 
@@ -19,44 +19,42 @@ export class PreloadScene extends Phaser.Scene {
     drawCosmicBackdrop(bgGfx, w, h);
 
     const frameGfx = this.add.graphics();
-    drawChamferedRect(
-      frameGfx,
-      w / 2,
-      h / 2,
-      Math.min(540, w - 60),
-      150,
-      16,
-      FUSION_COLORS.panelFill,
-      0.92,
-      FUSION_COLORS.gold,
-      0.9,
-      2
-    );
+    frameGfx.fillStyle(0x071224, 0.72);
+    const boxW = Math.min(560, w - 60);
+    frameGfx.fillRoundedRect(w / 2 - boxW / 2, h / 2 - 78, boxW, 156, 16);
+    frameGfx.lineStyle(1.3, 0xe2f1ff, 0.42);
+    frameGfx.strokeRoundedRect(w / 2 - boxW / 2, h / 2 - 78, boxW, 156, 16);
+    frameGfx.lineStyle(1.2, 0x5eead4, 0.55);
+    frameGfx.lineBetween(w / 2 - 170, h / 2 - 12, w / 2 + 170, h / 2 - 12);
 
     this.add
-      .text(w / 2, h / 2 - 34, '星潮共鳴 · 雙界戰記', {
+      .text(w / 2, h / 2 - 38, '星潮共鳴 ✦ 雙界戰記', {
         fontFamily: FONT_TITLE,
-        fontSize: '26px',
+        fontSize: '30px',
         fontStyle: 'bold',
-        color: FUSION_COLORS.textGold,
+        color: '#f8fdff',
+        stroke: '#06101f',
+        strokeThickness: 3,
       })
+      .setShadow(0, 2, '#38bdf8', 8, false, true)
       .setOrigin(0.5);
 
     const statusText = this.add
-      .text(w / 2, h / 2 + 38, '載入雙界共鳴資源與字體中... 0%', {
+      .text(w / 2, h / 2 + 44, '載入雙界共鳴資源與字體中... 0%', {
         fontFamily: FONT_UI,
-        fontSize: '13px',
-        color: FUSION_COLORS.textCyan,
+        fontSize: '15px',
+        fontStyle: 'bold',
+        color: '#e2f1ff',
       })
       .setOrigin(0.5);
 
-    const barW = Math.min(400, w - 140);
+    const barW = Math.min(420, w - 120);
     const barLeft = w / 2 - barW / 2;
-    this.add.rectangle(w / 2, h / 2 + 8, barW, 12, 0x090d16, 0.95).setStrokeStyle(1.5, 0x334155);
-    const fill = this.add.rectangle(barLeft + 2, h / 2 + 8, 0, 8, FUSION_COLORS.cyan).setOrigin(0, 0.5);
+    this.add.rectangle(w / 2, h / 2 + 12, barW, 8, 0x091324, 0.92).setStrokeStyle(1, 0x64748b, 0.7);
+    const fill = this.add.rectangle(barLeft + 1, h / 2 + 12, 0, 6, 0x5eead4).setOrigin(0, 0.5);
 
     this.load.on('progress', (val: number) => {
-      fill.setSize(Math.max(4, (barW - 4) * val), 8);
+      fill.setSize(Math.max(4, (barW - 2) * val), 6);
       statusText.setText(`載入雙界共鳴資源與字體中... ${Math.round(val * 100)}%`);
     });
 

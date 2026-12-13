@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FONT_DISPLAY, FONT_UI } from './fonts';
+import { FONT_UI } from './fonts';
 
 export const FUSION_COLORS = {
   bgDeep: 0x070b17,
@@ -15,9 +15,9 @@ export const FUSION_COLORS = {
   jade: 0x2dd4bf,
   slateStroke: 0x334155,
   textWhite: '#f8fafc',
-  textGold: '#fef08a',
-  textCyan: '#67e8f9',
-  textMuted: '#94a3b8',
+  textGold: '#f3e4bc',
+  textCyan: '#99f6e4',
+  textMuted: '#cbd5e1',
 } as const;
 
 export type FusionButtonVariant =
@@ -502,9 +502,9 @@ export function createFusionButton(
     .setOrigin(0.5);
 
   const subText = scene.add
-    .text(0, 12, opts.subLabel ?? '', {
+    .text(0, 14, opts.subLabel ?? '', {
       fontFamily: FONT_UI,
-      fontSize: '11px',
+      fontSize: '13px',
       color: opts.subColor ?? preset?.subColor ?? FUSION_COLORS.textMuted,
     })
     .setOrigin(0.5)
@@ -639,10 +639,10 @@ export function drawHexRadar(
     const score = Math.round(scores[i] ?? 50);
     const txt = scene.add
       .text(lx, ly, `${labels[i] ?? ''} ${score}`, {
-        fontFamily: FONT_DISPLAY,
-        fontSize: '12px',
+        fontFamily: FONT_UI,
+        fontSize: '15px',
         fontStyle: 'bold',
-        color: '#e2e8f0',
+        color: '#f1f5f9',
       })
       .setOrigin(0.5);
     container.add(txt);

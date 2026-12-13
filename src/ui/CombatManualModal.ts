@@ -225,7 +225,7 @@ export class CombatManualModal {
         const badge = this.scene.add
           .text(-360, y - 13, item.badge, {
             fontFamily: FONT_MONO,
-            fontSize: '12px',
+            fontSize: '14px',
             fontStyle: 'bold',
             color: '#0f172a',
             backgroundColor: `#${item.accentColor.toString(16).padStart(6, '0')}`,
@@ -245,7 +245,7 @@ export class CombatManualModal {
         const detail = this.scene.add
           .text(-360, y + 13, item.detail, {
             fontFamily: FONT_UI,
-            fontSize: '12px',
+            fontSize: '14px',
             color: '#cbd5e1',
             wordWrap: { width: 716, useAdvancedWrap: true },
           })
@@ -261,7 +261,7 @@ export class CombatManualModal {
     const duoSynergy = this.scene.add
       .text(0, -112, getDuoSynergyText(leadId, subId), {
         fontFamily: FONT_UI,
-        fontSize: '13px',
+        fontSize: '15px',
         fontStyle: 'bold',
         color: FUSION_COLORS.textGold,
         backgroundColor: '#17253a',
@@ -310,7 +310,7 @@ export class CombatManualModal {
       const body = this.scene.add
         .text(c.cx - 166, panelCy - panelH / 2 + 44, bullets, {
           fontFamily: FONT_UI,
-          fontSize: '12px',
+          fontSize: '14px',
           color: '#e2e8f0',
           wordWrap: { width: 334, useAdvancedWrap: true },
           lineSpacing: 5,

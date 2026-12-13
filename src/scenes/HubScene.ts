@@ -150,7 +150,7 @@ export class HubScene extends Phaser.Scene {
       const text = this.add
         .text(spec.x, -322, spec.label, {
           fontFamily: FONT_TITLE,
-          fontSize: '16px',
+          fontSize: '18px',
           fontStyle: 'bold',
           color: '#cbd5e1',
         })
@@ -396,7 +396,7 @@ export class HubScene extends Phaser.Scene {
       const txt = this.add
         .text(b.cx + 4, 216, b.title, {
           fontFamily: FONT_TITLE,
-          fontSize: '13px',
+          fontSize: '15px',
           fontStyle: 'bold',
           color: '#f8fafc',
         })
@@ -449,7 +449,7 @@ export class HubScene extends Phaser.Scene {
     const synergyTxt = this.add
       .text(-358, 274, `雙陣營連攜｜${getDuoSynergyText(leadId, subId)}`, {
         fontFamily: FONT_UI,
-        fontSize: '12.5px',
+        fontSize: '14px',
         fontStyle: 'bold',
         color: FUSION_COLORS.textGold,
         wordWrap: { width: 444, useAdvancedWrap: true },
@@ -481,7 +481,7 @@ export class HubScene extends Phaser.Scene {
     const wuwaTag = this.add
       .text(panelX - 318, -34, '《鳴潮》動作身法派', {
         fontFamily: FONT_UI,
-        fontSize: '12px',
+        fontSize: '14px',
         fontStyle: 'bold',
         color: FUSION_COLORS.textCyan,
       })
@@ -489,7 +489,7 @@ export class HubScene extends Phaser.Scene {
     const hsrTag = this.add
       .text(panelX + 318, -34, '《崩鐵》命途規則派', {
         fontFamily: FONT_UI,
-        fontSize: '12px',
+        fontSize: '14px',
         fontStyle: 'bold',
         color: '#fda4af',
       })
@@ -566,7 +566,7 @@ export class HubScene extends Phaser.Scene {
         const nameTxt = this.add
           .text(cx, rowY + 76, entry.name, {
             fontFamily: FONT_TITLE,
-            fontSize: '13px',
+            fontSize: '15px',
             fontStyle: 'bold',
             color: entry.playable || entry.previewOnly ? '#f8fafc' : '#94a3b8',
             stroke: '#050914',
@@ -582,7 +582,7 @@ export class HubScene extends Phaser.Scene {
         const badge = this.add
           .text(cx + cardW / 2 - 6, rowY - cardH / 2 + 6, badgeLabel, {
             fontFamily: FONT_MONO,
-            fontSize: '10px',
+            fontSize: '12px',
             fontStyle: 'bold',
             color: '#f8fafc',
             backgroundColor: badgeColor,
@@ -633,7 +633,7 @@ export class HubScene extends Phaser.Scene {
         `${inspected.name} · ${inspected.element}｜${inspected.roleTag} — ${inspected.summary}`,
         {
           fontFamily: FONT_UI,
-          fontSize: '12px',
+          fontSize: '14px',
           fontStyle: 'bold',
           color: '#e2e8f0',
           maxLines: 1,
@@ -658,7 +658,7 @@ export class HubScene extends Phaser.Scene {
       const lbl = this.add
         .text(med.x, 264, med.label, {
           fontFamily: FONT_TITLE,
-          fontSize: '12px',
+          fontSize: '14px',
           fontStyle: 'bold',
           color: '#f8fafc',
         })
@@ -725,7 +725,7 @@ export class HubScene extends Phaser.Scene {
       const theme = this.add
         .text(pos.x - 260, pos.y - 44, `${stage.factionTheme}  ·  壓軸 Boss：${stage.bossName}`, {
           fontFamily: FONT_UI,
-          fontSize: '12px',
+          fontSize: '14px',
           color: stage.playable ? FUSION_COLORS.textCyan : '#64748b',
         })
         .setOrigin(0, 0.5);
@@ -733,7 +733,7 @@ export class HubScene extends Phaser.Scene {
       const summary = this.add
         .text(pos.x - 260, pos.y - 20, stage.summary, {
           fontFamily: FONT_UI,
-          fontSize: '12px',
+          fontSize: '14px',
           color: '#cbd5e1',
           wordWrap: { width: 516, useAdvancedWrap: true },
           lineSpacing: 4,
@@ -751,7 +751,7 @@ export class HubScene extends Phaser.Scene {
               : '鎖定 / 規劃開發中',
           {
             fontFamily: bestRank ? FONT_DISPLAY : FONT_UI,
-            fontSize: '12px',
+            fontSize: '14px',
             fontStyle: 'bold',
             color: bestRank ? '#fef08a' : '#94a3b8',
             backgroundColor: '#0b1426',
@@ -827,7 +827,7 @@ export class HubScene extends Phaser.Scene {
         const sLabel = this.add
           .text(c.cx - 226, s.y - 16, s.slot, {
             fontFamily: FONT_UI,
-            fontSize: '13px',
+            fontSize: '15px',
             fontStyle: 'bold',
             color: FUSION_COLORS.textCyan,
           })
@@ -835,7 +835,7 @@ export class HubScene extends Phaser.Scene {
         const sVal = this.add
           .text(c.cx - 226, s.y + 12, s.val, {
             fontFamily: FONT_UI,
-            fontSize: '12px',
+            fontSize: '14px',
             color: '#cbd5e1',
           })
           .setOrigin(0, 0.5);
@@ -888,7 +888,7 @@ export class HubScene extends Phaser.Scene {
         const badge = this.add
           .text(-512, y - 16, item.badge, {
             fontFamily: FONT_MONO,
-            fontSize: '13px',
+            fontSize: '15px',
             fontStyle: 'bold',
             color: '#0f172a',
             backgroundColor: `#${item.accentColor.toString(16).padStart(6, '0')}`,
@@ -906,7 +906,7 @@ export class HubScene extends Phaser.Scene {
         const detail = this.add
           .text(-512, y + 18, item.detail, {
             fontFamily: FONT_UI,
-            fontSize: '13px',
+            fontSize: '15px',
             color: '#cbd5e1',
             wordWrap: { width: 1020, useAdvancedWrap: true },
           })
@@ -955,7 +955,7 @@ export class HubScene extends Phaser.Scene {
       const body = this.add
         .text(c.cx - 240, -76, lines, {
           fontFamily: FONT_UI,
-          fontSize: '13px',
+          fontSize: '15px',
           color: '#e2e8f0',
           wordWrap: { width: 484, useAdvancedWrap: true },
           lineSpacing: 6,

@@ -111,7 +111,7 @@ export class MobileTestDrawer {
     const waveHeading = this.scene.add
       .text(-354, -182, '預設 5 波驗證場（點擊立即切換）', {
         fontFamily: FONT_UI,
-        fontSize: '13px',
+        fontSize: '15px',
         fontStyle: 'bold',
         color: '#94a3b8',
       })
@@ -143,7 +143,7 @@ export class MobileTestDrawer {
     const spawnHeading = this.scene.add
       .text(-354, -90, '單體敵人速召（在前方生成 1 隻指定原型）', {
         fontFamily: FONT_UI,
-        fontSize: '13px',
+        fontSize: '15px',
         fontStyle: 'bold',
         color: '#94a3b8',
       })
@@ -178,7 +178,7 @@ export class MobileTestDrawer {
     const toolHeading = this.scene.add
       .text(-354, 2, '戰鬥捷徑與測試開關', {
         fontFamily: FONT_UI,
-        fontSize: '13px',
+        fontSize: '15px',
         fontStyle: 'bold',
         color: '#94a3b8',
       })
@@ -286,7 +286,7 @@ export class MobileTestDrawer {
     this.tipText = this.scene.add
       .text(-342, 224, '', {
         fontFamily: FONT_UI,
-        fontSize: '13px',
+        fontSize: '15px',
         color: '#e2e8f0',
         wordWrap: { width: 684, useAdvancedWrap: true },
         lineSpacing: 3,
