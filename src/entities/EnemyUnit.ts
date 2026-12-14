@@ -11,29 +11,29 @@ import {
 const ARCHETYPE_CONFIGS: Record<EnemyArchetype, EnemyArchetypeConfig> = {
   swarm: {
     archetype: 'swarm',
-    badgeText: '蜂群',
+    badgeText: '解形煞',
     maxHp: 175,
     maxToughness: 35,
-    width: 68,
-    height: 62,
+    width: 72,
+    height: 92,
     hoverAltitude: 0,
     moveSpeed: 215,
     engageMinDist: 48,
-    engageMaxDist: 86,
+    engageMaxDist: 92,
     damage: 55,
     knockbackX: 165,
     knockbackY: -95,
     frontalBlockRatio: 0,
     isAerial: false,
-    accentColor: 0xf43f5e,
+    accentColor: 0x34d399,
   },
   aerial: {
     archetype: 'aerial',
-    badgeText: '空裔',
+    badgeText: '巡宵槍衛',
     maxHp: 215,
     maxToughness: 55,
-    width: 80,
-    height: 76,
+    width: 90,
+    height: 88,
     hoverAltitude: 225,
     moveSpeed: 155,
     engageMinDist: 165,
@@ -47,33 +47,33 @@ const ARCHETYPE_CONFIGS: Record<EnemyArchetype, EnemyArchetypeConfig> = {
   },
   shield: {
     archetype: 'shield',
-    badgeText: '重盾',
+    badgeText: '遊鱗機樞',
     maxHp: 460,
     maxToughness: 135,
-    width: 88,
-    height: 116,
+    width: 102,
+    height: 126,
     hoverAltitude: 0,
     moveSpeed: 88,
     engageMinDist: 68,
-    engageMaxDist: 128,
+    engageMaxDist: 132,
     damage: 96,
     knockbackX: 255,
     knockbackY: -165,
     frontalBlockRatio: 0.7,
     isAerial: false,
-    accentColor: 0x94a3b8,
+    accentColor: 0x5eead4,
   },
   duelist: {
     archetype: 'duelist',
-    badgeText: '決鬥',
+    badgeText: '玄樞劍傀',
     maxHp: 430,
     maxToughness: 110,
-    width: 84,
-    height: 120,
+    width: 92,
+    height: 132,
     hoverAltitude: 0,
     moveSpeed: 175,
     engageMinDist: 92,
-    engageMaxDist: 230,
+    engageMaxDist: 235,
     damage: 108,
     knockbackX: 270,
     knockbackY: -175,
@@ -83,11 +83,11 @@ const ARCHETYPE_CONFIGS: Record<EnemyArchetype, EnemyArchetypeConfig> = {
   },
   backline: {
     archetype: 'backline',
-    badgeText: '後排',
+    badgeText: '奇綻傀',
     maxHp: 230,
     maxToughness: 60,
-    width: 72,
-    height: 104,
+    width: 86,
+    height: 126,
     hoverAltitude: 0,
     moveSpeed: 118,
     engageMinDist: 310,
@@ -99,6 +99,33 @@ const ARCHETYPE_CONFIGS: Record<EnemyArchetype, EnemyArchetypeConfig> = {
     isAerial: false,
     accentColor: 0xa855f7,
   },
+  boss: {
+    archetype: 'boss',
+    badgeText: '天傀劫煞',
+    maxHp: 3200,
+    maxToughness: 320,
+    width: 148,
+    height: 214,
+    hoverAltitude: 0,
+    moveSpeed: 192,
+    engageMinDist: 105,
+    engageMaxDist: 265,
+    damage: 132,
+    knockbackX: 300,
+    knockbackY: -190,
+    frontalBlockRatio: 0,
+    isAerial: false,
+    accentColor: 0xfacc15,
+  },
+};
+
+const ART_SPRITE_SCALE: Record<EnemyArchetype, number> = {
+  swarm: 0.44,
+  aerial: 0.46,
+  shield: 0.5,
+  duelist: 0.52,
+  backline: 0.5,
+  boss: 0.64,
 };
 
 type AttackMode =
@@ -107,7 +134,11 @@ type AttackMode =
   | 'shield_donut'
   | 'duelist_dash'
   | 'backline_snipe'
-  | 'backline_heal';
+  | 'backline_heal'
+  | 'boss_slash'
+  | 'boss_sky_dive'
+  | 'boss_sword_wave'
+  | 'boss_p2_nova';
 
 export class EnemyUnit {
   public readonly scene: Phaser.Scene;
@@ -123,10 +154,13 @@ export class EnemyUnit {
   public maxHp: number;
   public toughness: number;
   public maxToughness: number;
+  public bossPhase: 1 | 2 = 1;
 
   private readonly groundY: number;
   private readonly hoverAltitude: number;
   private readonly callbacks: EnemyCallbacks;
+  private readonly usesArtSprite: boolean;
+  private readonly baseScale: number;
 
   private readonly shadowGfx: Phaser.GameObjects.Ellipse;
   private readonly telegraphGfx: Phaser.GameObjects.Graphics;
@@ -161,6 +195,9 @@ export class EnemyUnit {
   private chargeEndX = 0;
   private castHealPreferred = false;
   private aerialKnockdownTimer = 0;
+  private bossSlashComboLeft = 0;
+  private bossPatternIdx = 0;
+  private bossP2Triggered = false;
   private destroyed = false;
 
   constructor(
@@ -186,6 +223,19 @@ export class EnemyUnit {
 
     EnemyUnit.ensureTextures(scene);
 
+    const artTexKey = `enemy_stage1_${archetype}`;
+    this.usesArtSprite = scene.textures.exists(artTexKey);
+    const texKey = this.usesArtSprite
+      ? artTexKey
+      : archetype === 'boss'
+      ? 'enemy_duelist'
+      : `enemy_${archetype}`;
+    this.baseScale = this.usesArtSprite
+      ? ART_SPRITE_SCALE[archetype]
+      : archetype === 'boss'
+      ? 1.85
+      : 1.0;
+
     const spawnY = this.isAerial
       ? groundY - this.hoverAltitude
       : groundY - this.config.height * 0.5;
@@ -194,20 +244,25 @@ export class EnemyUnit {
       .ellipse(
         x,
         groundY - 2,
-        this.config.width * (this.isAerial ? 0.65 : 0.9),
-        this.isAerial ? 12 : 16,
+        this.config.width * (this.isAerial ? 0.65 : archetype === 'boss' ? 1.18 : 0.95),
+        this.isAerial ? 12 : archetype === 'boss' ? 24 : 16,
         0x020617,
-        this.isAerial ? 0.28 : 0.45
+        this.isAerial ? 0.28 : archetype === 'boss' ? 0.58 : 0.45
       )
       .setDepth(1);
 
     this.telegraphGfx = scene.add.graphics().setDepth(18);
 
     this.sprite = scene.physics.add
-      .sprite(x, spawnY, `enemy_${archetype}`)
-      .setDepth(10);
+      .sprite(x, spawnY, texKey)
+      .setScale(this.baseScale)
+      .setDepth(archetype === 'boss' ? 11 : 10);
     this.body = this.sprite.body as Phaser.Physics.Arcade.Body;
-    this.body.setSize(this.config.width, this.config.height, true);
+    this.body.setSize(
+      this.config.width / this.baseScale,
+      this.config.height / this.baseScale,
+      true
+    );
     this.body.setCollideWorldBounds(true);
 
     if (this.isAerial) {
@@ -216,13 +271,13 @@ export class EnemyUnit {
       this.body.setAllowGravity(true);
     }
 
-    const barW = Math.max(66, Math.min(106, this.config.width + 10));
+    const barW = Math.max(70, Math.min(112, this.config.width + 10));
     this.uiContainer = scene.add
       .container(x, spawnY - this.config.height * 0.5 - 32)
       .setDepth(22);
 
     this.badgeBg = scene.add
-      .rectangle(0, -16, 44, 16, 0x090d16, 0.88)
+      .rectangle(0, -16, 56, 16, 0x090d16, 0.88)
       .setStrokeStyle(1, this.config.accentColor, 0.9);
     this.badgeText = scene.add
       .text(0, -16, this.config.badgeText, {
@@ -246,13 +301,13 @@ export class EnemyUnit {
       .setOrigin(0, 0.5);
 
     this.statusText = scene.add
-      .text(0, -32, '', {
+      .text(0, archetype === 'boss' ? -10 : -32, '', {
         fontFamily: FONT_UI,
-        fontSize: '12px',
+        fontSize: archetype === 'boss' ? '15px' : '12px',
         color: '#fef08a',
         fontStyle: 'bold',
         stroke: '#090d16',
-        strokeThickness: 3,
+        strokeThickness: 4,
       })
       .setOrigin(0.5);
 
@@ -266,7 +321,21 @@ export class EnemyUnit {
       this.statusText,
     ]);
 
-    this.attackCooldown = 650 + Math.random() * 550;
+    // Boss HP/Toughness uses the dedicated top-center tactical HUD bar
+    if (archetype === 'boss') {
+      this.badgeBg.setVisible(false);
+      this.badgeText.setVisible(false);
+      this.hpBg.setVisible(false);
+      this.hpFill.setVisible(false);
+      this.toughBg.setVisible(false);
+      this.toughFill.setVisible(false);
+    }
+
+    this.attackCooldown = archetype === 'boss' ? 900 : 650 + Math.random() * 550;
+  }
+
+  public isBoss(): boolean {
+    return this.archetype === 'boss';
   }
 
   public static ensureTextures(scene: Phaser.Scene): void {
@@ -565,12 +634,24 @@ export class EnemyUnit {
 
     if (broke || isParryCounter) {
       this.parryOpen = false;
+      this.bossSlashComboLeft = 0;
       this.telegraphGfx.clear();
       this.state = 'broken';
-      this.stateTimer = isParryCounter ? 2200 : this.isAerial ? 3000 : 2500;
+      this.stateTimer = isParryCounter
+        ? this.archetype === 'boss'
+          ? 2600
+          : 2200
+        : this.archetype === 'boss'
+        ? 3000
+        : this.isAerial
+        ? 3000
+        : 2500;
       this.toughness = 0;
       this.aerialKnockdownTimer = 0;
-      this.body.setVelocity(knockbackX * 1.2, this.isAerial ? 260 : Math.min(knockbackY, -200));
+      this.body.setVelocity(
+        knockbackX * (this.archetype === 'boss' ? 0.55 : 1.2),
+        this.isAerial ? 260 : Math.min(knockbackY, -200)
+      );
       if (this.isAerial) {
         this.body.setAllowGravity(true);
       }
@@ -579,11 +660,28 @@ export class EnemyUnit {
         this.sprite.y - this.config.height * 0.78,
         isParryCounter ? 'PARRY!' : 'BROKEN!',
         '#fbbf24',
-        1.15
+        this.archetype === 'boss' ? 1.38 : 1.15
       );
     } else {
-      // Interrupt rules: Duelist has hyper-armor during telegraph/attack; Shield ignores tiny taps on guard
+      // Boss P2 awakening at <= 50% HP
+      if (this.archetype === 'boss' && !this.bossP2Triggered && this.hp <= this.maxHp * 0.5) {
+        this.bossP2Triggered = true;
+        this.bossPhase = 2;
+        this.bossSlashComboLeft = 0;
+        this.spawnFloatingText(
+          this.sprite.x,
+          this.sprite.y - this.config.height * 0.88,
+          '⚡ P2 劫煞覺醒!',
+          '#f87171',
+          1.35
+        );
+        this.scene.cameras.main.shake(260, 0.01);
+        this.startBossP2Nova();
+      }
+
+      // Interrupt rules: Boss always has hyper-armor until broken/parried; Duelist has hyper-armor during telegraph/attack
       const hasHyperArmor =
+        this.archetype === 'boss' ||
         (this.archetype === 'duelist' && (this.state === 'telegraph' || this.state === 'attack')) ||
         guarded;
 
@@ -752,25 +850,43 @@ export class EnemyUnit {
           const elapsed = this.telegraphDuration - this.stateTimer;
           const progress = Phaser.Math.Clamp(elapsed / Math.max(1, this.telegraphDuration), 0, 1);
 
-          // Duelist opens Parry window on final 340ms of charge windup
-          if (this.archetype === 'duelist') {
+          // Duelist & Boss slash open Parry window on final 340ms of charge windup
+          if (
+            this.archetype === 'duelist' ||
+            (this.archetype === 'boss' && this.activeAttackMode === 'boss_slash')
+          ) {
             const prevParry = this.parryOpen;
-            this.parryOpen = this.stateTimer <= 340 && this.stateTimer > 0;
+            const winMs = this.archetype === 'boss' ? 360 : 340;
+            this.parryOpen = this.stateTimer <= winMs && this.stateTimer > 0;
             if (!prevParry && this.parryOpen) {
-              this.callbacks.onParryTelegraph?.(this.sprite.x, this.sprite.y - 34);
+              this.callbacks.onParryTelegraph?.(
+                this.sprite.x,
+                this.sprite.y - (this.archetype === 'boss' ? 68 : 34)
+              );
             }
           } else {
             this.parryOpen = false;
           }
 
-          // Backline sniper tracks aim until last 280ms
-          if (this.activeAttackMode === 'backline_snipe' && this.stateTimer > 280) {
-            this.aimLockedX = playerX;
-            this.aimLockedY = playerY - 12;
+          // Boss sky dive lifts high into the air during telegraph
+          if (this.activeAttackMode === 'boss_sky_dive') {
+            this.body.setAllowGravity(false);
+            const targetY = this.groundY - 265;
+            this.body.setVelocityY(Phaser.Math.Clamp((targetY - this.sprite.y) * 6, -420, 420));
+            if (this.stateTimer > 280) {
+              this.aimLockedX = Phaser.Math.Clamp(playerX, 140, 2260);
+            }
+            const dxDive = this.aimLockedX - this.sprite.x;
+            this.body.setVelocityX(Phaser.Math.Clamp(dxDive * 3.2, -320, 320));
+          } else {
+            // Backline sniper tracks aim until last 280ms
+            if (this.activeAttackMode === 'backline_snipe' && this.stateTimer > 280) {
+              this.aimLockedX = playerX;
+              this.aimLockedY = playerY - 12;
+            }
+            this.body.setVelocityX(0);
           }
 
-          // Shield, Duelist, Swarm hold position during telegraph
-          this.body.setVelocityX(0);
           this.drawTelegraph(progress);
 
           if (this.stateTimer <= 0) {
@@ -785,8 +901,18 @@ export class EnemyUnit {
             this.parryOpen = false;
             this.telegraphGfx.clear();
             this.body.setVelocityX(0);
-            this.state = 'recover';
-            this.stateTimer = this.archetype === 'duelist' ? 520 : 420;
+            if (this.archetype === 'boss' && this.bossSlashComboLeft > 0) {
+              this.bossSlashComboLeft -= 1;
+              this.facing = targetDir;
+              this.startBossSlashChain();
+            } else {
+              this.state = 'recover';
+              const p2Scale = this.archetype === 'boss' && this.bossPhase === 2 ? 0.78 : 1.0;
+              this.stateTimer = Math.round(
+                (this.archetype === 'boss' ? 560 : this.archetype === 'duelist' ? 520 : 420) *
+                  p2Scale
+              );
+            }
           } else {
             this.drawAttackFlash();
           }
@@ -810,13 +936,51 @@ export class EnemyUnit {
       }
     }
 
-    this.sprite.setFlipX(this.facing < 0);
+    // Art sprites are drawn natively facing LEFT (-1); whitebox fallbacks face RIGHT (+1)
+    this.sprite.setFlipX(this.usesArtSprite ? this.facing > 0 : this.facing < 0);
+
+    // Subtle Vanillaware painterly breathing & attack squash/stretch on art sprites
+    if (this.usesArtSprite) {
+      let sx = this.baseScale;
+      let sy = this.baseScale;
+      if (this.state === 'telegraph') {
+        const pulse = 1 + Math.sin(this.animClock * 0.028) * 0.035;
+        sx = this.baseScale * 1.05 * pulse;
+        sy = this.baseScale * 0.94 * pulse;
+      } else if (this.state === 'attack') {
+        sx = this.baseScale * 1.1;
+        sy = this.baseScale * 0.92;
+      } else if (this.state === 'broken') {
+        sx = this.baseScale * 1.04;
+        sy = this.baseScale * 0.9;
+      } else {
+        const breath = Math.sin(this.animClock * 0.0042 + this.hoverPhase) * 0.026;
+        sx = this.baseScale * (1 - breath * 0.5);
+        sy = this.baseScale * (1 + breath);
+      }
+      this.sprite.setScale(sx, sy);
+    }
+
+    // Boss P2 (<50% HP) pulsing crimson tint warning when not flashing white or broken
+    if (
+      this.archetype === 'boss' &&
+      this.bossPhase === 2 &&
+      this.hitFlashTimer <= 0 &&
+      this.state !== 'broken'
+    ) {
+      const pulse = 0.5 + 0.5 * Math.sin(this.animClock * 0.009);
+      const tint = pulse > 0.55 ? 0xffb4b4 : 0xffffff;
+      this.sprite.setTint(tint);
+    }
 
     // Sync shadow & floating HUD bars
     const altitudeRatio = Phaser.Math.Clamp((this.groundY - this.sprite.y) / 260, 0.2, 1);
     this.shadowGfx.setPosition(this.sprite.x, this.groundY - 2);
-    this.shadowGfx.setAlpha(this.isAerial ? 0.32 * altitudeRatio : 0.45);
-    this.shadowGfx.setScale(this.isAerial ? 0.85 * altitudeRatio : 1, 1);
+    this.shadowGfx.setAlpha(this.isAerial ? 0.32 * altitudeRatio : this.archetype === 'boss' ? 0.55 * altitudeRatio : 0.45);
+    this.shadowGfx.setScale(
+      this.isAerial || this.archetype === 'boss' ? 0.85 * altitudeRatio : 1,
+      1
+    );
 
     this.uiContainer.setPosition(
       this.sprite.x,
@@ -939,8 +1103,51 @@ export class EnemyUnit {
         this.aimLockedX = this.sprite.x + this.facing * 360;
         this.aimLockedY = this.groundY - 56;
         break;
+      case 'boss': {
+        const p2Fast = this.bossPhase === 2 ? 0.82 : 1.0;
+        const pattern = this.bossPatternIdx % 3;
+        this.bossPatternIdx += 1;
+        if (pattern === 0) {
+          // 3-hit red-flash dash slash combo (each dash parryable!)
+          this.bossSlashComboLeft = this.bossPhase === 2 ? 2 : 1;
+          this.startBossSlashChain();
+          return;
+        } else if (pattern === 1) {
+          // Aerial sky dive slam with donut hazard
+          this.activeAttackMode = 'boss_sky_dive';
+          this.telegraphDuration = Math.round(980 * p2Fast);
+          this.aimLockedX = Phaser.Math.Clamp(this.sprite.x + this.facing * 120, 140, 2260);
+        } else {
+          // Triple jade-crimson sword wave volley
+          this.activeAttackMode = 'boss_sword_wave';
+          this.telegraphDuration = Math.round(780 * p2Fast);
+        }
+        break;
+      }
     }
 
+    this.stateTimer = this.telegraphDuration;
+  }
+
+  private startBossSlashChain(): void {
+    this.state = 'telegraph';
+    this.parryOpen = false;
+    this.body.setVelocityX(0);
+    this.activeAttackMode = 'boss_slash';
+    const p2Fast = this.bossPhase === 2 ? 0.84 : 1.0;
+    this.telegraphDuration = Math.round(740 * p2Fast);
+    this.chargeStartX = this.sprite.x;
+    this.chargeEndX = Phaser.Math.Clamp(this.sprite.x + this.facing * 320, 110, 2290);
+    this.stateTimer = this.telegraphDuration;
+  }
+
+  private startBossP2Nova(): void {
+    this.state = 'telegraph';
+    this.parryOpen = false;
+    this.body.setAllowGravity(true);
+    this.body.setVelocity(0, 0);
+    this.activeAttackMode = 'boss_p2_nova';
+    this.telegraphDuration = 1050;
     this.stateTimer = this.telegraphDuration;
   }
 
@@ -949,17 +1156,26 @@ export class EnemyUnit {
     g.clear();
     const isFinalFlash = this.stateTimer <= 120;
 
-    if (this.activeAttackMode === 'duelist_dash' || this.activeAttackMode === 'swarm_lunge') {
+    if (
+      this.activeAttackMode === 'duelist_dash' ||
+      this.activeAttackMode === 'swarm_lunge' ||
+      this.activeAttackMode === 'boss_slash'
+    ) {
       const minX = Math.min(this.chargeStartX, this.chargeEndX);
       const maxX = Math.max(this.chargeStartX, this.chargeEndX);
-      const y = this.groundY - 40;
-      const halfH = this.archetype === 'duelist' ? 32 : 22;
+      const y = this.activeAttackMode === 'boss_slash' ? this.groundY - 58 : this.groundY - 40;
+      const halfH =
+        this.activeAttackMode === 'boss_slash'
+          ? 44
+          : this.archetype === 'duelist'
+          ? 32
+          : 22;
 
       if (isFinalFlash) {
         g.fillStyle(0xffffff, 0.72);
         g.fillRect(minX, y - halfH, maxX - minX, halfH * 2);
       } else {
-        g.fillStyle(0xdc2626, 0.22);
+        g.fillStyle(0xdc2626, this.activeAttackMode === 'boss_slash' ? 0.28 : 0.22);
         g.fillRect(minX, y - halfH, maxX - minX, halfH * 2);
       }
 
@@ -972,7 +1188,7 @@ export class EnemyUnit {
       // Scrolling >>> chevron indicators
       const dir = this.chargeEndX >= this.chargeStartX ? 1 : -1;
       const span = Math.max(40, maxX - minX);
-      const scroll = ((this.animClock * 0.22) % 36) * dir;
+      const scroll = ((this.animClock * 0.24) % 36) * dir;
       g.lineStyle(3, this.parryOpen ? 0xfde047 : 0xffffff, 0.95);
       for (let d = 18; d < span - 14; d += 36) {
         const cx = Phaser.Math.Clamp(this.chargeStartX + d * dir + scroll, minX + 10, maxX - 10);
@@ -982,34 +1198,49 @@ export class EnemyUnit {
       return;
     }
 
-    if (this.activeAttackMode === 'shield_donut') {
-      const cx = this.sprite.x;
+    if (
+      this.activeAttackMode === 'shield_donut' ||
+      this.activeAttackMode === 'boss_sky_dive' ||
+      this.activeAttackMode === 'boss_p2_nova'
+    ) {
+      const cx = this.activeAttackMode === 'boss_sky_dive' ? this.aimLockedX : this.sprite.x;
       const cy = this.groundY - 8;
-      const innerR = 56;
-      const outerR = 175;
-      const pulse = 0.2 + progress * 0.22;
+      const innerR =
+        this.activeAttackMode === 'boss_p2_nova'
+          ? 78
+          : this.activeAttackMode === 'boss_sky_dive'
+          ? 0
+          : 56;
+      const outerR =
+        this.activeAttackMode === 'boss_p2_nova'
+          ? 340
+          : this.activeAttackMode === 'boss_sky_dive'
+          ? 195
+          : 175;
+      const pulse = 0.2 + progress * 0.24;
 
       if (isFinalFlash) {
-        g.lineStyle(18, 0xffffff, 0.85);
-        g.strokeCircle(cx, cy, (innerR + outerR) * 0.5);
+        g.lineStyle(22, 0xffffff, 0.88);
+        g.strokeCircle(cx, cy, innerR > 0 ? (innerR + outerR) * 0.5 : outerR * 0.85);
       } else {
         // Outer danger zone & crisp crimson-white boundary
         g.fillStyle(0xdc2626, pulse);
         g.fillCircle(cx, cy, outerR);
-        // Carve pale-blue safe inner eye
-        g.fillStyle(0x0f172a, 0.65);
-        g.fillCircle(cx, cy, innerR);
-        g.fillStyle(0xbae6fd, 0.2);
-        g.fillCircle(cx, cy, innerR);
+        if (innerR > 0) {
+          // Carve pale-blue safe inner eye
+          g.fillStyle(0x0f172a, 0.65);
+          g.fillCircle(cx, cy, innerR);
+          g.fillStyle(0xbae6fd, 0.22);
+          g.fillCircle(cx, cy, innerR);
+          g.lineStyle(2.5, 0xbae6fd, 0.95);
+          g.strokeCircle(cx, cy, innerR);
+        }
 
         g.lineStyle(3.5, 0xf43f5e, 0.96);
         g.strokeCircle(cx, cy, outerR);
         g.lineStyle(1.5, 0xffffff, 0.92);
         g.strokeCircle(cx, cy, outerR - 4);
 
-        // Dashed safe core boundary
-        g.lineStyle(2.5, 0xbae6fd, 0.95);
-        g.strokeCircle(cx, cy, innerR);
         // Progress sweep ring
         g.lineStyle(3, 0xffffff, 0.9);
         g.beginPath();
@@ -1026,13 +1257,14 @@ export class EnemyUnit {
       return;
     }
 
-    if (this.activeAttackMode === 'aerial_orb') {
+    if (this.activeAttackMode === 'aerial_orb' || this.activeAttackMode === 'boss_sword_wave') {
       const cx = this.sprite.x;
       const cy = this.sprite.y;
-      const r = 16 + progress * 22;
-      g.lineStyle(3, isFinalFlash ? 0xffffff : 0xf43f5e, 0.95);
+      const mult = this.activeAttackMode === 'boss_sword_wave' ? 1.85 : 1.0;
+      const r = (16 + progress * 22) * mult;
+      g.lineStyle(3.5, isFinalFlash ? 0xffffff : 0xf43f5e, 0.95);
       g.strokeEllipse(cx, cy + 8, r * 2.2, r * 0.85);
-      g.lineStyle(2, 0x38bdf8, 0.9);
+      g.lineStyle(2, this.activeAttackMode === 'boss_sword_wave' ? 0x5eead4 : 0x38bdf8, 0.92);
       g.strokeEllipse(cx, cy + 8, r * 1.4, r * 1.5);
       return;
     }
@@ -1062,19 +1294,34 @@ export class EnemyUnit {
   private drawAttackFlash(): void {
     const g = this.telegraphGfx;
     g.clear();
-    if (this.activeAttackMode === 'duelist_dash' || this.activeAttackMode === 'swarm_lunge') {
+    if (
+      this.activeAttackMode === 'duelist_dash' ||
+      this.activeAttackMode === 'swarm_lunge' ||
+      this.activeAttackMode === 'boss_slash'
+    ) {
       const minX = Math.min(this.chargeStartX, this.chargeEndX);
       const maxX = Math.max(this.chargeStartX, this.chargeEndX);
-      const y = this.groundY - 40;
-      g.fillStyle(0xf43f5e, 0.25);
-      g.fillRect(minX, y - 16, maxX - minX, 32);
-      g.lineStyle(3, 0xffffff, 0.9);
+      const y = this.activeAttackMode === 'boss_slash' ? this.groundY - 58 : this.groundY - 40;
+      const hh = this.activeAttackMode === 'boss_slash' ? 28 : 16;
+      g.fillStyle(0xf43f5e, 0.28);
+      g.fillRect(minX, y - hh, maxX - minX, hh * 2);
+      g.lineStyle(4, 0xffffff, 0.92);
       g.strokeLineShape(new Phaser.Geom.Line(minX, y, maxX, y));
-    } else if (this.activeAttackMode === 'shield_donut') {
-      g.lineStyle(5, 0xf43f5e, 0.95);
-      g.strokeCircle(this.sprite.x, this.groundY - 8, 175);
-      g.lineStyle(2, 0xffffff, 0.9);
-      g.strokeCircle(this.sprite.x, this.groundY - 8, 166);
+    } else if (
+      this.activeAttackMode === 'shield_donut' ||
+      this.activeAttackMode === 'boss_sky_dive' ||
+      this.activeAttackMode === 'boss_p2_nova'
+    ) {
+      const r =
+        this.activeAttackMode === 'boss_p2_nova'
+          ? 340
+          : this.activeAttackMode === 'boss_sky_dive'
+          ? 195
+          : 175;
+      g.lineStyle(6, 0xf43f5e, 0.95);
+      g.strokeCircle(this.sprite.x, this.groundY - 8, r);
+      g.lineStyle(2.5, 0xffffff, 0.92);
+      g.strokeCircle(this.sprite.x, this.groundY - 8, r - 10);
     }
   }
 
@@ -1121,6 +1368,95 @@ export class EnemyUnit {
           knockbackX: this.facing * this.config.knockbackX,
           knockbackY: this.config.knockbackY,
         });
+        break;
+      }
+
+      case 'boss_slash': {
+        this.stateTimer = 190;
+        this.parryOpen = false;
+        this.attackCooldown = this.bossPhase === 2 ? 1550 : 2050;
+        this.sprite.setX(Phaser.Math.Clamp(this.chargeEndX, 110, 2290));
+        this.scene.cameras.main.shake(120, 0.006);
+        this.callbacks.onStrikePlayer({
+          sourceX: this.sprite.x,
+          sourceY: this.sprite.y,
+          hitX: (this.chargeStartX + this.chargeEndX) * 0.5,
+          hitY: this.groundY - 64,
+          hitMinX: Math.min(this.chargeStartX, this.chargeEndX) - 34,
+          hitMaxX: Math.max(this.chargeStartX, this.chargeEndX) + 34,
+          hitRadius: 145,
+          hitHalfHeight: 92,
+          damage: this.config.damage,
+          knockbackX: this.facing * this.config.knockbackX,
+          knockbackY: this.config.knockbackY,
+        });
+        break;
+      }
+
+      case 'boss_sky_dive': {
+        this.stateTimer = 260;
+        this.attackCooldown = this.bossPhase === 2 ? 1700 : 2200;
+        this.body.setAllowGravity(true);
+        this.body.setVelocity(0, 0);
+        this.sprite.setPosition(
+          Phaser.Math.Clamp(this.aimLockedX, 120, 2280),
+          this.groundY - this.config.height * 0.5
+        );
+        this.scene.cameras.main.shake(220, 0.011);
+        this.callbacks.onStrikePlayer({
+          sourceX: this.sprite.x,
+          sourceY: this.sprite.y,
+          hitX: this.sprite.x,
+          hitY: this.groundY - 28,
+          hitRadius: 195,
+          hitHalfHeight: 112,
+          damage: Math.round(this.config.damage * 1.15),
+          knockbackX: (playerX >= this.sprite.x ? 1 : -1) * (this.config.knockbackX + 40),
+          knockbackY: -225,
+        });
+        break;
+      }
+
+      case 'boss_p2_nova': {
+        this.stateTimer = 300;
+        this.attackCooldown = 1400;
+        this.scene.cameras.main.shake(280, 0.013);
+        this.callbacks.onStrikePlayer({
+          sourceX: this.sprite.x,
+          sourceY: this.sprite.y,
+          hitX: this.sprite.x,
+          hitY: this.groundY - 28,
+          hitRadius: 340,
+          innerSafeRadius: 78,
+          hitHalfHeight: 118,
+          damage: Math.round(this.config.damage * 1.2),
+          knockbackX: (playerX >= this.sprite.x ? 1 : -1) * 340,
+          knockbackY: -230,
+        });
+        break;
+      }
+
+      case 'boss_sword_wave': {
+        this.stateTimer = 220;
+        this.attackCooldown = this.bossPhase === 2 ? 1600 : 2100;
+        const count = this.bossPhase === 2 ? 3 : 2;
+        const dir = this.facing;
+        for (let i = 0; i < count; i++) {
+          const speed = 520 + i * 95;
+          this.callbacks.onSpawnProjectile({
+            kind: 'orb',
+            x: this.sprite.x + dir * (48 + i * 26),
+            y: this.groundY - 58 - i * 26,
+            vx: dir * speed,
+            vy: 0,
+            radius: 17,
+            damage: Math.round(this.config.damage * 0.85),
+            knockbackX: dir * 210,
+            knockbackY: -120,
+            color: i % 2 === 0 ? 0xf43f5e : 0x5eead4,
+            lifeMs: 2400,
+          });
+        }
         break;
       }
 

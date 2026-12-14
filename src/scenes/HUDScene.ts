@@ -96,6 +96,15 @@ export class HUDScene extends Phaser.Scene {
   private manualModal!: CombatManualModal;
   private lastTestHasCheat = false;
 
+  // Top-center tactical Boss HP & Toughness bar (visible only on Boss waves)
+  private bossBarContainer!: Phaser.GameObjects.Container;
+  private bossNameText!: Phaser.GameObjects.Text;
+  private bossPhaseBadge!: Phaser.GameObjects.Text;
+  private bossHpText!: Phaser.GameObjects.Text;
+  private bossHpFill!: Phaser.GameObjects.Rectangle;
+  private bossToughFill!: Phaser.GameObjects.Rectangle;
+  private readonly bossBarInnerW = 360;
+
   private joyBase!: Phaser.GameObjects.Arc;
   private joyInnerRing!: Phaser.GameObjects.Arc;
   private joyThumb!: Phaser.GameObjects.Arc;
@@ -447,6 +456,7 @@ export class HUDScene extends Phaser.Scene {
 
     this.createFloatingJoystick();
     this.createActionButtons();
+    this.createBossTacticalBar();
     this.testDrawer = new MobileTestDrawer(this);
     this.manualModal = new CombatManualModal(this, {
       mode: 'battle_pause',
@@ -623,6 +633,7 @@ export class HUDScene extends Phaser.Scene {
     this.pkBg.setPosition(width / 2, pkY);
     this.pkLeftFill.setPosition(width / 2 - 180, pkY);
     this.pkRightFill.setPosition(width / 2 + 180, pkY);
+    this.bossBarContainer.setPosition(width / 2, safe.top + 38);
     this.pkLeftText.setPosition(width / 2 - 172, pkY);
     this.pkRightText.setPosition(width / 2 + 172, pkY);
 
@@ -945,8 +956,40 @@ export class HUDScene extends Phaser.Scene {
       const subStr =
         snap.wave.clearingInMs > 0
           ? `清場 ${(snap.wave.clearingInMs / 1000).toFixed(1)}s`
+          : snap.wave.boss
+          ? `BOSS 戰 · P${snap.wave.boss.phase}`
           : `存活 ${snap.wave.aliveCount}/${snap.wave.totalCount}`;
       this.wavePillSub.setText(subStr);
+
+      const boss = snap.wave.boss;
+      if (boss && boss.hp > 0) {
+        this.bossBarContainer.setVisible(true);
+        const safeTop = this.getSafeInsets(this.cachedH).top;
+        this.bossBarContainer.setY(inStream ? safeTop + 82 : safeTop + 38);
+        this.bossNameText.setText(`${boss.name} · ${boss.subtitle}`);
+        this.bossHpText.setText(`${Math.ceil(boss.hp)} / ${boss.maxHp}`);
+        const hpRatio = Phaser.Math.Clamp(boss.hp / Math.max(1, boss.maxHp), 0, 1);
+        const toughRatio = Phaser.Math.Clamp(
+          boss.toughness / Math.max(1, boss.maxToughness),
+          0,
+          1
+        );
+        this.bossHpFill
+          .setDisplaySize(Math.max(0, this.bossBarInnerW * hpRatio), 10)
+          .setFillStyle(boss.phase === 2 ? 0xdc2626 : 0xf43f5e, 1);
+        this.bossToughFill
+          .setDisplaySize(Math.max(0, this.bossBarInnerW * toughRatio), 5)
+          .setFillStyle(boss.isBroken ? 0x64748b : 0xfbbf24, 1);
+        if (boss.isBroken) {
+          this.bossPhaseBadge.setText('破韌!').setColor('#fde047');
+        } else if (boss.phase === 2) {
+          this.bossPhaseBadge.setText('P2 狂暴').setColor('#fca5a5');
+        } else {
+          this.bossPhaseBadge.setText('P1').setColor('#99f6e4');
+        }
+      } else {
+        this.bossBarContainer.setVisible(false);
+      }
     }
 
     if (snap.testState) {
@@ -1816,5 +1859,78 @@ export class HUDScene extends Phaser.Scene {
         });
       },
     });
+  }
+
+  private createBossTacticalBar(): void {
+    const panelW = this.bossBarInnerW + 28;
+    const panelH = 56;
+    this.bossBarContainer = this.add.container(640, 42).setDepth(32).setVisible(false);
+
+    const frame = this.add.graphics();
+    frame.fillStyle(0x020617, 0.9);
+    frame.fillRoundedRect(-panelW / 2, -panelH / 2, panelW, panelH, 10);
+    frame.lineStyle(2.2, 0xfacc15, 0.92);
+    frame.strokeRoundedRect(-panelW / 2, -panelH / 2, panelW, panelH, 10);
+    frame.lineStyle(1.1, 0x5eead4, 0.55);
+    frame.strokeRoundedRect(-panelW / 2 + 3, -panelH / 2 + 3, panelW - 6, panelH - 6, 7);
+
+    const leftX = -this.bossBarInnerW / 2;
+    this.bossNameText = this.add
+      .text(leftX, -18, '天傀劫煞 · 無瑕的末途', {
+        fontFamily: FONT_TITLE,
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#fef08a',
+        stroke: '#020617',
+        strokeThickness: 3,
+      })
+      .setOrigin(0, 0.5);
+
+    this.bossPhaseBadge = this.add
+      .text(this.bossBarInnerW / 2 - 88, -18, 'P1', {
+        fontFamily: FONT_UI,
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#99f6e4',
+      })
+      .setOrigin(1, 0.5);
+
+    this.bossHpText = this.add
+      .text(this.bossBarInnerW / 2, -18, '3200 / 3200', {
+        fontFamily: FONT_DISPLAY,
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#f8fafc',
+      })
+      .setOrigin(1, 0.5);
+
+    const hpBg = this.add
+      .rectangle(0, 2, this.bossBarInnerW, 12, 0x0f172a, 0.95)
+      .setStrokeStyle(1, 0x475569, 0.9);
+    this.bossHpFill = this.add
+      .rectangle(leftX, 2, this.bossBarInnerW, 10, 0xf43f5e, 1)
+      .setOrigin(0, 0.5);
+
+    // 50% P2 phase threshold notch
+    const p2Notch = this.add.rectangle(0, 2, 2, 14, 0xfacc15, 0.95);
+
+    const toughBg = this.add
+      .rectangle(0, 15, this.bossBarInnerW, 6, 0x0f172a, 0.95)
+      .setStrokeStyle(1, 0x334155, 0.85);
+    this.bossToughFill = this.add
+      .rectangle(leftX, 15, this.bossBarInnerW, 5, 0xfbbf24, 1)
+      .setOrigin(0, 0.5);
+
+    this.bossBarContainer.add([
+      frame,
+      this.bossNameText,
+      this.bossPhaseBadge,
+      this.bossHpText,
+      hpBg,
+      this.bossHpFill,
+      p2Notch,
+      toughBg,
+      this.bossToughFill,
+    ]);
   }
 }

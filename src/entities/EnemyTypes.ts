@@ -1,4 +1,4 @@
-export type EnemyArchetype = 'swarm' | 'aerial' | 'shield' | 'duelist' | 'backline';
+export type EnemyArchetype = 'swarm' | 'aerial' | 'shield' | 'duelist' | 'backline' | 'boss';
 
 export type EnemyState =
   | 'idle'
@@ -89,7 +89,22 @@ export interface WaveDefinition {
   title: string;
   subtitle: string;
   tip: string;
+  isBossWave?: boolean;
+  bossEyebrow?: string;
+  bossTitle?: string;
+  bossSubtitle?: string;
   spawns: WaveSpawnSpec[];
+}
+
+export interface HudBossState {
+  name: string;
+  subtitle: string;
+  hp: number;
+  maxHp: number;
+  toughness: number;
+  maxToughness: number;
+  phase: 1 | 2;
+  isBroken: boolean;
 }
 
 export interface HudWaveState {
@@ -101,6 +116,7 @@ export interface HudWaveState {
   aliveCount: number;
   totalCount: number;
   clearingInMs: number;
+  boss?: HudBossState | null;
 }
 
 export interface HudTestState {

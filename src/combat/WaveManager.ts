@@ -16,9 +16,9 @@ interface ActiveEnemyProjectile extends EnemyProjectileSpec {
 export const WHITEBOX_WAVES: readonly WaveDefinition[] = [
   {
     id: 1,
-    title: 'Wave 1 · 蜂群圍攻',
-    subtitle: '4 隻蜂群突襲者左右包夾，檢定多目標清雜與彈跳煙火',
-    tip: '火花普攻扇區＋慶典煙火可高效清群；清宵橫斬亦可一次貫穿多敵',
+    title: 'W1 · 玄方外廓 · 解形煞突襲',
+    subtitle: '4 隻夢州「解形煞」雙刃機傀左右包夾，檢定清群與走位',
+    tip: '火花彈跳煙火與清宵橫斬皆可高效清雜，留意背後突進預警',
     spawns: [
       { archetype: 'swarm', offsetX: -280 },
       { archetype: 'swarm', offsetX: -140 },
@@ -28,9 +28,9 @@ export const WHITEBOX_WAVES: readonly WaveDefinition[] = [
   },
   {
     id: 2,
-    title: 'Wave 2 · 制空封鎖',
-    subtitle: '高空懸浮「空裔哨衛」與地面蜂群協同壓制，檢定對空能力',
-    tip: '清宵二段跳與「浮聲・凌霄」可追擊高空目標；火花地面普攻需先清地面再切人對空',
+    title: 'W2 · 雲階廊橋 · 巡宵制空陣',
+    subtitle: '高空懸浮「巡宵槍衛」協同地面解形煞立體壓制',
+    tip: '踏入青玉上升氣流柱或切清宵空戰追擊高空「巡宵槍衛」！',
     spawns: [
       { archetype: 'aerial', offsetX: -190, hoverAltitude: 220 },
       { archetype: 'aerial', offsetX: 210, hoverAltitude: 242 },
@@ -40,9 +40,9 @@ export const WHITEBOX_WAVES: readonly WaveDefinition[] = [
   },
   {
     id: 3,
-    title: 'Wave 3 · 鐵壁與後排',
-    subtitle: '重盾正面 70% 減傷掩護＋後排狙擊師遠程狙殺與治療詠唱',
-    tip: '衝刺繞背可無視重盾減傷；以「🚫 緩速」或貼身打斷後排治療陣！',
+    title: 'W3 · 天工玄壇 · 遊鱗與奇綻',
+    subtitle: '「遊鱗機樞」重盾正面 70% 減傷掩護＋「奇綻傀」遠程狙擊與回血',
+    tip: '閃避繞背無視重盾減傷；優先打斷後排「奇綻傀」的治療陣！',
     spawns: [
       { archetype: 'shield', offsetX: -175 },
       { archetype: 'shield', offsetX: 185 },
@@ -51,27 +51,25 @@ export const WHITEBOX_WAVES: readonly WaveDefinition[] = [
   },
   {
     id: 4,
-    title: 'Wave 4 · 紅光決鬥',
-    subtitle: '紅光劍豪霸體突進＋多段紅白預警箭頭軌跡，高風險彈刀試煉',
-    tip: '觀察紅白箭頭出現「✦可彈刀」閃光瞬間出招彈刀（PARRY），或極限閃避進子彈時間',
+    title: 'W4 · 夢樞天羅 · 玄樞精銳陣',
+    subtitle: '「玄樞劍傀」紅光霸體突進斬＋巡宵槍衛＆奇綻傀聯合封鎖',
+    tip: '觀察紅白軌道出現「✦可彈刀」瞬間出招彈刀（PARRY），或極限閃避進子彈時間',
     spawns: [
       { archetype: 'duelist', offsetX: 250 },
+      { archetype: 'aerial', offsetX: -165, hoverAltitude: 230 },
       { archetype: 'backline', offsetX: 430 },
     ],
   },
   {
     id: 5,
-    title: 'Wave 5 · 五原型總驗收',
-    subtitle: '全 5 原型混編實戰！雙人變奏／延奏輪切最終檢定場',
-    tip: '清宵制空＆彈刀開局 → Q 變奏切換火花爆發清場；隨時按 1-5 切換波次',
-    spawns: [
-      { archetype: 'swarm', offsetX: -270 },
-      { archetype: 'swarm', offsetX: 140 },
-      { archetype: 'aerial', offsetX: -145, hoverAltitude: 228 },
-      { archetype: 'shield', offsetX: 220 },
-      { archetype: 'duelist', offsetX: 350 },
-      { archetype: 'backline', offsetX: 485 },
-    ],
+    title: 'W5 · 匣林苑 · 天傀劫煞',
+    subtitle: '怒濤級壓軸 Boss【天傀劫煞・無瑕的末途】降臨玄方城！',
+    tip: '紅光連斬可彈刀破防！50% 血量進入 P2 狂暴震盪波，切人聯手破韌終結！',
+    isBossWave: true,
+    bossEyebrow: 'BOSS ENCOUNTER · STAGE 1',
+    bossTitle: '天傀劫煞 · 無瑕的末途',
+    bossSubtitle: '夢州匣林苑 · 怒濤級古風機關劍傀',
+    spawns: [{ archetype: 'boss', offsetX: 320 }],
   },
 ];
 
@@ -91,6 +89,8 @@ export interface WaveManagerCallbacks {
   onRegisterGroundCollider: (sprite: Phaser.Physics.Arcade.Sprite) => void;
   onWaveAnnounced: (waveIndex: number, def: WaveDefinition) => void;
   onParryTelegraph?: (x: number, y: number) => void;
+  onBossSpawned?: (boss: EnemyUnit, def: WaveDefinition) => void;
+  onBossDefeated?: (boss: EnemyUnit) => void;
   onAllWavesCleared?: () => void;
 }
 
@@ -157,12 +157,16 @@ export class WaveManager {
         this.handleAllyHeal(sx, sy, healHp, healTough);
       },
       onDied: () => {
+        const defeatedBoss = this.units.find((u) => u.isBoss() && !u.isAlive());
+        if (defeatedBoss) {
+          this.callbacks.onBossDefeated?.(defeatedBoss);
+        }
         if (
           this.units.length > 0 &&
           this.getAliveEnemies().length === 0 &&
           this.autoAdvanceTimer <= 0
         ) {
-          this.autoAdvanceTimer = 1750;
+          this.autoAdvanceTimer = defeatedBoss ? 2200 : 1750;
         }
       },
       onParryTelegraph: (px: number, py: number) => {
@@ -180,6 +184,7 @@ export class WaveManager {
 
     const def = WHITEBOX_WAVES[idx];
     const safeAnchor = Phaser.Math.Clamp(anchorX, 340, 1840);
+    let spawnedBoss: EnemyUnit | null = null;
 
     for (const spawn of def.spawns) {
       const spawnX = Phaser.Math.Clamp(safeAnchor + spawn.offsetX, 75, 2325);
@@ -195,10 +200,16 @@ export class WaveManager {
       if (!unit.isAerial) {
         this.callbacks.onRegisterGroundCollider(unit.sprite);
       }
+      if (unit.isBoss()) {
+        spawnedBoss = unit;
+      }
       this.units.push(unit);
     }
 
     this.callbacks.onWaveAnnounced(idx + 1, def);
+    if (spawnedBoss && def.isBossWave) {
+      this.callbacks.onBossSpawned?.(spawnedBoss, def);
+    }
   }
 
   public resetCurrentWave(anchorX: number): void {
@@ -369,6 +380,7 @@ export class WaveManager {
   public getHudWaveState(): HudWaveState {
     const def = WHITEBOX_WAVES[this.currentWaveIdx];
     const aliveCount = this.getAliveEnemies().length;
+    const bossUnit = this.units.find((u) => u.isBoss() && u.isAlive()) ?? null;
     return {
       waveIndex: this.currentWaveIdx + 1,
       totalWaves: WHITEBOX_WAVES.length,
@@ -378,6 +390,20 @@ export class WaveManager {
       aliveCount,
       totalCount: this.units.length,
       clearingInMs: Math.max(0, Math.round(this.autoAdvanceTimer)),
+      boss: bossUnit
+        ? {
+            name: def.bossTitle ? def.bossTitle.split('·')[0].trim() : bossUnit.config.badgeText,
+            subtitle: def.bossTitle?.includes('·')
+              ? def.bossTitle.split('·')[1].trim()
+              : '無瑕的末途',
+            hp: bossUnit.hp,
+            maxHp: bossUnit.maxHp,
+            toughness: bossUnit.toughness,
+            maxToughness: bossUnit.maxToughness,
+            phase: bossUnit.bossPhase,
+            isBroken: bossUnit.state === 'broken',
+          }
+        : null,
     };
   }
 

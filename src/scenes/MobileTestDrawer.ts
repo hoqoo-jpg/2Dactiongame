@@ -119,21 +119,22 @@ export class MobileTestDrawer {
 
     this.card.add([outerBg, innerBorder, headerTitle, this.statusBadge, closeBtn.bg, closeBtn.label, divider, waveHeading]);
 
-    const waveLabels = ['W1 蜂群', 'W2 制空', 'W3 盾+後排', 'W4 紅光決鬥', 'W5 五原型'];
+    const waveLabels = ['W1 解形煞', 'W2 巡宵制空', 'W3 遊鱗奇綻', 'W4 玄樞精銳', 'W5 天傀BOSS'];
     this.waveButtons = [];
     for (let i = 0; i < waveLabels.length; i++) {
       const waveNum = i + 1;
       const bx = -289 + i * 144.5;
+      const isBoss = waveNum === 5;
       const btn = this.makeButton(
         bx,
         -140,
         134,
         52,
         waveLabels[i],
-        0x1e293b,
-        0x475569,
-        '#e2e8f0',
-        '15px',
+        isBoss ? 0x3b1219 : 0x1e293b,
+        isBoss ? 0xfacc15 : 0x475569,
+        isBoss ? '#fef08a' : '#e2e8f0',
+        '14px',
         () => this.emitAction({ type: 'selectWave', wave: waveNum })
       );
       this.waveButtons.push({ waveNum, btn });
@@ -141,7 +142,7 @@ export class MobileTestDrawer {
     }
 
     const spawnHeading = this.scene.add
-      .text(-354, -90, '單體敵人速召（在前方生成 1 隻指定原型）', {
+      .text(-354, -90, '單體敵人速召（在前方生成 1 隻指定夢州機傀／Boss）', {
         fontFamily: FONT_UI,
         fontSize: '15px',
         fontStyle: 'bold',
@@ -151,25 +152,26 @@ export class MobileTestDrawer {
     this.card.add(spawnHeading);
 
     const spawnSpecs: Array<{ label: string; archetype: EnemyArchetype; stroke: number }> = [
-      { label: '+ 蜂群', archetype: 'swarm', stroke: 0xf43f5e },
-      { label: '+ 空裔', archetype: 'aerial', stroke: 0x38bdf8 },
-      { label: '+ 重盾', archetype: 'shield', stroke: 0x94a3b8 },
-      { label: '+ 決鬥', archetype: 'duelist', stroke: 0xdc2626 },
-      { label: '+ 後排', archetype: 'backline', stroke: 0xa855f7 },
+      { label: '+ 解形煞', archetype: 'swarm', stroke: 0x34d399 },
+      { label: '+ 巡宵槍衛', archetype: 'aerial', stroke: 0x38bdf8 },
+      { label: '+ 遊鱗機樞', archetype: 'shield', stroke: 0x5eead4 },
+      { label: '+ 玄樞劍傀', archetype: 'duelist', stroke: 0xdc2626 },
+      { label: '+ 奇綻傀', archetype: 'backline', stroke: 0xa855f7 },
+      { label: '+ 天傀BOSS', archetype: 'boss', stroke: 0xfacc15 },
     ];
     for (let i = 0; i < spawnSpecs.length; i++) {
       const sp = spawnSpecs[i];
-      const bx = -289 + i * 144.5;
+      const bx = -298 + i * 119.2;
       const btn = this.makeButton(
         bx,
         -48,
-        134,
+        112,
         52,
         sp.label,
-        0x0f172a,
+        sp.archetype === 'boss' ? 0x3b1219 : 0x0f172a,
         sp.stroke,
-        '#f8fafc',
-        '16px',
+        sp.archetype === 'boss' ? '#fef08a' : '#f8fafc',
+        '14px',
         () => this.emitAction({ type: 'spawnEnemy', archetype: sp.archetype })
       );
       this.card.add([btn.bg, btn.label]);

@@ -82,6 +82,14 @@ export class PreloadScene extends Phaser.Scene {
     this.load.image('stage1_fg_bamboo_left', 'assets/parallax/stage1/fg_bamboo_left.png');
     this.load.image('stage1_fg_bamboo_right', 'assets/parallax/stage1/fg_bamboo_right.png');
 
+    // Load Stage 1 Mengzhou automaton enemy & Boss sprites (chroma-keyed transparent RGBA)
+    this.load.image('enemy_stage1_swarm', 'assets/enemies/stage1/swarm.png');
+    this.load.image('enemy_stage1_aerial', 'assets/enemies/stage1/aerial.png');
+    this.load.image('enemy_stage1_shield', 'assets/enemies/stage1/shield.png');
+    this.load.image('enemy_stage1_duelist', 'assets/enemies/stage1/duelist.png');
+    this.load.image('enemy_stage1_backline', 'assets/enemies/stage1/backline.png');
+    this.load.image('enemy_stage1_boss', 'assets/enemies/stage1/boss_tiankui.png');
+
     // Preload playable character atlases, cut-ins, and VFX
     for (const cfg of Object.values(charactersData)) {
       const id = cfg.id;

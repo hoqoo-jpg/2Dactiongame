@@ -6,6 +6,7 @@ import { SoundManager } from '../core/SoundManager';
 import { ProjectileSystem } from '../combat/ProjectileSystem';
 import { ImpactVfxSystem } from '../combat/ImpactVfx';
 import { WaveManager } from '../combat/WaveManager';
+import { BossIntroCinematic } from '../combat/BossIntroCinematic';
 import { CharacterContext, SpriteVfxOptions } from '../characters/CharacterContext';
 import { CharacterController } from '../characters/CharacterController';
 import { QingxiaoController } from '../characters/QingxiaoController';
@@ -54,6 +55,7 @@ export class BattleScene extends Phaser.Scene {
   private projectileSystem!: ProjectileSystem;
   private impactVfx!: ImpactVfxSystem;
   private waveManager!: WaveManager;
+  private bossIntro: BossIntroCinematic | null = null;
 
   private controllers!: Record<CharacterId, CharacterController>;
   private charContext!: CharacterContext;
@@ -369,6 +371,44 @@ export class BattleScene extends Phaser.Scene {
       onParryTelegraph: (px, py) => {
         this.spawnRingVfx(px, py, 0xfde047, 2.2);
       },
+      onBossSpawned: (boss, def) => {
+        this.bossIntro?.destroy();
+        this.cameras.main.stopFollow();
+        this.playerBody.setVelocityX(0);
+        this.bossIntro = new BossIntroCinematic(this, boss, {
+          eyebrow: def.bossEyebrow ?? 'BOSS ENCOUNTER',
+          title: def.bossTitle ?? boss.config.badgeText,
+          subtitle: def.bossSubtitle ?? def.subtitle,
+          accentColor: 0x5eead4,
+          onComplete: () => {
+            this.bossIntro = null;
+            if (this.scene.isActive() && this.playerCollider?.active) {
+              this.cameras.main.startFollow(this.playerCollider, true, 0.12, 0.12);
+              this.cameras.main.setDeadzone(180, 80);
+            }
+          },
+        });
+      },
+      onBossDefeated: (boss) => {
+        this.game.events.emit('hud:banner', '✦ 天傀劫煞 · 無瑕的末途 — 已討伐！');
+        this.cameras.main.shake(340, 0.015);
+        this.impactVfx.playHollowShockwave(boss.sprite.x, boss.sprite.y, 0xfacc15, 4.2, {
+          segments: 6,
+          durationMs: 420,
+          shards: 10,
+        });
+        this.impactVfx.playParryOrBreakBurst(boss.sprite.x, boss.sprite.y, 'break');
+        if (this.physics?.world) {
+          this.physics.world.timeScale = 2.8;
+        }
+        this.time.timeScale = 0.35;
+        this.time.delayedCall(210, () => {
+          if (this.physics?.world) {
+            this.physics.world.timeScale = 1;
+          }
+          this.time.timeScale = 1;
+        });
+      },
       onAllWavesCleared: () => {
         if (this.battleEnded) return;
         this.wavesClearedCount = this.waveManager.getHudWaveState().totalWaves;
@@ -456,6 +496,8 @@ export class BattleScene extends Phaser.Scene {
           this.cameras.main.setZoom(1);
         }
         this.destroyCinematicLetterbox();
+        this.bossIntro?.destroy();
+        this.bossIntro = null;
         this.impactVfx?.destroy();
         this.stageMap?.destroy();
         this.stageMap = null;
@@ -647,6 +689,21 @@ export class BattleScene extends Phaser.Scene {
 
     if (this.isHurt && now >= this.hurtStunUntil) {
       this.isHurt = false;
+    }
+
+    if (this.bossIntro?.isActive()) {
+      this.playerBody.setVelocityX(0);
+      this.playerSprite.setPosition(this.playerBody.center.x, this.playerBody.bottom);
+      this.stageMap?.update(
+        now,
+        delta,
+        this.playerX,
+        this.playerBody.bottom,
+        this.playerBody,
+        onFloor
+      );
+      this.emitHudSnapshot();
+      return;
     }
 
     this.handleActions(now, onFloor);
@@ -1181,11 +1238,12 @@ export class BattleScene extends Phaser.Scene {
     this.soundMgr.unlock();
     const now = this.time.now;
     const archNames: Record<EnemyArchetype, string> = {
-      swarm: '蜂群突襲者',
-      aerial: '空裔哨衛',
-      shield: '重盾衛士',
-      duelist: '紅光劍豪',
-      backline: '後排狙擊師',
+      swarm: '解形煞',
+      aerial: '巡宵槍衛',
+      shield: '遊鱗機樞',
+      duelist: '玄樞劍傀',
+      backline: '奇綻傀',
+      boss: '天傀劫煞 (BOSS)',
     };
 
     switch (payload.type) {
