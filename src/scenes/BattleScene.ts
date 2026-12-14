@@ -4,6 +4,7 @@ import { EnemyUnit } from '../entities/EnemyUnit';
 import { EnemyArchetype, EnemyStrikePayload, TestActionPayload } from '../entities/EnemyTypes';
 import { SoundManager } from '../core/SoundManager';
 import { ProjectileSystem } from '../combat/ProjectileSystem';
+import { ImpactVfxSystem } from '../combat/ImpactVfx';
 import { WaveManager } from '../combat/WaveManager';
 import { CharacterContext, SpriteVfxOptions } from '../characters/CharacterContext';
 import { CharacterController } from '../characters/CharacterController';
@@ -51,6 +52,7 @@ export class BattleScene extends Phaser.Scene {
   private inputManager!: InputManager;
   private soundMgr = new SoundManager();
   private projectileSystem!: ProjectileSystem;
+  private impactVfx!: ImpactVfxSystem;
   private waveManager!: WaveManager;
 
   private controllers!: Record<CharacterId, CharacterController>;
@@ -380,6 +382,7 @@ export class BattleScene extends Phaser.Scene {
 
     this.inputManager = new InputManager(this);
     this.projectileSystem = new ProjectileSystem(this, this.GROUND_Y);
+    this.impactVfx = new ImpactVfxSystem(this);
 
     this.controllers = {
       qingxiao: new QingxiaoController(),
@@ -453,6 +456,7 @@ export class BattleScene extends Phaser.Scene {
           this.cameras.main.setZoom(1);
         }
         this.destroyCinematicLetterbox();
+        this.impactVfx?.destroy();
         this.stageMap?.destroy();
         this.stageMap = null;
         this.waveManager?.destroy();
@@ -1048,21 +1052,24 @@ export class BattleScene extends Phaser.Scene {
 
     const hitDir = Math.sign(kbX || this.facing) || 1;
     const isHeavy = isParry || result.broke || hitstopMs >= 65;
-    this.spawnHitSpark(
+    this.impactVfx.playHitBurst(
       target.sprite.x,
       target.sprite.y - 14,
       hitDir,
       isHeavy,
-      this.activeController.getHitSparkColors()
+      this.activeController.getHitSparkColors(),
+      { guarded: result.guarded }
     );
 
     if (isParry) {
+      this.impactVfx.playParryOrBreakBurst(target.sprite.x, target.sprite.y - 16, 'parry');
       this.soundMgr.playParry();
       this.triggerHitstop(140);
       this.cameras.main.shake(180, 0.014);
       this.cameraZoomPunch(1.12, 130);
       this.game.events.emit('hud:banner', '彈刀成功！PARRY!');
     } else if (result.broke) {
+      this.impactVfx.playParryOrBreakBurst(target.sprite.x, target.sprite.y - 16, 'break');
       this.soundMgr.playBreak();
       this.triggerHitstop(140);
       this.cameras.main.shake(200, 0.015);
@@ -1264,88 +1271,11 @@ export class BattleScene extends Phaser.Scene {
     heavy = false,
     colors = { primary: 0xfef08a, secondary: 0x5eead4 }
   ): void {
-    const core = this.add
-      .circle(x, y, heavy ? 22 : 13, heavy ? colors.primary : 0xffffff, 0.9)
-      .setBlendMode(Phaser.BlendModes.ADD)
-      .setDepth(23);
-    this.tweens.add({
-      targets: core,
-      scale: 2.1,
-      alpha: 0,
-      duration: heavy ? 170 : 120,
-      ease: 'Cubic.easeOut',
-      onComplete: () => core.destroy(),
-    });
-
-    const flare = this.add.graphics({ x, y }).setDepth(23).setBlendMode(Phaser.BlendModes.ADD);
-    const r = heavy ? 58 : 38;
-    flare.lineStyle(heavy ? 5 : 3.2, heavy ? colors.primary : 0xffffff, 1);
-    flare.beginPath();
-    flare.moveTo(-r, 0);
-    flare.lineTo(r, 0);
-    flare.moveTo(0, -r * 0.85);
-    flare.lineTo(0, r * 0.85);
-    flare.strokePath();
-    flare.setAngle(Phaser.Math.Between(-25, 25));
-
-    this.tweens.add({
-      targets: flare,
-      scaleX: 1.55,
-      scaleY: 0.35,
-      alpha: 0,
-      duration: heavy ? 220 : 160,
-      ease: 'Cubic.easeOut',
-      onComplete: () => flare.destroy(),
-    });
-
-    const count = heavy ? 14 : 8;
-    for (let i = 0; i < count; i++) {
-      const angle = (dirX > 0 ? 0 : Math.PI) + Phaser.Math.FloatBetween(-0.95, 0.95);
-      const dist = Phaser.Math.Between(heavy ? 70 : 44, heavy ? 165 : 105);
-      const color = i % 2 === 0 ? colors.primary : colors.secondary;
-      const spark = this.add
-        .rectangle(x, y, heavy ? 24 : 16, heavy ? 4.5 : 3, color, 1)
-        .setRotation(angle)
-        .setBlendMode(Phaser.BlendModes.ADD)
-        .setDepth(23);
-
-      this.tweens.add({
-        targets: spark,
-        x: x + Math.cos(angle) * dist,
-        y: y + Math.sin(angle) * dist,
-        scaleX: 0.15,
-        alpha: 0,
-        duration: Phaser.Math.Between(200, 320),
-        ease: 'Cubic.easeOut',
-        onComplete: () => spark.destroy(),
-      });
-    }
+    this.impactVfx.playHitBurst(x, y, dirX, heavy, colors);
   }
 
   private spawnGroundDust(x: number, y: number, count = 7, spread = 68): void {
-    for (let i = 0; i < count; i++) {
-      const side = i % 2 === 0 ? 1 : -1;
-      const puff = this.add
-        .circle(
-          x + Phaser.Math.Between(-20, 20),
-          y - Phaser.Math.Between(4, 12),
-          Phaser.Math.Between(9, 17),
-          0xe2e8f0,
-          0.58
-        )
-        .setDepth(14);
-
-      this.tweens.add({
-        targets: puff,
-        x: puff.x + side * Phaser.Math.Between(26, spread),
-        y: puff.y - Phaser.Math.Between(16, 44),
-        scale: Phaser.Math.FloatBetween(1.5, 2.3),
-        alpha: 0,
-        duration: Phaser.Math.Between(300, 480),
-        ease: 'Cubic.easeOut',
-        onComplete: () => puff.destroy(),
-      });
-    }
+    this.impactVfx.playGroundDust(x, y, count, spread);
   }
 
   private triggerHitstop(ms: number): void {
@@ -1379,31 +1309,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private spawnRingVfx(x: number, y: number, color: number, maxScale = 3.2): void {
-    const g = this.add.graphics({ x, y }).setDepth(14);
-    g.setBlendMode(Phaser.BlendModes.ADD);
-
-    // Tapered outer arc pair + crisp white core stroke (hollow center)
-    g.lineStyle(4, color, 0.96);
-    g.beginPath();
-    g.arc(0, 0, 20, -0.35, Math.PI * 0.78, false);
-    g.strokePath();
-    g.beginPath();
-    g.arc(0, 0, 20, Math.PI - 0.35, Math.PI * 1.78, false);
-    g.strokePath();
-
-    g.lineStyle(1.8, 0xffffff, 0.92);
-    g.strokeCircle(0, 0, 16);
-
-    g.setRotation(Math.random() * Math.PI);
-    this.tweens.add({
-      targets: g,
-      scale: maxScale,
-      alpha: 0,
-      angle: g.angle + 52,
-      duration: 240,
-      ease: 'Cubic.easeOut',
-      onComplete: () => g.destroy(),
-    });
+    this.impactVfx.playHollowShockwave(x, y, color, maxScale);
   }
 
   private spawnGhostAfterimage(tint = 0x5eead4, alpha = 0.45): void {
