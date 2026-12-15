@@ -258,11 +258,14 @@ export class EnemyUnit {
       .setScale(this.baseScale)
       .setDepth(archetype === 'boss' ? 11 : 10);
     this.body = this.sprite.body as Phaser.Physics.Arcade.Body;
-    this.body.setSize(
-      this.config.width / this.baseScale,
-      this.config.height / this.baseScale,
-      true
-    );
+    const rawW = this.config.width / this.baseScale;
+    const rawH = this.config.height / this.baseScale;
+    this.body.setSize(rawW, rawH, false);
+    const texW = this.sprite.width;
+    const texH = this.sprite.height;
+    const offX = (texW - rawW) * 0.5;
+    const offY = this.isAerial ? (texH - rawH) * 0.5 : Math.max(0, texH - rawH - 4);
+    this.body.setOffset(offX, offY);
     this.body.setCollideWorldBounds(true);
 
     if (this.isAerial) {
@@ -939,26 +942,36 @@ export class EnemyUnit {
     // Art sprites are drawn natively facing LEFT (-1); whitebox fallbacks face RIGHT (+1)
     this.sprite.setFlipX(this.usesArtSprite ? this.facing > 0 : this.facing < 0);
 
-    // Subtle Vanillaware painterly breathing & attack squash/stretch on art sprites
+    // Body-safe dynamic lean/tilt (NEVER call setScale per-frame on an Arcade Physics sprite,
+    // which mutates body.bottom and causes enemies to tunnel through static ground!)
     if (this.usesArtSprite) {
-      let sx = this.baseScale;
-      let sy = this.baseScale;
       if (this.state === 'telegraph') {
-        const pulse = 1 + Math.sin(this.animClock * 0.028) * 0.035;
-        sx = this.baseScale * 1.05 * pulse;
-        sy = this.baseScale * 0.94 * pulse;
+        const wobble = Math.sin(this.animClock * 0.03) * 2.2;
+        this.sprite.setAngle(this.facing * 4 + wobble);
       } else if (this.state === 'attack') {
-        sx = this.baseScale * 1.1;
-        sy = this.baseScale * 0.92;
+        this.sprite.setAngle(this.facing * 7);
       } else if (this.state === 'broken') {
-        sx = this.baseScale * 1.04;
-        sy = this.baseScale * 0.9;
+        this.sprite.setAngle(-this.facing * 8);
       } else {
-        const breath = Math.sin(this.animClock * 0.0042 + this.hoverPhase) * 0.026;
-        sx = this.baseScale * (1 - breath * 0.5);
-        sy = this.baseScale * (1 + breath);
+        const sway = Math.sin(this.animClock * 0.004 + this.hoverPhase) * 1.6;
+        this.sprite.setAngle(sway);
       }
-      this.sprite.setScale(sx, sy);
+    }
+
+    // Hard floor clamp: guarantee ground enemies (and knocked-down aerials) can NEVER fall below groundY
+    const allowAirAboveFloor =
+      this.isAerial && this.state !== 'broken' && this.aerialKnockdownTimer <= 0;
+    const isBossSkyHover =
+      this.archetype === 'boss' &&
+      this.state === 'telegraph' &&
+      this.activeAttackMode === 'boss_sky_dive';
+    if (!allowAirAboveFloor && !isBossSkyHover && this.body.bottom > this.groundY) {
+      const penetration = this.body.bottom - this.groundY;
+      this.sprite.y -= penetration;
+      this.body.y -= penetration;
+      if (this.body.velocity.y > 0) {
+        this.body.setVelocityY(0);
+      }
     }
 
     // Boss P2 (<50% HP) pulsing crimson tint warning when not flashing white or broken
@@ -984,7 +997,7 @@ export class EnemyUnit {
 
     this.uiContainer.setPosition(
       this.sprite.x,
-      this.sprite.y - this.config.height * 0.5 - 32
+      this.body.top - 26
     );
 
     const statusTags: string[] = [];
