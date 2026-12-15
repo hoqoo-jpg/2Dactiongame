@@ -632,7 +632,7 @@ export class HUDScene extends Phaser.Scene {
     this.energyFill.setPosition(barLeft + 2, safe.top + 56);
     this.energyText.setPosition(barLeft + 2, safe.top + 66);
 
-    const resY = safe.top + 108;
+    const resY = safe.top + 118;
     this.resAnchorX = barLeft + 2;
     this.resAnchorY = resY;
     this.qinBg.setPosition(barLeft + 56, resY);

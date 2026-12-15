@@ -560,6 +560,33 @@ export class WaveManager {
         unit.update(delta, playerX, playerY, timeNow, this.aiFrozen);
       }
     }
+
+    // Gentle horizontal separation among ground mobs so overlapping enemies don't stack/flip-jitter
+    if (!this.aiFrozen && this.units.length > 1) {
+      const sepPush = 120 * (delta * 0.001);
+      for (let i = 0; i < this.units.length; i++) {
+        const a = this.units[i];
+        if (!a.isAlive() || a.isAerial || a.isBoss() || (a.state !== 'approach' && a.state !== 'idle')) {
+          continue;
+        }
+        for (let j = i + 1; j < this.units.length; j++) {
+          const b = this.units[j];
+          if (!b.isAlive() || b.isAerial || b.isBoss() || (b.state !== 'approach' && b.state !== 'idle')) {
+            continue;
+          }
+          const dx = b.body.center.x - a.body.center.x;
+          const minSep = 54;
+          if (Math.abs(dx) < minSep) {
+            const dir = dx === 0 ? (i % 2 === 0 ? 1 : -1) : Math.sign(dx);
+            const push = ((minSep - Math.abs(dx)) / minSep) * sepPush;
+            a.body.x = Phaser.Math.Clamp(a.body.x - dir * push, 40, 2320);
+            b.body.x = Phaser.Math.Clamp(b.body.x + dir * push, 40, 2320);
+            a.syncVisualFromBody();
+            b.syncVisualFromBody();
+          }
+        }
+      }
+    }
     core?.update(delta);
 
     if (this.aiFrozen) {

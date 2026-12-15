@@ -1318,17 +1318,21 @@ export class BattleScene extends Phaser.Scene {
     onEachHit?: (enemy: EnemyUnit) => void
   ): boolean {
     let anyHit = false;
+    // Vertical reach anchored to player's actual body so standing on a 150–250px stone platform
+    // cannot hit ground mobs below the platform with horizontal melee slashes.
+    const meleeTop = this.playerBody.top - 26;
+    const meleeBottom = this.playerBody.bottom + 14;
     for (const enemy of this.waveManager.enemies) {
       if (!enemy.isAlive()) continue;
       const dx = enemy.sprite.x - this.playerX;
-      const dy = Math.abs(enemy.sprite.y - this.playerCenterY);
-      if (Math.abs(dx) <= range && dy <= 155) {
-        this.applyHitToEnemy(enemy, damage, toughnessDamage, kbX, kbY, hitstopMs, this.playerX);
+      const overlapsY = enemy.body.bottom >= meleeTop && enemy.body.top <= meleeBottom;
+      if (Math.abs(dx) <= range && overlapsY) {
+        this.applyHitToEnemy(enemy, damage, toughnessDamage, kbX, kbY, hitstopMs, this.playerX, true);
         onEachHit?.(enemy);
         anyHit = true;
       }
     }
-    this.stageProps?.hitBreakablesInBox(this.playerX, this.playerCenterY, range, 155, damage);
+    this.stageProps?.hitBreakablesInBox(this.playerX, this.playerCenterY, range, 78, damage);
     return anyHit;
   }
 
@@ -1348,9 +1352,9 @@ export class BattleScene extends Phaser.Scene {
     for (const enemy of this.waveManager.enemies) {
       if (!enemy.isAlive()) continue;
       const dx = Math.abs(enemy.sprite.x - cx);
-      const dy = Math.abs(enemy.sprite.y - cy);
+      const dy = Math.abs(enemy.body.center.y - cy);
       if (dx <= radiusX && dy <= radiusY) {
-        this.applyHitToEnemy(enemy, damage, toughnessDamage, kbX, kbY, hitstopMs, cx);
+        this.applyHitToEnemy(enemy, damage, toughnessDamage, kbX, kbY, hitstopMs, cx, true);
         onEachHit?.(enemy);
         anyHit = true;
       }
@@ -1366,7 +1370,8 @@ export class BattleScene extends Phaser.Scene {
     kbX: number,
     kbY: number,
     hitstopMs: number,
-    sourceX = this.playerX
+    sourceX = this.playerX,
+    allowParry = false
   ): void {
     if (!target.isAlive()) return;
     const teamMult = this.time.now < this.outroBuffUntil ? this.outroDmgMult : 1;
@@ -1374,10 +1379,10 @@ export class BattleScene extends Phaser.Scene {
     const brewBreakMult = gameState.activeRelayBuff?.breakMult ?? 1;
     const boosted = Math.round(damage * teamMult * brewDmgMult);
     const boostedTough = Math.round(toughnessDamage * brewBreakMult);
-    const isParry = target.isParryable();
+    const isParry = allowParry && target.isParryable();
     const result = target.takeHit(
       isParry ? Math.round(boosted * 1.6) : boosted,
-      isParry ? Math.round(50 * brewBreakMult) : boostedTough,
+      isParry ? Math.round(target.isBoss() ? 85 : 55 * brewBreakMult) : boostedTough,
       kbX,
       kbY,
       isParry,
@@ -1395,34 +1400,40 @@ export class BattleScene extends Phaser.Scene {
     const hitDir = Math.sign(kbX || this.facing) || 1;
     const isHeavy = isParry || result.broke || hitstopMs >= 65;
     this.impactVfx.playHitBurst(
-      target.sprite.x,
-      target.sprite.y - 14,
+      target.body.center.x,
+      target.body.center.y - 10,
       hitDir,
       isHeavy,
       this.activeController.getHitSparkColors(),
-      { guarded: result.guarded }
+      { guarded: result.guarded, scale: isHeavy ? 1.18 : 1.05 }
     );
 
     if (isParry) {
-      this.impactVfx.playParryOrBreakBurst(target.sprite.x, target.sprite.y - 16, 'parry');
+      this.impactVfx.playParryOrBreakBurst(target.body.center.x, target.body.center.y - 14, 'parry');
       this.soundMgr.playParry();
-      this.triggerHitstop(140);
-      this.cameras.main.shake(180, 0.014);
+      this.triggerHitstop(130);
+      this.cameras.main.shake(190, 0.015);
       this.cameraZoomPunch(1.12, 130);
       this.game.events.emit('hud:banner', '彈刀成功！PARRY!');
     } else if (result.broke) {
-      this.impactVfx.playParryOrBreakBurst(target.sprite.x, target.sprite.y - 16, 'break');
+      this.impactVfx.playParryOrBreakBurst(target.body.center.x, target.body.center.y - 14, 'break');
       this.soundMgr.playBreak();
-      this.triggerHitstop(140);
-      this.cameras.main.shake(200, 0.015);
-      this.cameraZoomPunch(1.12, 130);
+      this.triggerHitstop(135);
+      this.cameras.main.shake(210, 0.016);
+      this.cameraZoomPunch(1.12, 135);
       this.game.events.emit('hud:banner', '韌性擊破！BREAK!');
     } else {
-      this.soundMgr.playHit(hitstopMs >= 65 && !result.guarded);
+      const heavyHit = hitstopMs >= 65 && !result.guarded;
+      this.soundMgr.playHit(heavyHit);
       if (hitstopMs > 0) this.triggerHitstop(hitstopMs);
-      this.cameras.main.shake(result.guarded ? 35 : 65, result.guarded ? 0.002 : 0.004);
-      if (hitstopMs >= 60 && !result.guarded) {
-        this.cameraZoomPunch(1.06, 95);
+      this.cameras.main.shake(
+        result.guarded ? 45 : heavyHit ? 105 : 70,
+        result.guarded ? 0.0025 : heavyHit ? 0.0095 : 0.0055
+      );
+      if (heavyHit) {
+        this.cameraZoomPunch(1.065, 100);
+      } else if (!result.guarded && hitstopMs >= 45) {
+        this.cameraZoomPunch(1.022, 65);
       }
     }
   }
@@ -1660,7 +1671,8 @@ export class BattleScene extends Phaser.Scene {
           this.hitstopPausedSprites.push(child);
         }
       } else if (child instanceof Phaser.GameObjects.Particles.ParticleEmitter) {
-        if (child.active) {
+        // Keep foreground hit-spark emitters (depth >= 22) bursting during hitstop for punch
+        if (child.active && child.depth < 22) {
           child.pause();
           this.hitstopPausedEmitters.push(child);
         }

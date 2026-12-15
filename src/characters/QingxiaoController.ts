@@ -1475,12 +1475,13 @@ export class QingxiaoController implements CharacterController {
 
   private updateSurfSword(ctx: CharacterContext, now: number, onFloor: boolean): void {
     if (!this.surfSword) return;
+    // Show underfoot sword only during genuine sword-riding / Immortal / Ult hover states,
+    // not on ordinary jumps or ground dashes.
     const active =
-      !onFloor ||
-      ctx.isDashing ||
       now < this.spiritActiveUntil ||
       now < ctx.ultHoverUntil ||
-      now < this.gentleHoverUntil;
+      now < this.gentleHoverUntil ||
+      (!onFloor && now < ctx.lowGravityUntil);
     this.surfSword.setVisible(active);
     if (!active) {
       this.surfTrailPoints = [];

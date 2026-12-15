@@ -81,14 +81,16 @@ export class SoundManager {
 
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(heavy ? 180 : 240, now);
-    osc.frequency.exponentialRampToValueAtTime(42, now + (heavy ? 0.14 : 0.08));
-    gain.gain.setValueAtTime(heavy ? 0.24 : 0.15, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + (heavy ? 0.15 : 0.09));
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(heavy ? 195 : 260, now);
+    osc.frequency.exponentialRampToValueAtTime(38, now + (heavy ? 0.16 : 0.095));
+    gain.gain.setValueAtTime(heavy ? 0.3 : 0.19, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + (heavy ? 0.17 : 0.105));
     osc.connect(gain).connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.16);
+    osc.stop(now + 0.18);
+    // Crisp metallic/blade impact transient
+    this.playNoise(ctx, now, heavy ? 0.085 : 0.045, heavy ? 3200 : 2800, heavy ? 0.14 : 0.085);
   }
 
   public playParry(): void {
