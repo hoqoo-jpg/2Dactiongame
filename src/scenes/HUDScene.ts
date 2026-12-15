@@ -33,6 +33,8 @@ export class HUDScene extends Phaser.Scene {
   private avatarMaskGfx!: Phaser.GameObjects.Graphics;
   private avatarMask!: Phaser.Display.Masks.GeometryMask;
   private lastActivePortraitKey = '';
+  /** Inputs of the last custom gauge Graphics rebuild (skip redundant per-frame redraws). */
+  private lastGaugeKey = '';
 
   private hpBg!: Phaser.GameObjects.Rectangle;
   private hpFill!: Phaser.GameObjects.Rectangle;
@@ -136,6 +138,7 @@ export class HUDScene extends Phaser.Scene {
     this.buttons = [];
     this.lastCombo = 0;
     this.lastActivePortraitKey = '';
+    this.lastGaugeKey = '';
     this.lastStandbyPortraitKey = '';
     this.joyPointerId = null;
 
@@ -1013,7 +1016,16 @@ export class HUDScene extends Phaser.Scene {
     const useCustomDual = !showSpecial && snap.resourceGaugeStyle === 'qin_sword_wave';
     const useCustomSword = showSpecial && snap.specialBarStyle === 'jade_sword';
 
-    this.customGaugeGfx.clear();
+    const gaugeKey = useCustomSword
+      ? `s|${this.resAnchorX}|${this.resAnchorY}|${snap.specialBar.value}|${snap.specialBar.max}|${snap.specialBar.color}`
+      : useCustomDual
+        ? `d|${this.resAnchorX}|${this.resAnchorY}|${snap.primaryGauge.value}|${snap.primaryGauge.max}|${snap.secondaryGauge.value}|${snap.secondaryGauge.max}`
+        : 'none';
+    const redrawGauge = gaugeKey !== this.lastGaugeKey;
+    if (redrawGauge) {
+      this.lastGaugeKey = gaugeKey;
+      this.customGaugeGfx.clear();
+    }
 
     this.qinBg.setVisible(!showSpecial && !useCustomDual);
     this.qinFill.setVisible(!showSpecial && !useCustomDual);
@@ -1027,7 +1039,7 @@ export class HUDScene extends Phaser.Scene {
     this.intentText.setVisible(showSpecial);
 
     if (useCustomSword) {
-      this.drawJadeSwordGauge(this.resAnchorX, this.resAnchorY, snap.specialBar);
+      if (redrawGauge) this.drawJadeSwordGauge(this.resAnchorX, this.resAnchorY, snap.specialBar);
       this.intentText.setText(snap.specialBar.displayText);
     } else if (showSpecial) {
       this.intentBg.setStrokeStyle(2, snap.specialBar.strokeColor, 0.95);
@@ -1036,7 +1048,9 @@ export class HUDScene extends Phaser.Scene {
         .setSize(214 * Phaser.Math.Clamp(snap.specialBar.value / snap.specialBar.max, 0, 1), 8);
       this.intentText.setText(snap.specialBar.displayText);
     } else if (useCustomDual) {
-      this.drawQinSwordWaveGauge(this.resAnchorX, this.resAnchorY, snap.primaryGauge, snap.secondaryGauge);
+      if (redrawGauge) {
+        this.drawQinSwordWaveGauge(this.resAnchorX, this.resAnchorY, snap.primaryGauge, snap.secondaryGauge);
+      }
       this.qinText
         .setOrigin(0.5, 1)
         .setPosition(this.resAnchorX + 49, this.resAnchorY - 12)
@@ -1071,10 +1085,8 @@ export class HUDScene extends Phaser.Scene {
 
     if (snap.statusBadge.visible) {
       this.tianQingBadge
-        .setStyle({
-          color: snap.statusBadge.color,
-          backgroundColor: snap.statusBadge.backgroundColor,
-        })
+        .setColor(snap.statusBadge.color)
+        .setBackgroundColor(snap.statusBadge.backgroundColor)
         .setText(snap.statusBadge.text)
         .setVisible(true);
     } else {

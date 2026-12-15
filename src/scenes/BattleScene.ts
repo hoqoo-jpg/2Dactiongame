@@ -119,6 +119,11 @@ export class BattleScene extends Phaser.Scene {
   private dashRechargeElapsed = 0;
 
   private hitstopUntil = 0;
+  /** True while sprite anims / tweens / timers / particles are frozen for a hitstop. */
+  private hitstopFrozen = false;
+  private hitstopPausedSprites: Phaser.GameObjects.Sprite[] = [];
+  private hitstopPausedEmitters: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
+  private physicsRateCheckMs = 0;
   private bulletTimeUntil = 0;
   private ghostTimer = 0;
 
@@ -301,6 +306,9 @@ export class BattleScene extends Phaser.Scene {
   create(): void {
     this.input.addPointer(2);
     this.physics.world.setBounds(0, 0, 2400, this.GROUND_Y + 200);
+    this.releaseHitstopFreeze();
+    this.physicsRateCheckMs = 0;
+    this.syncPhysicsRateToDisplay();
 
     this.input.on('pointerdown', () => this.soundMgr.unlock());
     this.input.keyboard?.on('keydown', () => this.soundMgr.unlock());
@@ -489,6 +497,7 @@ export class BattleScene extends Phaser.Scene {
         this.game.events.off('hud:finishBattle', onHudFinishBattle);
         this.game.events.off('hud:returnHub', onHudReturnHub);
         this.controllers?.[this.activeCharId]?.onExitActive(this.charContext, this.time?.now ?? 0);
+        this.releaseHitstopFreeze();
         if (this.time) this.time.timeScale = 1;
         if (this.physics?.world) this.physics.world.timeScale = 1;
         if (this.cameras?.main) {
@@ -531,6 +540,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.battleEnded) return;
     this.battleEnded = true;
     this.hitstopUntil = 0;
+    this.releaseHitstopFreeze();
     this.bulletTimeUntil = 0;
     this.time.timeScale = 1;
     if (this.physics?.world) {
@@ -578,6 +588,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.battleEnded) return;
     this.battleEnded = true;
     this.hitstopUntil = 0;
+    this.releaseHitstopFreeze();
     this.bulletTimeUntil = 0;
     this.time.timeScale = 1;
     if (this.physics?.world) {
@@ -603,10 +614,16 @@ export class BattleScene extends Phaser.Scene {
     const now = this.time.now;
 
     if (now < this.hitstopUntil) {
-      this.physics.world.pause();
+      if (!this.hitstopFrozen) this.engageHitstopFreeze();
       return;
-    } else if (this.physics.world.isPaused) {
-      this.physics.world.resume();
+    } else if (this.hitstopFrozen) {
+      this.releaseHitstopFreeze();
+    }
+
+    this.physicsRateCheckMs += delta;
+    if (this.physicsRateCheckMs >= 2000) {
+      this.physicsRateCheckMs = 0;
+      this.syncPhysicsRateToDisplay();
     }
 
     if (this.dashCharges < this.DASH_MAX_CHARGES) {
@@ -1338,6 +1355,63 @@ export class BattleScene extends Phaser.Scene {
 
   private triggerHitstop(ms: number): void {
     this.hitstopUntil = Math.max(this.hitstopUntil, this.time.now + ms);
+  }
+
+  /**
+   * Real Vanillaware-style impact freeze: physics, sprite anims, scene tweens,
+   * scene timers and particle emitters all stop for the hitstop window.
+   * (Camera shake/flash effects keep running for punch.)
+   */
+  private engageHitstopFreeze(): void {
+    if (this.hitstopFrozen) return;
+    this.hitstopFrozen = true;
+    if (this.physics?.world) this.physics.world.pause();
+    if (this.tweens) this.tweens.timeScale = 0;
+    if (this.time) this.time.paused = true;
+    this.hitstopPausedSprites = [];
+    this.hitstopPausedEmitters = [];
+    for (const child of this.children.list) {
+      if (child instanceof Phaser.GameObjects.Sprite) {
+        if (child.anims?.isPlaying) {
+          child.anims.pause();
+          this.hitstopPausedSprites.push(child);
+        }
+      } else if (child instanceof Phaser.GameObjects.Particles.ParticleEmitter) {
+        if (child.active) {
+          child.pause();
+          this.hitstopPausedEmitters.push(child);
+        }
+      }
+    }
+  }
+
+  private releaseHitstopFreeze(): void {
+    if (this.physics?.world?.isPaused) this.physics.world.resume();
+    if (this.tweens) this.tweens.timeScale = 1;
+    if (this.time) this.time.paused = false;
+    for (const sprite of this.hitstopPausedSprites) {
+      if (sprite.scene && sprite.anims?.isPaused) sprite.anims.resume();
+    }
+    for (const emitter of this.hitstopPausedEmitters) {
+      if (emitter.scene && !emitter.active) emitter.resume();
+    }
+    this.hitstopPausedSprites = [];
+    this.hitstopPausedEmitters = [];
+    this.hitstopFrozen = false;
+  }
+
+  /**
+   * Arcade physics steps at a fixed 60Hz by default; on 90/120/144Hz phones the
+   * bodies would only move every other rendered frame (visible run/camera judder).
+   * Match the fixed step to the measured display rate (multi-step catch-up keeps
+   * px/s speeds identical if the device later throttles).
+   */
+  private syncPhysicsRateToDisplay(): void {
+    const world = this.physics?.world;
+    if (!world) return;
+    const measured = this.game.loop.actualFps || 60;
+    const target = measured >= 132 ? 144 : measured >= 105 ? 120 : measured >= 80 ? 90 : 60;
+    if (world.fps !== target) world.setFPS(target);
   }
 
   private spawnSpriteVfx(

@@ -15,20 +15,43 @@ const FONT_WARM_FACES = [
 ] as const;
 
 export function getCrispTextResolution(): number {
-  const dpr = typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1;
-  return Math.min(3, Math.max(2, Math.ceil(dpr)));
+  // The WebGL canvas itself renders at ~720p game pixels (Scale.EXPAND), so 2x text
+  // backing canvases already supersample; 3x only multiplied memory & GPU uploads.
+  return 2;
 }
 
 let crispTextInstalled = false;
 
 /**
  * Globally upgrades Phaser Text objects to render their offscreen backing
- * canvas at Retina resolution (2x-3x) unless a caller explicitly sets
+ * canvas at 2x resolution unless a caller explicitly sets
  * `style.resolution`, eliminating blurry CJK text on high-DPR mobile screens.
+ *
+ * Also guards `setColor` / `setBackgroundColor`: Phaser re-rasterizes the text
+ * canvas and re-uploads its GPU texture on every call even when the value is
+ * unchanged, which per-frame HUD syncs would otherwise trigger 60–120x/s.
  */
 export function installCrispTextDefaults(): void {
   if (crispTextInstalled) return;
   crispTextInstalled = true;
+
+  const styleProto = Phaser.GameObjects.TextStyle.prototype;
+  const originalSetColor = styleProto.setColor;
+  const originalSetBg = styleProto.setBackgroundColor;
+  styleProto.setColor = function (
+    this: Phaser.GameObjects.TextStyle,
+    color: string | CanvasGradient | CanvasPattern
+  ): Phaser.GameObjects.Text {
+    if (this.color === color) return this.parent;
+    return originalSetColor.call(this, color);
+  };
+  styleProto.setBackgroundColor = function (
+    this: Phaser.GameObjects.TextStyle,
+    color: string
+  ): Phaser.GameObjects.Text {
+    if (this.backgroundColor === color) return this.parent;
+    return originalSetBg.call(this, color);
+  };
 
   const factoryProto = Phaser.GameObjects.GameObjectFactory.prototype;
   const originalText = factoryProto.text;

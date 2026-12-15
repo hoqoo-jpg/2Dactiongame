@@ -210,6 +210,51 @@ export class ImpactVfxSystem {
 
   private dustSpread = 68;
 
+  /** Recycled additive flare images (star / glint / ring) — avoids per-hit alloc + GC. */
+  private readonly imagePool: Phaser.GameObjects.Image[] = [];
+  /** Recycled shockwave Graphics (redrawn on acquire, never destroyed mid-battle). */
+  private readonly gfxPool: Phaser.GameObjects.Graphics[] = [];
+
+  private acquireImage(x: number, y: number, texKey: string): Phaser.GameObjects.Image {
+    const img = this.imagePool.pop() ?? this.scene.add.image(x, y, texKey);
+    return img
+      .setTexture(texKey)
+      .setPosition(x, y)
+      .setActive(true)
+      .setVisible(true)
+      .setAlpha(1)
+      .setScale(1)
+      .setAngle(0)
+      .clearTint()
+      .setBlendMode(Phaser.BlendModes.ADD);
+  }
+
+  private releaseImage(img: Phaser.GameObjects.Image): void {
+    if (!img.scene) return;
+    img.setActive(false).setVisible(false);
+    this.imagePool.push(img);
+  }
+
+  private acquireGfx(x: number, y: number): Phaser.GameObjects.Graphics {
+    const g = this.gfxPool.pop() ?? this.scene.add.graphics();
+    g.clear();
+    return g
+      .setPosition(x, y)
+      .setActive(true)
+      .setVisible(true)
+      .setAlpha(1)
+      .setScale(1)
+      .setRotation(0)
+      .setBlendMode(Phaser.BlendModes.ADD);
+  }
+
+  private releaseGfx(g: Phaser.GameObjects.Graphics): void {
+    if (!g.scene) return;
+    g.clear();
+    g.setActive(false).setVisible(false);
+    this.gfxPool.push(g);
+  }
+
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
     ensureImpactParticleTextures(scene);
@@ -302,8 +347,7 @@ export class ImpactVfxSystem {
     const secondary = guarded ? 0xf8fafc : colors.secondary;
 
     // Layer 1A: 4-point anime star flash core (0–25% punch)
-    const star = this.scene.add
-      .image(x, y, TEX_STAR4)
+    const star = this.acquireImage(x, y, TEX_STAR4)
       .setDepth(24)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setTint(heavy ? primary : 0xffffff)
@@ -316,15 +360,14 @@ export class ImpactVfxSystem {
       alpha: 0,
       duration: heavy ? 165 : 115,
       ease: 'Cubic.easeOut',
-      onComplete: () => star.destroy(),
+      onComplete: () => this.releaseImage(star),
     });
 
     // Layer 1B: Sharp directional glint line (crossed double glint on heavy hits)
     const glintCount = heavy && !guarded ? 2 : 1;
     const baseTilt = dirX >= 0 ? -18 : 18;
     for (let i = 0; i < glintCount; i++) {
-      const glint = this.scene.add
-        .image(x, y, TEX_GLINT)
+      const glint = this.acquireImage(x, y, TEX_GLINT)
         .setDepth(24)
         .setBlendMode(Phaser.BlendModes.ADD)
         .setTint(i === 0 ? 0xffffff : primary)
@@ -338,14 +381,13 @@ export class ImpactVfxSystem {
         alpha: 0,
         duration: heavy ? 190 : 135,
         ease: 'Cubic.easeOut',
-        onComplete: () => glint.destroy(),
+        onComplete: () => this.releaseImage(glint),
       });
     }
 
     // Layer 2: Crisp hollow expansion ring on heavy or guarded hits (center stays transparent)
     if (heavy || guarded) {
-      const ring = this.scene.add
-        .image(x, y, TEX_RING)
+      const ring = this.acquireImage(x, y, TEX_RING)
         .setDepth(23)
         .setBlendMode(Phaser.BlendModes.ADD)
         .setTint(primary)
@@ -358,7 +400,7 @@ export class ImpactVfxSystem {
         alpha: 0,
         duration: guarded ? 165 : 220,
         ease: 'Cubic.easeOut',
-        onComplete: () => ring.destroy(),
+        onComplete: () => this.releaseImage(ring),
       });
     }
 
@@ -400,7 +442,7 @@ export class ImpactVfxSystem {
     const shards = opts?.shards ?? 6;
 
     // Outer segmented arcs (clockwise)
-    const outer = this.scene.add.graphics({ x, y }).setDepth(depth).setBlendMode(Phaser.BlendModes.ADD);
+    const outer = this.acquireGfx(x, y).setDepth(depth);
     const step = (Math.PI * 2) / segments;
     for (let i = 0; i < segments; i++) {
       const startA = i * step;
@@ -424,11 +466,11 @@ export class ImpactVfxSystem {
       angle: outer.angle + 64,
       duration,
       ease: 'Cubic.easeOut',
-      onComplete: () => outer.destroy(),
+      onComplete: () => this.releaseGfx(outer),
     });
 
     // Inner speed-line arcs (counter-clockwise)
-    const inner = this.scene.add.graphics({ x, y }).setDepth(depth + 0.1).setBlendMode(Phaser.BlendModes.ADD);
+    const inner = this.acquireGfx(x, y).setDepth(depth + 0.1);
     for (let i = 0; i < 3; i++) {
       const a0 = (i * Math.PI * 2) / 3;
       inner.lineStyle(2, 0xffffff, 0.9);
@@ -445,7 +487,7 @@ export class ImpactVfxSystem {
       angle: inner.angle - 78,
       duration: Math.round(duration * 0.88),
       ease: 'Cubic.easeOut',
-      onComplete: () => inner.destroy(),
+      onComplete: () => this.releaseGfx(inner),
     });
 
     if (shards > 0) {
@@ -487,8 +529,7 @@ export class ImpactVfxSystem {
     });
 
     // Twin cross star flare
-    const star = this.scene.add
-      .image(x, y, TEX_STAR4)
+    const star = this.acquireImage(x, y, TEX_STAR4)
       .setDepth(25)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setTint(secondary)
@@ -502,7 +543,7 @@ export class ImpactVfxSystem {
       angle: star.angle + (kind === 'parry' ? 45 : -35),
       duration: 280,
       ease: 'Cubic.easeOut',
-      onComplete: () => star.destroy(),
+      onComplete: () => this.releaseImage(star),
     });
 
     // Full 360° high-velocity needle spark shower
@@ -519,5 +560,7 @@ export class ImpactVfxSystem {
     this.sparkEmitter.destroy();
     this.diamondEmitter.destroy();
     this.dustEmitter.destroy();
+    this.imagePool.length = 0;
+    this.gfxPool.length = 0;
   }
 }
