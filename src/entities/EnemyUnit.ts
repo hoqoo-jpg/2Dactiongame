@@ -128,6 +128,15 @@ const ART_SPRITE_SCALE: Record<EnemyArchetype, number> = {
   boss: 0.64,
 };
 
+const ART_SHEET_SCALE: Record<EnemyArchetype, number> = {
+  swarm: 0.5,
+  aerial: 0.54,
+  shield: 0.62,
+  duelist: 0.64,
+  backline: 0.62,
+  boss: 0.78,
+};
+
 type AttackMode =
   | 'swarm_lunge'
   | 'aerial_orb'
@@ -185,6 +194,8 @@ export class EnemyUnit {
   private patrolFlipTimer = 1400;
   private hoverPhase = Math.random() * Math.PI * 2;
   private animClock = 0;
+  private readonly usesAnimatedSheet: boolean;
+  private lastAnimFrame = 0;
 
   private activeAttackMode: AttackMode = 'swarm_lunge';
   private telegraphDuration = 700;
@@ -223,14 +234,20 @@ export class EnemyUnit {
 
     EnemyUnit.ensureTextures(scene);
 
+    const sheetTexKey = `enemy_stage1_${archetype}_sheet`;
     const artTexKey = `enemy_stage1_${archetype}`;
-    this.usesArtSprite = scene.textures.exists(artTexKey);
-    const texKey = this.usesArtSprite
+    this.usesAnimatedSheet = scene.textures.exists(sheetTexKey);
+    this.usesArtSprite = this.usesAnimatedSheet || scene.textures.exists(artTexKey);
+    const texKey = this.usesAnimatedSheet
+      ? sheetTexKey
+      : this.usesArtSprite
       ? artTexKey
       : archetype === 'boss'
       ? 'enemy_duelist'
       : `enemy_${archetype}`;
-    this.baseScale = this.usesArtSprite
+    this.baseScale = this.usesAnimatedSheet
+      ? ART_SHEET_SCALE[archetype]
+      : this.usesArtSprite
       ? ART_SPRITE_SCALE[archetype]
       : archetype === 'boss'
       ? 1.85
@@ -942,18 +959,38 @@ export class EnemyUnit {
     // Art sprites are drawn natively facing LEFT (-1); whitebox fallbacks face RIGHT (+1)
     this.sprite.setFlipX(this.usesArtSprite ? this.facing > 0 : this.facing < 0);
 
+    // 4-frame animated spritesheet FSM (0: idle, 1: stride/glide, 2: telegraph windup, 3: strike)
+    if (this.usesAnimatedSheet) {
+      let targetFrame = 0;
+      if (this.state === 'telegraph') {
+        targetFrame = 2;
+      } else if (this.state === 'attack') {
+        targetFrame = 3;
+      } else if (this.state === 'approach' || this.state === 'retreat') {
+        const strideMs = this.archetype === 'boss' ? 270 : this.archetype === 'shield' ? 250 : 190;
+        targetFrame = Math.floor(this.animClock / strideMs) % 2;
+      } else if (this.state === 'patrol' || this.isAerial) {
+        const bobMs = this.isAerial ? 380 : 320;
+        targetFrame = Math.floor((this.animClock + this.hoverPhase * 120) / bobMs) % 2;
+      }
+      if (targetFrame !== this.lastAnimFrame) {
+        this.lastAnimFrame = targetFrame;
+        this.sprite.setFrame(targetFrame);
+      }
+    }
+
     // Body-safe dynamic lean/tilt (NEVER call setScale per-frame on an Arcade Physics sprite,
     // which mutates body.bottom and causes enemies to tunnel through static ground!)
     if (this.usesArtSprite) {
       if (this.state === 'telegraph') {
-        const wobble = Math.sin(this.animClock * 0.03) * 2.2;
-        this.sprite.setAngle(this.facing * 4 + wobble);
+        const wobble = Math.sin(this.animClock * 0.03) * (this.usesAnimatedSheet ? 1.4 : 2.2);
+        this.sprite.setAngle(this.facing * (this.usesAnimatedSheet ? 2.2 : 4) + wobble);
       } else if (this.state === 'attack') {
-        this.sprite.setAngle(this.facing * 7);
+        this.sprite.setAngle(this.facing * (this.usesAnimatedSheet ? 3.5 : 7));
       } else if (this.state === 'broken') {
         this.sprite.setAngle(-this.facing * 8);
       } else {
-        const sway = Math.sin(this.animClock * 0.004 + this.hoverPhase) * 1.6;
+        const sway = Math.sin(this.animClock * 0.004 + this.hoverPhase) * (this.usesAnimatedSheet ? 1.0 : 1.6);
         this.sprite.setAngle(sway);
       }
     }

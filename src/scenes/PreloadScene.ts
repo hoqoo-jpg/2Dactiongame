@@ -97,13 +97,46 @@ export class PreloadScene extends Phaser.Scene {
     this.load.image('stage1_fg_bamboo_left', 'assets/parallax/stage1/fg_bamboo_left.png');
     this.load.image('stage1_fg_bamboo_right', 'assets/parallax/stage1/fg_bamboo_right.png');
 
-    // Load Stage 1 Mengzhou automaton enemy & Boss sprites (chroma-keyed transparent RGBA)
+    // Load Stage 1 Mengzhou automaton enemy & Boss sprites (static fallback + 4-frame animated sheets)
     this.load.image('enemy_stage1_swarm', 'assets/enemies/stage1/swarm.png');
     this.load.image('enemy_stage1_aerial', 'assets/enemies/stage1/aerial.png');
     this.load.image('enemy_stage1_shield', 'assets/enemies/stage1/shield.png');
     this.load.image('enemy_stage1_duelist', 'assets/enemies/stage1/duelist.png');
     this.load.image('enemy_stage1_backline', 'assets/enemies/stage1/backline.png');
     this.load.image('enemy_stage1_boss', 'assets/enemies/stage1/boss_tiankui.png');
+
+    this.load.spritesheet('enemy_stage1_swarm_sheet', 'assets/enemies/stage1/swarm_sheet.png', {
+      frameWidth: 256,
+      frameHeight: 256,
+    });
+    this.load.spritesheet('enemy_stage1_aerial_sheet', 'assets/enemies/stage1/aerial_sheet.png', {
+      frameWidth: 320,
+      frameHeight: 256,
+    });
+    this.load.spritesheet('enemy_stage1_shield_sheet', 'assets/enemies/stage1/shield_sheet.png', {
+      frameWidth: 256,
+      frameHeight: 256,
+    });
+    this.load.spritesheet('enemy_stage1_duelist_sheet', 'assets/enemies/stage1/duelist_sheet.png', {
+      frameWidth: 320,
+      frameHeight: 256,
+    });
+    this.load.spritesheet(
+      'enemy_stage1_backline_sheet',
+      'assets/enemies/stage1/backline_sheet.png',
+      {
+        frameWidth: 320,
+        frameHeight: 256,
+      }
+    );
+    this.load.spritesheet(
+      'enemy_stage1_boss_sheet',
+      'assets/enemies/stage1/boss_tiankui_sheet.png',
+      {
+        frameWidth: 384,
+        frameHeight: 384,
+      }
+    );
 
     // Preload playable character atlases, cut-ins, and VFX
     for (const cfg of Object.values(charactersData)) {
