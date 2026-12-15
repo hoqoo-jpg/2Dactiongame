@@ -77,39 +77,113 @@ export class HubScene extends Phaser.Scene {
     });
   }
 
+  private ensureTabGlowTexture(): string {
+    const key = 'hub_tab_active_glow';
+    if (this.textures.exists(key)) return key;
+    const canvasTex = this.textures.createCanvas(key, 148, 52);
+    if (!canvasTex) return key;
+    const ctx = canvasTex.getContext();
+    const grad = ctx.createLinearGradient(0, 52, 0, 0);
+    grad.addColorStop(0, 'rgba(94, 234, 212, 0.34)');
+    grad.addColorStop(0.45, 'rgba(56, 189, 248, 0.14)');
+    grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 148, 52);
+    canvasTex.refresh();
+    return key;
+  }
+
+  private ensureCircularPortraitTexture(portraitKey: string, size = 64): string | null {
+    if (!this.textures.exists(portraitKey)) return null;
+    const texKey = `hub_circle_${portraitKey}_${size}`;
+    if (this.textures.exists(texKey)) return texKey;
+    const canvasTex = this.textures.createCanvas(texKey, size, size);
+    if (!canvasTex) return null;
+    const ctx = canvasTex.getContext();
+    const src = this.textures.get(portraitKey).getSourceImage() as
+      | HTMLImageElement
+      | HTMLCanvasElement;
+    const sw = 'naturalWidth' in src && src.naturalWidth ? src.naturalWidth : src.width || 256;
+    const sh = 'naturalHeight' in src && src.naturalHeight ? src.naturalHeight : src.height || 256;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(size / 2, size / 2, size / 2 - 1, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+    ctx.fillStyle = '#091326';
+    ctx.fillRect(0, 0, size, size);
+    const scale = Math.max(size / sw, size / sh);
+    const dw = sw * scale;
+    const dh = sh * scale;
+    ctx.drawImage(src, (size - dw) / 2, (size - dh) / 2, dw, dh);
+    ctx.restore();
+    canvasTex.refresh();
+    return texKey;
+  }
+
+  private ensureStageBannerTexture(stageId: string, bgKey: string): string | null {
+    if (!this.textures.exists(bgKey)) return null;
+    const texKey = `hub_stage_banner_${stageId}`;
+    if (this.textures.exists(texKey)) return texKey;
+    const w = 564;
+    const h = 206;
+    const canvasTex = this.textures.createCanvas(texKey, w, h);
+    if (!canvasTex) return null;
+    const ctx = canvasTex.getContext();
+    const src = this.textures.get(bgKey).getSourceImage() as
+      | HTMLImageElement
+      | HTMLCanvasElement;
+    const sw = 'naturalWidth' in src && src.naturalWidth ? src.naturalWidth : src.width || 1280;
+    const sh = 'naturalHeight' in src && src.naturalHeight ? src.naturalHeight : src.height || 720;
+    const scale = Math.max(w / sw, h / sh);
+    const dw = sw * scale;
+    const dh = sh * scale;
+    ctx.drawImage(src, (w - dw) / 2, (h - dh) / 2, dw, dh);
+    // Left-to-right readability scrim so Mengzhou peaks shine on the right while text stays razor sharp
+    const grad = ctx.createLinearGradient(0, 0, w, 0);
+    grad.addColorStop(0, 'rgba(6, 12, 26, 0.90)');
+    grad.addColorStop(0.58, 'rgba(7, 15, 32, 0.72)');
+    grad.addColorStop(1, 'rgba(7, 15, 32, 0.36)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+    canvasTex.refresh();
+    return texKey;
+  }
+
   private buildTopBar(): void {
     const topGfx = this.add.graphics();
-    // Frameless translucent cosmic bar
-    topGfx.fillStyle(0x060b18, 0.68);
-    topGfx.fillRect(-640, -354, 1280, 62);
-    topGfx.lineStyle(1.4, FUSION_COLORS.gold, 0.45);
-    topGfx.lineBetween(-620, -292, 620, -292);
-    topGfx.lineStyle(1, FUSION_COLORS.cyan, 0.32);
-    topGfx.lineBetween(-620, -290, -380, -290);
-    topGfx.lineBetween(380, -290, 620, -290);
+    // Frameless translucent cosmic header bar (matching hub_roster_fusion_v3)
+    topGfx.fillStyle(0x060b18, 0.56);
+    topGfx.fillRect(-640, -356, 1280, 62);
+    topGfx.lineStyle(1.2, 0xe2f1ff, 0.24);
+    topGfx.lineBetween(-620, -294, 620, -294);
 
-    // Sleek currency pill on left
-    drawChamferedRect(
-      topGfx,
-      -512,
-      -322,
-      168,
-      34,
-      8,
-      0x0b1426,
-      0.78,
-      FUSION_COLORS.gold,
-      0.55,
-      1.2
-    );
+    // Top-left Celestial 8-Point Compass Emblem (matching hub_roster_fusion_v3)
+    const cx = -592;
+    const cy = -324;
+    topGfx.lineStyle(1.3, FUSION_COLORS.gold, 0.72);
+    topGfx.strokeCircle(cx, cy, 17);
+    topGfx.lineStyle(1, 0xe2f1ff, 0.42);
+    topGfx.strokeCircle(cx, cy, 12.5);
+    topGfx.fillStyle(0xfef3c7, 0.94);
+    const starPts: Phaser.Geom.Point[] = [];
+    for (let i = 0; i < 8; i++) {
+      const ang = (i * Math.PI) / 4 - Math.PI / 2;
+      const r = i % 2 === 0 ? 18 : 6.2;
+      starPts.push(new Phaser.Geom.Point(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r));
+    }
+    topGfx.fillPoints(starPts, true);
+    topGfx.fillStyle(0x5eead4, 0.95);
+    topGfx.fillCircle(cx, cy, 2.8);
     this.uiRoot.add(topGfx);
 
+    // Frameless crystal icon + currency readout
     if (this.textures.exists('ui_loot_crystal')) {
-      const gemIcon = this.add.image(-572, -322, 'ui_loot_crystal').setScale(0.24);
+      const gemIcon = this.add.image(-538, -324, 'ui_loot_crystal').setScale(0.24);
       this.uiRoot.add(gemIcon);
     } else {
       const gemTxt = this.add
-        .text(-572, -322, '✦', {
+        .text(-538, -324, '✦', {
           fontFamily: FONT_MONO,
           fontSize: '16px',
           color: FUSION_COLORS.textGold,
@@ -119,45 +193,45 @@ export class HubScene extends Phaser.Scene {
     }
 
     this.currencyText = this.add
-      .text(-546, -322, gameState.currency.toLocaleString(), {
+      .text(-516, -324, gameState.currency.toLocaleString(), {
         fontFamily: FONT_MONO,
-        fontSize: '15px',
+        fontSize: '16px',
         fontStyle: 'bold',
-        color: FUSION_COLORS.textGold,
+        color: '#f8fafc',
+        stroke: '#060c1a',
+        strokeThickness: 2.5,
       })
       .setOrigin(0, 0.5);
     this.uiRoot.add(this.currencyText);
 
     const tabSpecs: Array<{ id: HubTab; label: string; x: number; w: number }> = [
-      { id: 'stages', label: '出擊選關', x: -252, w: 148 },
-      { id: 'roster', label: '雙人編隊', x: -84, w: 148 },
-      { id: 'prep', label: '據點整備', x: 84, w: 148 },
-      { id: 'manual', label: '戰鬥手冊', x: 252, w: 148 },
+      { id: 'stages', label: '出擊選關', x: -240, w: 144 },
+      { id: 'roster', label: '雙人編隊', x: -80, w: 144 },
+      { id: 'prep', label: '據點整備', x: 80, w: 144 },
+      { id: 'manual', label: '戰鬥手冊', x: 240, w: 144 },
     ];
-
-    const divGfx = this.add.graphics();
-    for (let i = 0; i < tabSpecs.length - 1; i++) {
-      const mx = (tabSpecs[i].x + tabSpecs[i + 1].x) / 2;
-      divGfx.lineStyle(1, FUSION_COLORS.slateStroke, 0.65);
-      divGfx.lineBetween(mx, -334, mx, -310);
-    }
-    this.uiRoot.add(divGfx);
 
     this.tabIndicatorGfx = this.add.graphics();
     this.uiRoot.add(this.tabIndicatorGfx);
+    const glowTex = this.ensureTabGlowTexture();
+    const activeGlowImg = this.add.image(-80, -320, glowTex).setAlpha(0.95);
+    this.uiRoot.add(activeGlowImg);
+    this.data.set('activeTabGlow', activeGlowImg);
 
     this.tabItems = tabSpecs.map((spec) => {
       const text = this.add
-        .text(spec.x, -322, spec.label, {
+        .text(spec.x, -324, spec.label, {
           fontFamily: FONT_TITLE,
           fontSize: '18px',
           fontStyle: 'bold',
           color: '#cbd5e1',
+          stroke: '#060c1a',
+          strokeThickness: 2,
         })
         .setOrigin(0.5);
 
       const zone = this.add
-        .zone(spec.x, -322, spec.w, 48)
+        .zone(spec.x, -324, spec.w, 50)
         .setInteractive({ useHandCursor: true });
       zone.on('pointerdown', () => {
         if (this.activeTab === spec.id) return;
@@ -176,30 +250,79 @@ export class HubScene extends Phaser.Scene {
       return { id: spec.id, x: spec.x, w: spec.w, text };
     });
 
-    const backBtn = createFusionButton(this, 536, -322, 124, 36, '↩ 標題頁', {
-      variant: 'ivory_outline',
-      fillAlpha: 0.55,
-      fontSize: '14px',
-      chamfer: 8,
-      onClick: () => this.scene.start('TitleScene'),
-    });
-    this.uiRoot.add(backBtn.container);
+    // Top-right 3 sleek white minimalist icon buttons (Manual/Gear, Prep/Star, Return to Title)
+    const iconBtns: Array<{ x: number; kind: 'gear' | 'mail' | 'return'; onClick: () => void }> = [
+      { x: 468, kind: 'gear', onClick: () => this.manualModal.open('basics') },
+      {
+        x: 528,
+        kind: 'mail',
+        onClick: () => {
+          this.activeTab = 'prep';
+          this.refreshTabs();
+          this.renderBody();
+        },
+      },
+      { x: 588, kind: 'return', onClick: () => this.scene.start('TitleScene') },
+    ];
+    for (const ib of iconBtns) {
+      const ig = this.add.graphics();
+      const drawIcon = (alpha: number) => {
+        ig.clear();
+        ig.lineStyle(2.1, 0xf1f5f9, alpha);
+        if (ib.kind === 'gear') {
+          ig.strokeCircle(ib.x, -324, 7.5);
+          ig.strokeCircle(ib.x, -324, 3);
+          for (let k = 0; k < 8; k++) {
+            const a = (k * Math.PI) / 4;
+            ig.lineBetween(
+              ib.x + Math.cos(a) * 8.5,
+              -324 + Math.sin(a) * 8.5,
+              ib.x + Math.cos(a) * 11.5,
+              -324 + Math.sin(a) * 11.5
+            );
+          }
+        } else if (ib.kind === 'mail') {
+          ig.strokeRoundedRect(ib.x - 11, -332, 22, 16, 2.5);
+          ig.lineBetween(ib.x - 10, -331, ib.x, -323);
+          ig.lineBetween(ib.x + 10, -331, ib.x, -323);
+        } else {
+          // Curved return arrow
+          ig.lineBetween(ib.x - 10, -327, ib.x + 6, -327);
+          ig.lineBetween(ib.x - 10, -327, ib.x - 4, -333);
+          ig.lineBetween(ib.x - 10, -327, ib.x - 4, -321);
+          ig.beginPath();
+          ig.arc(ib.x + 6, -321, 6, -Math.PI / 2, Math.PI / 2, false);
+          ig.strokePath();
+          ig.lineBetween(ib.x - 4, -315, ib.x + 6, -315);
+        }
+      };
+      drawIcon(0.84);
+      const iz = this.add
+        .zone(ib.x, -324, 44, 44)
+        .setInteractive({ useHandCursor: true });
+      iz.on('pointerover', () => drawIcon(1));
+      iz.on('pointerout', () => drawIcon(0.84));
+      iz.on('pointerdown', ib.onClick);
+      this.uiRoot.add([ig, iz]);
+    }
 
     this.refreshTabs();
   }
 
   private refreshTabs(): void {
     this.tabIndicatorGfx.clear();
+    const glowImg = this.data.get('activeTabGlow') as Phaser.GameObjects.Image | undefined;
     for (const item of this.tabItems) {
       const isActive = item.id === this.activeTab;
-      item.text.setColor(isActive ? '#ffffff' : '#cbd5e1');
+      item.text.setColor(isActive ? '#ffffff' : '#94a3b8');
       if (isActive) {
-        this.tabIndicatorGfx.fillStyle(0x0b2238, 0.42);
-        this.tabIndicatorGfx.fillRect(item.x - 66, -342, 132, 46);
+        if (glowImg) {
+          glowImg.setPosition(item.x, -320).setVisible(true);
+        }
         this.tabIndicatorGfx.fillStyle(0xe2f6ff, 0.96);
-        this.tabIndicatorGfx.fillRect(item.x - 56, -297, 112, 2.5);
-        this.tabIndicatorGfx.lineStyle(4, 0x5eead4, 0.24);
-        this.tabIndicatorGfx.lineBetween(item.x - 62, -296, item.x + 62, -296);
+        this.tabIndicatorGfx.fillRect(item.x - 56, -296, 112, 2.5);
+        this.tabIndicatorGfx.lineStyle(4, 0x5eead4, 0.28);
+        this.tabIndicatorGfx.lineBetween(item.x - 62, -295, item.x + 62, -295);
       }
     }
   }
@@ -754,60 +877,78 @@ export class HubScene extends Phaser.Scene {
       const stage = STAGE_CATALOG[i];
       const pos = positions[i];
       const bestRank = gameState.bestRanks[stage.id];
+
+      // Embed real scenic banner for Stage 1 (Mengzhou), frosted translucent glass for upcoming stages
+      const bannerKey =
+        stage.id === 'stage1_mengzhou'
+          ? this.ensureStageBannerTexture(stage.id, 'stage1_sky_peaks')
+          : null;
+      if (bannerKey) {
+        const bannerImg = this.add.image(pos.x, pos.y, bannerKey).setDisplaySize(564, 206);
+        this.bodyLayer.add(bannerImg);
+      }
+
       const g = this.add.graphics();
       drawOrnateFusionPanel(g, pos.x, pos.y, 572, 214, {
         cut: 16,
-        fillColor: stage.playable ? FUSION_COLORS.panelAlt : 0x090f1d,
-        fillAlpha: 0.95,
-        borderColor: stage.playable ? stage.accentColor : 0x334155,
-        borderAlpha: stage.playable ? 0.92 : 0.65,
-        innerColor: stage.playable ? FUSION_COLORS.gold : 0x1e293b,
+        fillColor: stage.playable ? FUSION_COLORS.panelAlt : 0x080f1e,
+        fillAlpha: bannerKey ? 0.14 : 0.78,
+        borderColor: stage.playable ? FUSION_COLORS.goldBright : 0x334155,
+        borderAlpha: stage.playable ? 0.94 : 0.58,
+        innerColor: stage.playable ? stage.accentColor : 0x1e293b,
         lineWidth: stage.playable ? 2.2 : 1.5,
       });
       this.bodyLayer.add(g);
 
       const title = this.add
-        .text(pos.x - 260, pos.y - 74, stage.title, {
+        .text(pos.x - 256, pos.y - 72, stage.title, {
           fontFamily: FONT_TITLE,
-          fontSize: '18px',
+          fontSize: '19px',
           fontStyle: 'bold',
-          color: stage.playable ? FUSION_COLORS.textGold : '#94a3b8',
+          color: stage.playable ? '#fef3c7' : '#94a3b8',
+          stroke: '#050a16',
+          strokeThickness: 3,
         })
         .setOrigin(0, 0.5);
 
       const theme = this.add
-        .text(pos.x - 260, pos.y - 44, `${stage.factionTheme}  ·  壓軸 Boss：${stage.bossName}`, {
+        .text(pos.x - 256, pos.y - 42, `${stage.factionTheme}  ·  壓軸 Boss：${stage.bossName}`, {
           fontFamily: FONT_UI,
           fontSize: '14px',
-          color: stage.playable ? FUSION_COLORS.textCyan : '#64748b',
+          fontStyle: 'bold',
+          color: stage.playable ? '#99f6e4' : '#64748b',
+          stroke: '#050a16',
+          strokeThickness: 2,
         })
         .setOrigin(0, 0.5);
 
       const summary = this.add
-        .text(pos.x - 260, pos.y - 20, stage.summary, {
+        .text(pos.x - 256, pos.y - 18, stage.summary, {
           fontFamily: FONT_UI,
           fontSize: '14px',
-          color: '#cbd5e1',
-          wordWrap: { width: 516, useAdvancedWrap: true },
+          color: stage.playable ? '#e2e8f0' : '#94a3b8',
+          wordWrap: { width: stage.playable ? 350 : 508, useAdvancedWrap: true },
           lineSpacing: 4,
+          stroke: '#050a16',
+          strokeThickness: stage.playable ? 2 : 0,
         })
         .setOrigin(0, 0);
 
       const rankPill = this.add
         .text(
-          pos.x - 260,
+          pos.x - 256,
           pos.y + 68,
           bestRank
-            ? `最佳評價：${bestRank}`
+            ? `★ 最佳評價：${bestRank}`
             : stage.playable
               ? `出戰編隊：${getRosterEntry(gameState.party[0]).name} ⇄ ${getRosterEntry(gameState.party[1]).name}`
-              : '鎖定 / 規劃開發中',
+              : '🔒 鎖定中 · 後續章節開放',
           {
             fontFamily: bestRank ? FONT_DISPLAY : FONT_UI,
             fontSize: '14px',
             fontStyle: 'bold',
-            color: bestRank ? '#fef08a' : '#94a3b8',
-            backgroundColor: '#0b1426',
+            color: bestRank ? '#fde68a' : stage.playable ? '#e2f1ff' : '#94a3b8',
+            backgroundColor: 'rgba(8, 16, 32, 0.76)',
             padding: { x: 10, y: 4 },
           }
         )
@@ -816,10 +957,10 @@ export class HubScene extends Phaser.Scene {
       this.bodyLayer.add([title, theme, summary, rankPill]);
 
       if (stage.playable) {
-        const goBtn = createFusionButton(this, pos.x + 178, pos.y + 62, 164, 48, '前往挑戰', {
-          variant: 'crimson_gold',
+        const goBtn = createFusionButton(this, pos.x + 178, pos.y + 60, 168, 48, '前往挑戰', {
+          variant: 'radiant_gold',
           titleFont: FONT_TITLE,
-          fontSize: '16px',
+          fontSize: '17px',
           onClick: () => {
             gameState.selectedStageId = stage.id;
             this.scene.start('BattleScene', { stageId: stage.id });
@@ -832,11 +973,13 @@ export class HubScene extends Phaser.Scene {
 
   private renderPrepTab(): void {
     const header = this.add
-      .text(0, -236, '3A 雙軸整備預留區（專屬遺物 × 雙詞條戰術印記，Phase 5 開放掉落詞條替換）', {
+      .text(0, -238, '雙軸整備預留區 · 專屬遺物 × 雙詞條戰術印記（Phase 5 開放掉落詞條替換）', {
         fontFamily: FONT_TITLE,
-        fontSize: '14px',
+        fontSize: '15px',
         fontStyle: 'bold',
         color: FUSION_COLORS.textGold,
+        stroke: '#050a16',
+        strokeThickness: 2.5,
       })
       .setOrigin(0.5);
     this.bodyLayer.add(header);
@@ -849,50 +992,113 @@ export class HubScene extends Phaser.Scene {
     for (const c of cards) {
       const entry = getRosterEntry(c.id);
       const g = this.add.graphics();
-      drawOrnateFusionPanel(g, c.cx, 36, 544, 460, {
+      drawOrnateFusionPanel(g, c.cx, 34, 548, 464, {
         cut: 16,
         fillColor: FUSION_COLORS.panelFill,
-        fillAlpha: 0.95,
+        fillAlpha: 0.78,
         borderColor: entry.themeColor,
         innerColor: FUSION_COLORS.gold,
         lineWidth: 2,
       });
       this.bodyLayer.add(g);
 
+      // Circular hero portrait + painted avatar ring
+      const avX = c.cx - 216;
+      const avY = -148;
+      const circleTex = entry.portraitKey
+        ? this.ensureCircularPortraitTexture(entry.portraitKey, 64)
+        : null;
+      if (circleTex) {
+        this.bodyLayer.add(this.add.image(avX, avY, circleTex).setDisplaySize(60, 60));
+      }
+      if (this.textures.exists('ui_frame_avatar_ring')) {
+        this.bodyLayer.add(
+          this.add.image(avX, avY, 'ui_frame_avatar_ring').setDisplaySize(76, 76)
+        );
+      }
+
       const title = this.add
-        .text(c.cx - 244, -158, `${c.tag} · ${entry.name}（${entry.weapon}）`, {
+        .text(c.cx - 166, -160, `${c.tag} · ${entry.name}`, {
           fontFamily: FONT_TITLE,
-          fontSize: '18px',
+          fontSize: '20px',
           fontStyle: 'bold',
           color: '#f8fafc',
+          stroke: '#050a16',
+          strokeThickness: 2.5,
         })
         .setOrigin(0, 0.5);
-      this.bodyLayer.add(title);
+      const subTitle = this.add
+        .text(c.cx - 166, -134, `${entry.element} · ${entry.weapon}｜${entry.roleTag}`, {
+          fontFamily: FONT_UI,
+          fontSize: '13px',
+          color: '#99f6e4',
+        })
+        .setOrigin(0, 0.5);
+      this.bodyLayer.add([title, subTitle]);
 
       const slots = [
-        { slot: '專屬遺物 / 光錐槽', val: '預設基礎規格（改變招式手感模組預留）', y: -74 },
-        { slot: '戰術印記 I', val: '攻速 +10%  ·  破韌效率 +12%（可無損替換）', y: 36 },
-        { slot: '戰術印記 II', val: '協奏能量回復 +15%  ·  極限閃避窗口強化', y: 146 },
+        {
+          slot: '專屬遺物 / 光錐槽',
+          val: '預設基礎規格（改變招式手感模組預留）',
+          iconKey: 'ui_loot_orb',
+          y: -58,
+        },
+        {
+          slot: '戰術印記 I',
+          val: '攻速 +10%  ·  破韌效率 +12%（可無損替換）',
+          iconKey: 'ui_loot_crystal',
+          y: 48,
+        },
+        {
+          slot: '戰術印記 II',
+          val: '協奏能量回復 +15%  ·  極限閃避窗口強化',
+          iconKey: 'ui_loot_vial',
+          y: 154,
+        },
       ];
       for (const s of slots) {
         const sg = this.add.graphics();
-        drawChamferedRect(sg, c.cx, s.y, 492, 86, 10, FUSION_COLORS.panelAlt, 0.94, 0x334155, 0.85, 1.4);
+        drawChamferedRect(
+          sg,
+          c.cx,
+          s.y,
+          496,
+          86,
+          10,
+          0x0a162b,
+          0.78,
+          entry.themeColor,
+          0.42,
+          1.3
+        );
+        this.bodyLayer.add(sg);
+
+        const iconX = c.cx - 208;
+        if (this.textures.exists('ui_frame_skill_btn')) {
+          this.bodyLayer.add(
+            this.add.image(iconX, s.y, 'ui_frame_skill_btn').setDisplaySize(56, 56)
+          );
+        }
+        if (this.textures.exists(s.iconKey)) {
+          this.bodyLayer.add(this.add.image(iconX, s.y, s.iconKey).setDisplaySize(34, 34));
+        }
+
         const sLabel = this.add
-          .text(c.cx - 226, s.y - 16, s.slot, {
+          .text(c.cx - 166, s.y - 16, s.slot, {
             fontFamily: FONT_UI,
             fontSize: '15px',
             fontStyle: 'bold',
-            color: FUSION_COLORS.textCyan,
+            color: FUSION_COLORS.textGold,
           })
           .setOrigin(0, 0.5);
         const sVal = this.add
-          .text(c.cx - 226, s.y + 12, s.val, {
+          .text(c.cx - 166, s.y + 12, s.val, {
             fontFamily: FONT_UI,
             fontSize: '14px',
             color: '#cbd5e1',
           })
           .setOrigin(0, 0.5);
-        this.bodyLayer.add([sg, sLabel, sVal]);
+        this.bodyLayer.add([sLabel, sVal]);
       }
     }
   }
@@ -906,9 +1112,10 @@ export class HubScene extends Phaser.Scene {
 
     for (const st of subTabs) {
       const active = this.embeddedManualTab === st.id;
-      const btn = createFusionButton(this, st.x, -234, 268, 42, st.label, {
+      const btn = createFusionButton(this, st.x, -234, 268, 44, st.label, {
         variant: active ? 'steel_cyan' : 'default',
-        fillColor: active ? undefined : FUSION_COLORS.panelAlt,
+        fillColor: active ? undefined : 0x0b1528,
+        fillAlpha: active ? undefined : 0.72,
         strokeColor: active ? undefined : FUSION_COLORS.slateStroke,
         fontSize: '14px',
         onClick: () => {
@@ -932,12 +1139,15 @@ export class HubScene extends Phaser.Scene {
           1080,
           96,
           12,
-          FUSION_COLORS.panelFill,
-          0.94,
+          0x081326,
+          0.74,
           item.accentColor,
-          0.65,
-          1.6
+          0.62,
+          1.5
         );
+        // Left luminous accent bar
+        g.fillStyle(item.accentColor, 0.92);
+        g.fillRect(-532, y - 34, 4, 68);
         const badge = this.add
           .text(-512, y - 16, item.badge, {
             fontFamily: FONT_MONO,
@@ -971,12 +1181,12 @@ export class HubScene extends Phaser.Scene {
 
     const [leadId, subId] = gameState.party;
     const synBanner = this.add
-      .text(0, -172, getDuoSynergyText(leadId, subId), {
+      .text(0, -172, `✦ 雙陣營連攜｜${getDuoSynergyText(leadId, subId)}`, {
         fontFamily: FONT_UI,
         fontSize: '14px',
         fontStyle: 'bold',
         color: FUSION_COLORS.textGold,
-        backgroundColor: '#13223b',
+        backgroundColor: 'rgba(12, 24, 46, 0.82)',
         padding: { x: 16, y: 6 },
       })
       .setOrigin(0.5);
@@ -991,22 +1201,40 @@ export class HubScene extends Phaser.Scene {
       const g = this.add.graphics();
       drawOrnateFusionPanel(g, c.cx, 62, 530, 412, {
         cut: 14,
-        fillColor: FUSION_COLORS.panelFill,
-        fillAlpha: 0.94,
+        fillColor: 0x081326,
+        fillAlpha: 0.78,
         borderColor: entry.themeColor,
         innerColor: FUSION_COLORS.gold,
       });
+      this.bodyLayer.add(g);
+
+      const avX = c.cx - 218;
+      const avY = -104;
+      const circleTex = entry.portraitKey
+        ? this.ensureCircularPortraitTexture(entry.portraitKey, 56)
+        : null;
+      if (circleTex) {
+        this.bodyLayer.add(this.add.image(avX, avY, circleTex).setDisplaySize(50, 50));
+      }
+      if (this.textures.exists('ui_frame_avatar_ring')) {
+        this.bodyLayer.add(
+          this.add.image(avX, avY, 'ui_frame_avatar_ring').setDisplaySize(64, 64)
+        );
+      }
+
       const head = this.add
-        .text(c.cx - 240, -112, `${c.tag}・${entry.name}（${entry.roleTag}）`, {
+        .text(c.cx - 174, -104, `${c.tag}・${entry.name}（${entry.roleTag}）`, {
           fontFamily: FONT_TITLE,
-          fontSize: '17px',
+          fontSize: '18px',
           fontStyle: 'bold',
           color: `#${entry.themeColor.toString(16).padStart(6, '0')}`,
+          stroke: '#050a16',
+          strokeThickness: 2,
         })
         .setOrigin(0, 0.5);
       const lines = entry.mechanicsGuide.map((m) => `• ${m}`).join('\n\n');
       const body = this.add
-        .text(c.cx - 240, -76, lines, {
+        .text(c.cx - 240, -60, lines, {
           fontFamily: FONT_UI,
           fontSize: '15px',
           color: '#e2e8f0',
@@ -1014,7 +1242,7 @@ export class HubScene extends Phaser.Scene {
           lineSpacing: 6,
         })
         .setOrigin(0, 0);
-      this.bodyLayer.add([g, head, body]);
+      this.bodyLayer.add([head, body]);
     }
   }
 
