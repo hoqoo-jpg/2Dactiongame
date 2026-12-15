@@ -451,8 +451,29 @@ export function createFusionButton(
   const strokeAlpha = opts.strokeAlpha ?? 0.94;
   const chamfer = opts.chamfer ?? 12;
 
+  const useGoldPlate =
+    opts.variant === 'radiant_gold' && scene.textures.exists('ui_frame_btn_gold');
+  const useCyanPlate =
+    opts.variant === 'steel_cyan' && w / Math.max(1, h) >= 2.2 && scene.textures.exists('ui_frame_plaque');
+
   const gfx = scene.add.graphics();
+  let plateImg: Phaser.GameObjects.Image | null = null;
+  if (useGoldPlate) {
+    plateImg = scene.add
+      .image(0, 0, 'ui_frame_btn_gold')
+      .setDisplaySize(w + 14, h + 10);
+  } else if (useCyanPlate) {
+    plateImg = scene.add
+      .image(0, 0, 'ui_frame_plaque')
+      .setDisplaySize(w + 18, h + 10);
+  }
+
   const redraw = (hover: boolean) => {
+    if (plateImg) {
+      if (!plateImg.scene) return;
+      plateImg.setTint(hover ? 0xfff8e1 : 0xffffff);
+      return;
+    }
     if (!gfx.scene) return;
     gfx.clear();
     const activeFill = hover
@@ -492,12 +513,17 @@ export function createFusionButton(
   redraw(false);
 
   const hasSub = Boolean(opts.subLabel);
+  const resolvedTextColor = useGoldPlate
+    ? '#1f1608'
+    : (opts.textColor ?? preset?.textColor ?? FUSION_COLORS.textWhite);
   const mainText = scene.add
     .text(0, hasSub ? -8 : 0, label, {
       fontFamily: opts.titleFont ?? FONT_UI,
       fontSize: opts.fontSize ?? '18px',
       fontStyle: 'bold',
-      color: opts.textColor ?? preset?.textColor ?? FUSION_COLORS.textWhite,
+      color: resolvedTextColor,
+      stroke: useGoldPlate ? '#fff8dc' : undefined,
+      strokeThickness: useGoldPlate ? 1.5 : 0,
     })
     .setOrigin(0.5);
 
@@ -505,7 +531,7 @@ export function createFusionButton(
     .text(0, 14, opts.subLabel ?? '', {
       fontFamily: FONT_UI,
       fontSize: '13px',
-      color: opts.subColor ?? preset?.subColor ?? FUSION_COLORS.textMuted,
+      color: useGoldPlate ? '#5c4318' : (opts.subColor ?? preset?.subColor ?? FUSION_COLORS.textMuted),
     })
     .setOrigin(0.5)
     .setVisible(hasSub);
@@ -538,7 +564,12 @@ export function createFusionButton(
     if (container.scene) container.setScale(1);
   });
 
-  container.add([gfx, mainText, subText, hitZone]);
+  if (plateImg) {
+    gfx.destroy();
+    container.add([plateImg, mainText, subText, hitZone]);
+  } else {
+    container.add([gfx, mainText, subText, hitZone]);
+  }
 
   return {
     container,

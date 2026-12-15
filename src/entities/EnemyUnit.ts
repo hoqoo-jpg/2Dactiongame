@@ -1575,23 +1575,36 @@ export class EnemyUnit {
     scale = 1
   ): void {
     const isNumericCallout = /^[0-9A-Za-z!+,.\s-]+$/.test(content);
+    const formatted = /^\d{4,}$/.test(content)
+      ? Number(content).toLocaleString('en-US')
+      : content;
+    const isBreakOrHeavy = scale >= 1.15 || content.includes('BREAK') || content.includes('破');
     const txt = this.scene.add
-      .text(x, y, content, {
+      .text(x, y, formatted, {
         fontFamily: FONT_DISPLAY,
-        fontSize: `${Math.round(20 * scale)}px`,
-        color,
+        fontSize: `${Math.round(22 * scale)}px`,
+        color: isBreakOrHeavy ? '#fde68a' : color,
         fontStyle: isNumericCallout ? 'bold italic' : 'bold',
-        stroke: '#090d16',
-        strokeThickness: 4,
+        stroke: '#160d04',
+        strokeThickness: isBreakOrHeavy ? 6 : 5,
       })
+      .setShadow(0, 3, '#020617', 5, false, true)
       .setOrigin(0.5)
+      .setScale(1.36)
       .setDepth(26);
 
     this.scene.tweens.add({
       targets: txt,
-      y: y - 42,
+      scale: 1.0,
+      duration: 120,
+      ease: 'Back.easeOut',
+    });
+
+    this.scene.tweens.add({
+      targets: txt,
+      y: y - 48,
       alpha: 0,
-      duration: 620,
+      duration: 640,
       ease: 'Cubic.easeOut',
       onComplete: () => txt.destroy(),
     });

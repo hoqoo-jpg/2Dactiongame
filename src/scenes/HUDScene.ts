@@ -15,6 +15,7 @@ interface ActionButtonRef {
   radius: number;
   outerRing: Phaser.GameObjects.Arc;
   circle: Phaser.GameObjects.Arc;
+  frameImg?: Phaser.GameObjects.Image;
   glowCircle: Phaser.GameObjects.Arc;
   iconImg: Phaser.GameObjects.Image;
   label: Phaser.GameObjects.Text;
@@ -28,6 +29,7 @@ export class HUDScene extends Phaser.Scene {
   private hudChromeGfx!: Phaser.GameObjects.Graphics;
   private avatarRingOuter!: Phaser.GameObjects.Arc;
   private avatarRingInner!: Phaser.GameObjects.Arc;
+  private avatarFrameImg: Phaser.GameObjects.Image | null = null;
   private avatarBg!: Phaser.GameObjects.Arc;
   private avatarImg!: Phaser.GameObjects.Image;
   private avatarMaskGfx!: Phaser.GameObjects.Graphics;
@@ -64,6 +66,7 @@ export class HUDScene extends Phaser.Scene {
   private switchBtnBg!: Phaser.GameObjects.Zone;
   private switchAvatarBg!: Phaser.GameObjects.Arc;
   private switchAvatarRing!: Phaser.GameObjects.Arc;
+  private switchAvatarFrameImg: Phaser.GameObjects.Image | null = null;
   private switchAvatarImg!: Phaser.GameObjects.Image;
   private switchAvatarMaskGfx!: Phaser.GameObjects.Graphics;
   private switchAvatarMask!: Phaser.Display.Masks.GeometryMask;
@@ -158,6 +161,13 @@ export class HUDScene extends Phaser.Scene {
     this.avatarImg.setMask(this.avatarMask);
     this.avatarRingOuter = this.add.circle(64, 54, 35, 0x000000, 0).setStrokeStyle(2.2, 0xe2f1ff, 0.92);
     this.avatarRingInner = this.add.circle(64, 54, 31.5, 0x000000, 0).setStrokeStyle(1.3, 0x5eead4, 0.85);
+    this.avatarFrameImg = this.textures.exists('ui_frame_avatar_ring')
+      ? this.add.image(64, 54, 'ui_frame_avatar_ring').setDisplaySize(86, 86)
+      : null;
+    if (this.avatarFrameImg) {
+      this.avatarRingOuter.setVisible(false);
+      this.avatarRingInner.setVisible(false);
+    }
 
     // Top-left sleek frameless HP & ULT Energy bars
     this.hpBg = this.add.rectangle(180, 42, 248, 12, 0x07101f, 0.72);
@@ -269,6 +279,12 @@ export class HUDScene extends Phaser.Scene {
     this.switchAvatarMask = this.switchAvatarMaskGfx.createGeometryMask();
     this.switchAvatarImg.setMask(this.switchAvatarMask);
     this.switchAvatarRing = this.add.circle(0, 0, 23, 0x000000, 0).setStrokeStyle(1.8, 0xe2f1ff, 0.9);
+    this.switchAvatarFrameImg = this.textures.exists('ui_frame_avatar_ring')
+      ? this.add.image(0, 0, 'ui_frame_avatar_ring').setDisplaySize(60, 60)
+      : null;
+    if (this.switchAvatarFrameImg) {
+      this.switchAvatarRing.setVisible(false);
+    }
 
     this.switchBtnLabel = this.add
       .text(0, 0, '⇄ 切換', {
@@ -379,13 +395,13 @@ export class HUDScene extends Phaser.Scene {
     this.comboText = this.add
       .text(1080, 110, '', {
         fontFamily: FONT_DISPLAY,
-        fontSize: '42px',
+        fontSize: '46px',
         fontStyle: 'bold italic',
-        color: '#fff7dc',
-        stroke: '#0a1426',
-        strokeThickness: 4,
+        color: '#fde68a',
+        stroke: '#1a1004',
+        strokeThickness: 6,
       })
-      .setShadow(0, 3, '#020617', 6, false, true)
+      .setShadow(0, 4, '#020617', 8, false, true)
       .setOrigin(1, 0);
 
     this.controlsHint = this.add
@@ -556,6 +572,7 @@ export class HUDScene extends Phaser.Scene {
     this.avatarImg.setPosition(avX, avY);
     this.avatarRingOuter.setPosition(avX, avY);
     this.avatarRingInner.setPosition(avX, avY);
+    this.avatarFrameImg?.setPosition(avX, avY);
     this.avatarMaskGfx.clear();
     this.avatarMaskGfx.fillStyle(0xffffff);
     this.avatarMaskGfx.fillCircle(avX, avY, 31);
@@ -611,6 +628,7 @@ export class HUDScene extends Phaser.Scene {
     this.switchAvatarBg.setPosition(swAvX, swAvY);
     this.switchAvatarImg.setPosition(swAvX, swAvY);
     this.switchAvatarRing.setPosition(swAvX, swAvY);
+    this.switchAvatarFrameImg?.setPosition(swAvX, swAvY);
     this.switchAvatarMaskGfx.clear();
     this.switchAvatarMaskGfx.fillStyle(0xffffff);
     this.switchAvatarMaskGfx.fillCircle(swAvX, swAvY, 21.5);
@@ -659,6 +677,7 @@ export class HUDScene extends Phaser.Scene {
       const bx = width - safe.right - b.offsetX;
       const by = height - safe.bottom - b.offsetY;
       b.outerRing.setPosition(bx, by);
+      b.frameImg?.setPosition(bx, by);
       b.circle.setPosition(bx, by);
       b.glowCircle.setPosition(bx, by);
       b.iconImg.setPosition(bx, by - Math.round(b.radius * 0.16));
@@ -799,9 +818,24 @@ export class HUDScene extends Phaser.Scene {
         .circle(0, 0, spec.r + 5, 0x000000, 0)
         .setStrokeStyle(isUlt ? 1.8 : 1.1, isUlt ? FUSION_COLORS.gold : 0xe2f1ff, isUlt ? 0.65 : 0.28);
 
+      const frameKey = isUlt ? 'ui_frame_ult_btn' : 'ui_frame_skill_btn';
+      const hasPaintedFrame = this.textures.exists(frameKey);
+      const frameImg = hasPaintedFrame
+        ? this.add
+            .image(0, 0, frameKey)
+            .setDisplaySize(
+              Math.round(spec.r * (isUlt ? 2.42 : 2.26)),
+              Math.round(spec.r * (isUlt ? 2.42 : 2.26))
+            )
+        : undefined;
+
       const circle = this.add
-        .circle(0, 0, spec.r, 0x081326, 0.52)
-        .setStrokeStyle(spec.action === 'attack' ? 2.4 : 1.8, spec.color, 0.82)
+        .circle(0, 0, spec.r, 0x081326, hasPaintedFrame ? 0.001 : 0.52)
+        .setStrokeStyle(
+          spec.action === 'attack' ? 2.4 : 1.8,
+          spec.color,
+          hasPaintedFrame ? 0 : 0.82
+        )
         .setInteractive({ useHandCursor: true });
 
       const glowCircle = this.add.circle(0, 0, spec.r - 3, spec.color, 0);
@@ -838,6 +872,7 @@ export class HUDScene extends Phaser.Scene {
         radius: spec.r,
         outerRing,
         circle,
+        frameImg,
         glowCircle,
         iconImg,
         label,
@@ -849,7 +884,11 @@ export class HUDScene extends Phaser.Scene {
       circle.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
         if (this.testDrawer.isOpen() || this.manualModal.isOpen() || ref.pointerId !== null) return;
         ref.pointerId = pointer.id;
-        circle.setFillStyle(isUlt ? 0xf3e4bc : 0x38bdf8, 0.42);
+        if (frameImg) {
+          frameImg.setTint(isUlt ? 0xfff6cc : 0xbaf2ff);
+        } else {
+          circle.setFillStyle(isUlt ? 0xf3e4bc : 0x38bdf8, 0.42);
+        }
         this.game.events.emit('hud:action', spec.action);
       });
 
@@ -860,7 +899,11 @@ export class HUDScene extends Phaser.Scene {
       for (const b of this.buttons) {
         if (b.pointerId !== pointer.id) continue;
         b.pointerId = null;
-        b.circle.setFillStyle(0x081326, 0.52);
+        if (b.frameImg) {
+          b.frameImg.clearTint();
+        } else {
+          b.circle.setFillStyle(0x081326, 0.52);
+        }
         if (b.action === 'attack') {
           this.game.events.emit('hud:attackRelease');
         } else if (b.action === 'skill1') {
@@ -1272,6 +1315,14 @@ export class HUDScene extends Phaser.Scene {
         b.iconImg.setAlpha(ready ? 1 : 0.48);
         b.label.setAlpha(ready ? 1 : 0.58);
       }
+      if (b.frameImg) {
+        const targetAlpha = b.circle.alpha;
+        const baseSize = Math.round(b.radius * (b.action === 'ult' ? 2.42 : 2.26));
+        b.frameImg
+          .setAlpha(targetAlpha)
+          .setDisplaySize(baseSize * b.circle.scaleX, baseSize * b.circle.scaleY);
+        b.circle.setFillStyle(0x000000, 0.001).setStrokeStyle(0, 0x000000, 0);
+      }
     }
   }
 
@@ -1283,9 +1334,16 @@ export class HUDScene extends Phaser.Scene {
   ): void {
     if (iconId) {
       if (b.lastIconId !== iconId) {
-        const texKey = ensureSkillIconTexture(this, iconId);
-        b.iconImg.setTexture(texKey);
-        const iconSize = Math.round(b.radius * 1.12);
+        const useAtlas =
+          this.textures.exists('skill_icons_atlas') &&
+          this.textures.get('skill_icons_atlas').has(iconId);
+        if (useAtlas) {
+          b.iconImg.setTexture('skill_icons_atlas', iconId);
+        } else {
+          const texKey = ensureSkillIconTexture(this, iconId);
+          b.iconImg.setTexture(texKey);
+        }
+        const iconSize = Math.round(b.radius * (useAtlas ? 1.18 : 1.12));
         b.iconImg.setDisplaySize(iconSize, iconSize).setVisible(true);
         b.lastIconId = iconId;
       }

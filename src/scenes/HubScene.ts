@@ -333,13 +333,25 @@ export class HubScene extends Phaser.Scene {
     // ------------------------------------------------------------------
     // LEFT: Shared Dual-Faction Plinth + Live Idle Battle Sprites
     // ------------------------------------------------------------------
-    const stageGfx = this.add.graphics();
-    drawSharedDualPedestal(stageGfx, -358, 168, 226, leadEntry.themeColor, subEntry.themeColor);
-    stageGfx.lineStyle(1.4, leadEntry.themeColor, 0.24);
-    stageGfx.strokeCircle(-458, 10, 118);
-    stageGfx.lineStyle(1.4, subEntry.themeColor, 0.24);
-    stageGfx.strokeCircle(-258, 10, 118);
-    this.bodyLayer.add(stageGfx);
+    if (this.textures.exists('ui_dual_pedestal')) {
+      const pedestalImg = this.add
+        .image(-358, 174, 'ui_dual_pedestal')
+        .setDisplaySize(506, 198)
+        .setAlpha(0.95);
+      this.tweens.add({
+        targets: pedestalImg,
+        alpha: { from: 0.88, to: 1.0 },
+        duration: 1900,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+      this.bodyLayer.add(pedestalImg);
+    } else {
+      const stageGfx = this.add.graphics();
+      drawSharedDualPedestal(stageGfx, -358, 168, 226, leadEntry.themeColor, subEntry.themeColor);
+      this.bodyLayer.add(stageGfx);
+    }
 
     const showcaseDefs = [
       { entry: leadEntry, x: -458, isLead: true },
@@ -364,61 +376,77 @@ export class HubScene extends Phaser.Scene {
       }
     }
 
-    // Winged 1P / 2P role badges flanking circular swap medallion
+    // Winged 1P / 2P role plaques flanking circular swap medallion
     const badges = [
-      { cx: -476, title: `1P 主手 · ${leadEntry.name}`, color: leadEntry.themeColor },
-      { cx: -240, title: `2P 副手 · ${subEntry.name}`, color: subEntry.themeColor },
+      { cx: -478, title: `1P 主手 · ${leadEntry.name}`, tint: 0xffffff, color: leadEntry.themeColor },
+      { cx: -238, title: `2P 副手 · ${subEntry.name}`, tint: 0xffa8ba, color: subEntry.themeColor },
     ];
     for (const b of badges) {
-      const bg = this.add.graphics();
-      drawChamferedRect(bg, b.cx, 216, 172, 38, 10, 0x0b1426, 0.92, b.color, 0.92, 1.8);
-      bg.lineStyle(1.2, FUSION_COLORS.gold, 0.45);
-      bg.lineBetween(b.cx - 88, 216, b.cx - 98, 216);
-      bg.lineBetween(b.cx + 88, 216, b.cx + 98, 216);
-      bg.fillStyle(b.color, 0.96);
-      bg.fillPoints(
-        [
-          new Phaser.Geom.Point(b.cx - 86, 212),
-          new Phaser.Geom.Point(b.cx - 81, 216),
-          new Phaser.Geom.Point(b.cx - 86, 220),
-          new Phaser.Geom.Point(b.cx - 91, 216),
-        ],
-        true
-      );
-      const txt = this.add
-        .text(b.cx + 4, 216, b.title, {
-          fontFamily: FONT_TITLE,
-          fontSize: '15px',
-          fontStyle: 'bold',
-          color: '#f8fafc',
-        })
-        .setOrigin(0.5);
-      this.bodyLayer.add([bg, txt]);
+      if (this.textures.exists('ui_frame_plaque')) {
+        const plaqueImg = this.add
+          .image(b.cx, 218, 'ui_frame_plaque')
+          .setDisplaySize(196, 48)
+          .setTint(b.tint);
+        const txt = this.add
+          .text(b.cx, 218, b.title, {
+            fontFamily: FONT_TITLE,
+            fontSize: '15px',
+            fontStyle: 'bold',
+            color: '#f8fafc',
+            stroke: '#06101f',
+            strokeThickness: 3,
+          })
+          .setOrigin(0.5);
+        this.bodyLayer.add([plaqueImg, txt]);
+      } else {
+        const bg = this.add.graphics();
+        drawChamferedRect(bg, b.cx, 216, 172, 38, 10, 0x0b1426, 0.92, b.color, 0.92, 1.8);
+        const txt = this.add
+          .text(b.cx + 4, 216, b.title, {
+            fontFamily: FONT_TITLE,
+            fontSize: '15px',
+            fontStyle: 'bold',
+            color: '#f8fafc',
+          })
+          .setOrigin(0.5);
+        this.bodyLayer.add([bg, txt]);
+      }
     }
 
-    const swapRing = this.add
-      .circle(-358, 216, 21, 0x102033, 0.96)
-      .setStrokeStyle(2.2, FUSION_COLORS.cyan, 0.95)
-      .setInteractive({ useHandCursor: true });
-    const swapInner = this.add
-      .circle(-358, 216, 17, 0x000000, 0)
-      .setStrokeStyle(1, FUSION_COLORS.gold, 0.65);
+    const swapBg = this.textures.exists('ui_frame_skill_btn')
+      ? this.add
+          .image(-358, 218, 'ui_frame_skill_btn')
+          .setDisplaySize(50, 50)
+          .setInteractive({ useHandCursor: true })
+      : this.add
+          .circle(-358, 218, 21, 0x102033, 0.96)
+          .setStrokeStyle(2.2, FUSION_COLORS.cyan, 0.95)
+          .setInteractive({ useHandCursor: true });
     const swapLabel = this.add
-      .text(-358, 216, '⇄', {
+      .text(-358, 218, '⇄', {
         fontFamily: FONT_DISPLAY,
         fontSize: '19px',
         fontStyle: 'bold',
-        color: '#67e8f9',
+        color: '#99f6e4',
       })
       .setOrigin(0.5);
-    swapRing.on('pointerover', () => swapRing.setFillStyle(0x1b3452, 1));
-    swapRing.on('pointerout', () => swapRing.setFillStyle(0x102033, 0.96));
-    swapRing.on('pointerdown', () => {
+    swapBg.on('pointerover', () => {
+      swapBg.setScale(swapBg.scaleX * 1.07);
+      if ('setTint' in swapBg) (swapBg as Phaser.GameObjects.Image).setTint(0xe0f2fe);
+    });
+    swapBg.on('pointerout', () => {
+      if (this.textures.exists('ui_frame_skill_btn')) {
+        (swapBg as Phaser.GameObjects.Image).setDisplaySize(50, 50).clearTint();
+      } else {
+        swapBg.setScale(1);
+      }
+    });
+    swapBg.on('pointerdown', () => {
       gameState.swapPartyOrder();
       this.inspectedCharId = gameState.party[0];
       this.renderBody();
     });
-    this.bodyLayer.add([swapRing, swapInner, swapLabel]);
+    this.bodyLayer.add([swapBg, swapLabel]);
 
     // Winged duo synergy banner
     const synergyBg = this.add.graphics();
@@ -530,26 +558,55 @@ export class HubScene extends Phaser.Scene {
           );
         }
 
-        const borderColor = isInspected
-          ? FUSION_COLORS.goldBright
-          : partyIdx >= 0
-            ? entry.themeColor
-            : 0x334155;
-        const cardFrameGfx = this.add.graphics();
-        drawChamferedRect(
-          cardFrameGfx,
-          cx,
-          rowY,
-          cardW,
-          cardH,
-          10,
-          undefined,
-          0,
-          borderColor,
-          isInspected || partyIdx >= 0 ? 0.96 : 0.72,
-          isInspected ? 2.6 : 1.6
-        );
-        this.bodyLayer.add(cardFrameGfx);
+        const frameTexKey =
+          entry.faction === 'WuWa' ? 'ui_frame_card_wuwa' : 'ui_frame_card_hsr';
+        if (this.textures.exists(frameTexKey)) {
+          const frameImg = this.add
+            .image(cx, rowY, frameTexKey)
+            .setDisplaySize(cardW + 6, cardH + 6)
+            .setAlpha(entry.playable || entry.previewOnly ? 1 : 0.52);
+          if (isInspected) {
+            frameImg.setTint(0xfff3c4);
+            const selGlow = this.add.graphics();
+            drawChamferedRect(
+              selGlow,
+              cx,
+              rowY,
+              cardW + 6,
+              cardH + 6,
+              8,
+              undefined,
+              0,
+              FUSION_COLORS.goldBright,
+              0.92,
+              2.2
+            );
+            this.bodyLayer.add([frameImg, selGlow]);
+          } else {
+            this.bodyLayer.add(frameImg);
+          }
+        } else {
+          const borderColor = isInspected
+            ? FUSION_COLORS.goldBright
+            : partyIdx >= 0
+              ? entry.themeColor
+              : 0x334155;
+          const cardFrameGfx = this.add.graphics();
+          drawChamferedRect(
+            cardFrameGfx,
+            cx,
+            rowY,
+            cardW,
+            cardH,
+            10,
+            undefined,
+            0,
+            borderColor,
+            isInspected || partyIdx >= 0 ? 0.96 : 0.72,
+            isInspected ? 2.6 : 1.6
+          );
+          this.bodyLayer.add(cardFrameGfx);
+        }
 
         const nameTxt = this.add
           .text(cx, rowY + 76, entry.name, {

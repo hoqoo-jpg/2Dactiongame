@@ -74,6 +74,21 @@ export class PreloadScene extends Phaser.Scene {
     this.load.image('ui_loot_crystal', 'assets/ui/loot_crystal.png');
     this.load.image('ui_loot_vial', 'assets/ui/loot_vial.png');
 
+    // Load painterly UI frames & skill icon atlas (Pack B1)
+    this.load.image('ui_frame_card_wuwa', 'assets/ui/frames/card_frame_wuwa.png');
+    this.load.image('ui_frame_card_hsr', 'assets/ui/frames/card_frame_hsr.png');
+    this.load.image('ui_frame_btn_gold', 'assets/ui/frames/btn_primary_gold.png');
+    this.load.image('ui_frame_plaque', 'assets/ui/frames/plaque_nameplate.png');
+    this.load.image('ui_frame_avatar_ring', 'assets/ui/frames/avatar_ring.png');
+    this.load.image('ui_frame_skill_btn', 'assets/ui/frames/skill_btn_frame.png');
+    this.load.image('ui_frame_ult_btn', 'assets/ui/frames/ult_btn_frame.png');
+    this.load.image('ui_dual_pedestal', 'assets/ui/frames/dual_pedestal.png');
+    this.load.atlas(
+      'skill_icons_atlas',
+      'assets/ui/skill_icons_atlas.png',
+      'assets/ui/skill_icons_atlas.json'
+    );
+
     // Load Stage 1 Mengzhou 7-layer parallax scene assets
     this.load.image('stage1_sky_peaks', 'assets/parallax/stage1/sky_peaks.jpg');
     this.load.image('stage1_xuanfang_city', 'assets/parallax/stage1/xuanfang_city.png');
