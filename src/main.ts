@@ -18,6 +18,8 @@ const config: Phaser.Types.Core.GameConfig = {
   render: {
     antialias: true,
     antialiasGL: true,
+    mipmapFilter: 'LINEAR_MIPMAP_LINEAR',
+    powerPreference: 'high-performance',
   },
   scale: {
     mode: Phaser.Scale.EXPAND,

@@ -57,6 +57,7 @@ export class Stage1MengzhouMap {
   private bambooRight: Phaser.GameObjects.Image | null = null;
   private vignetteOverlay: Phaser.GameObjects.Image | null = null;
   private readonly motes: AmbientMote[] = [];
+  private pillarRedrawAccumMs = 99;
 
   constructor(scene: Phaser.Scene, groundY: number, worldWidth = 2400) {
     this.scene = scene;
@@ -236,6 +237,7 @@ export class Stage1MengzhouMap {
       { x: 1540, y: this.groundY - 220 },
       { x: 1790, y: this.groundY - 255 },
     ];
+    const usePaintedLantern = this.scene.textures.exists('stage1_sky_lantern');
     lanternPositions.forEach((lp, idx) => {
       const container = this.track(
         this.scene.add
@@ -243,18 +245,26 @@ export class Stage1MengzhouMap {
           .setScrollFactor(0.45)
           .setDepth(-15)
       );
-      const halo = this.scene.add.circle(0, 0, 14, 0xfb923c, 0.22).setBlendMode(Phaser.BlendModes.ADD);
-      const body = this.scene.add.graphics();
-      body.fillStyle(0xdc2626, 0.9);
-      body.fillRoundedRect(-5, -8, 10, 14, 3);
-      body.fillStyle(0xfef08a, 0.95);
-      body.fillRect(-2.5, -5, 5, 7);
-      body.lineStyle(1.4, 0xfacc15, 0.9);
-      body.lineBetween(-6, -8, 6, -8);
-      body.lineBetween(-4, 6, 4, 6);
-      body.lineStyle(1, 0xfef08a, 0.7);
-      body.lineBetween(0, 6, 0, 13);
-      container.add([halo, body]);
+      const halo = this.scene.add.circle(0, 0, 16, 0xfb923c, 0.2).setBlendMode(Phaser.BlendModes.ADD);
+      if (usePaintedLantern) {
+        const img = this.scene.add
+          .image(0, 0, 'stage1_sky_lantern')
+          .setScale(0.22 + (idx % 3) * 0.03)
+          .setAlpha(0.92);
+        container.add([halo, img]);
+      } else {
+        const body = this.scene.add.graphics();
+        body.fillStyle(0xdc2626, 0.9);
+        body.fillRoundedRect(-5, -8, 10, 14, 3);
+        body.fillStyle(0xfef08a, 0.95);
+        body.fillRect(-2.5, -5, 5, 7);
+        body.lineStyle(1.4, 0xfacc15, 0.9);
+        body.lineBetween(-6, -8, 6, -8);
+        body.lineBetween(-4, 6, 4, 6);
+        body.lineStyle(1, 0xfef08a, 0.7);
+        body.lineBetween(0, 6, 0, 13);
+        container.add([halo, body]);
+      }
 
       this.lanterns.push({
         container,
@@ -283,26 +293,48 @@ export class Stage1MengzhouMap {
       );
     }
 
-    // Engraved Xuanfang Taiji-Bagua stone courtyard medallions (explicit ellipse projection)
-    this.medallionGfx = this.track(this.scene.add.graphics().setDepth(-5));
+    // Engraved Xuanfang Taiji-Bagua stone courtyard medallions
     const centers = [480, 1200, 1920];
-    for (const cx of centers) {
-      const cy = this.groundY + 12;
-      this.medallionGfx.lineStyle(2.2, 0x2dd4bf, 0.28);
-      this.medallionGfx.strokeEllipse(cx, cy, 132 * 2, 132 * 0.56);
-      this.medallionGfx.lineStyle(1.8, 0xfacc15, 0.24);
-      this.medallionGfx.strokeEllipse(cx, cy, 108 * 2, 108 * 0.56);
-      this.medallionGfx.lineStyle(1.3, 0x5eead4, 0.22);
-      this.medallionGfx.strokeEllipse(cx, cy, 62 * 2, 62 * 0.56);
+    if (this.scene.textures.exists('stage1_bagua_medallion')) {
+      for (const cx of centers) {
+        this.track(
+          this.scene.add
+            .image(cx, this.groundY + 14, 'stage1_bagua_medallion')
+            .setDisplaySize(296, 132)
+            .setAlpha(0.86)
+            .setDepth(-5)
+        );
+      }
+    } else {
+      this.medallionGfx = this.track(this.scene.add.graphics().setDepth(-5));
+      for (const cx of centers) {
+        const cy = this.groundY + 12;
+        this.medallionGfx.lineStyle(2.2, 0x2dd4bf, 0.28);
+        this.medallionGfx.strokeEllipse(cx, cy, 132 * 2, 132 * 0.56);
+        this.medallionGfx.lineStyle(1.8, 0xfacc15, 0.24);
+        this.medallionGfx.strokeEllipse(cx, cy, 108 * 2, 108 * 0.56);
+        this.medallionGfx.lineStyle(1.3, 0x5eead4, 0.22);
+        this.medallionGfx.strokeEllipse(cx, cy, 62 * 2, 62 * 0.56);
+      }
+    }
 
-      for (let i = 0; i < 8; i++) {
-        const ang = (Math.PI * 2 * i) / 8 + Math.PI / 8;
-        this.medallionGfx.lineStyle(1.6, 0xfacc15, 0.22);
-        this.medallionGfx.lineBetween(
-          cx + Math.cos(ang) * 62,
-          cy + Math.sin(ang) * 62 * 0.28,
-          cx + Math.cos(ang) * 108,
-          cy + Math.sin(ang) * 108 * 0.28
+    // Carved Mengzhou stone terrace lanterns lining the courtyard balustrade
+    if (this.scene.textures.exists('stage1_stone_lantern')) {
+      const stoneXs = [180, 700, 1200, 1700, 2220];
+      for (const sx of stoneXs) {
+        this.track(
+          this.scene.add
+            .circle(sx, this.groundY - 96, 26, 0xfef08a, 0.16)
+            .setBlendMode(Phaser.BlendModes.ADD)
+            .setDepth(-5)
+        );
+        this.track(
+          this.scene.add
+            .image(sx, this.groundY - 40, 'stage1_stone_lantern')
+            .setOrigin(0.5, 1)
+            .setScale(0.46)
+            .setAlpha(0.92)
+            .setDepth(-5)
         );
       }
     }
@@ -345,6 +377,30 @@ export class Stage1MengzhouMap {
   private buildForegroundBamboo(): void {
     const viewW = this.scene.scale.width;
     const viewH = this.scene.scale.height;
+
+    const useSakura = this.scene.textures.exists('stage1_fg_sakura_left');
+    if (useSakura) {
+      this.bambooLeft = this.track(
+        this.scene.add
+          .image(-16, viewH + 14, 'stage1_fg_sakura_left')
+          .setOrigin(0, 1)
+          .setScrollFactor(0)
+          .setScale(0.76)
+          .setAlpha(0.84)
+          .setDepth(34)
+      );
+      this.bambooRight = this.track(
+        this.scene.add
+          .image(viewW + 16, viewH + 14, 'stage1_fg_sakura_left')
+          .setOrigin(1, 1)
+          .setFlipX(true)
+          .setScrollFactor(0)
+          .setScale(0.74)
+          .setAlpha(0.82)
+          .setDepth(34)
+      );
+      return;
+    }
 
     if (this.scene.textures.exists('stage1_fg_bamboo_left')) {
       this.bambooLeft = this.track(
@@ -416,27 +472,37 @@ export class Stage1MengzhouMap {
       );
     }
 
-    // Drifting golden & jade light motes
+    // Drifting golden, jade, and pale-pink sakura petals/motes
     const moteSpanW = Math.max(1280, viewW);
     const moteSpanH = Math.max(720, viewH);
     for (let i = 0; i < 24; i++) {
       const bx = Phaser.Math.Between(0, moteSpanW);
       const by = Phaser.Math.Between(40, moteSpanH - 40);
-      const isGold = i % 3 !== 0;
-      const baseAlpha = Phaser.Math.FloatBetween(0.24, 0.52);
+      const isSakura = i % 3 === 0;
+      const isGold = i % 3 === 1;
+      const baseAlpha = isSakura
+        ? Phaser.Math.FloatBetween(0.45, 0.72)
+        : Phaser.Math.FloatBetween(0.24, 0.52);
       const dot = this.track(
         this.scene.add
-          .circle(bx, by, Phaser.Math.FloatBetween(1.6, 3.2), isGold ? 0xfef08a : 0x5eead4, baseAlpha)
+          .circle(
+            bx,
+            by,
+            isSakura ? Phaser.Math.FloatBetween(2.4, 3.8) : Phaser.Math.FloatBetween(1.6, 3.0),
+            isSakura ? 0xffd1e3 : isGold ? 0xfef08a : 0x5eead4,
+            baseAlpha
+          )
           .setScrollFactor(0)
-          .setBlendMode(Phaser.BlendModes.ADD)
+          .setBlendMode(isSakura ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD)
           .setDepth(37)
       );
+      if (isSakura) dot.setScale(1.4, 0.72);
       this.motes.push({
         dot,
         baseX: bx,
         baseY: by,
-        driftX: Phaser.Math.FloatBetween(-10, 14),
-        driftY: Phaser.Math.FloatBetween(-22, -10),
+        driftX: isSakura ? Phaser.Math.FloatBetween(-24, -10) : Phaser.Math.FloatBetween(-10, 14),
+        driftY: isSakura ? Phaser.Math.FloatBetween(14, 28) : Phaser.Math.FloatBetween(-22, -10),
         phase: Math.random() * Math.PI * 2,
         baseAlpha,
       });
@@ -487,6 +553,10 @@ export class Stage1MengzhouMap {
     }
 
     // 5. Animate & check 巡霄環上升氣流柱 (airborne/jumping only, 1200ms cooldown)
+    this.pillarRedrawAccumMs += delta;
+    const shouldRedrawPillars = this.pillarRedrawAccumMs >= 33;
+    if (shouldRedrawPillars) this.pillarRedrawAccumMs = 0;
+
     for (const p of this.pillars) {
       p.boostFlashTimer = Math.max(0, p.boostFlashTimer - delta);
       const dx = Math.abs(playerX - p.x);
@@ -500,9 +570,13 @@ export class Stage1MengzhouMap {
         p.boostFlashTimer = 340;
         playerBody.setVelocityY(-690);
         this.spawnUpdraftBurst(p.x, playerBottomY);
+        this.redrawUpdraftPillar(p, now, false);
+        continue;
       }
 
-      this.redrawUpdraftPillar(p, now, ready);
+      if (shouldRedrawPillars) {
+        this.redrawUpdraftPillar(p, now, ready);
+      }
     }
 
     // 6. Update dynamic L2 player ground contact shadow
@@ -528,8 +602,11 @@ export class Stage1MengzhouMap {
     for (const m of this.motes) {
       m.baseX += m.driftX * dt;
       m.baseY += m.driftY * dt;
-      if (m.baseY < 10) {
+      if (m.baseY < 10 && m.driftY < 0) {
         m.baseY = viewH - 20;
+        m.baseX = Phaser.Math.Between(0, viewW);
+      } else if (m.baseY > viewH + 12 && m.driftY > 0) {
+        m.baseY = -10;
         m.baseX = Phaser.Math.Between(0, viewW);
       }
       if (m.baseX < -10) m.baseX = viewW + 10;
