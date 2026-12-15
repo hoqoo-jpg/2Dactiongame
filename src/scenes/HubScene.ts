@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { gameState } from '../core/GameState';
+import { uiSound } from '../core/SoundManager';
 import {
   MANUAL_BASIC_ITEMS,
   MANUAL_ENEMY_ITEMS,
@@ -40,6 +41,7 @@ export class HubScene extends Phaser.Scene {
   private activeTab: HubTab = 'roster';
   private inspectedCharId: RosterCharacterId = 'qingxiao';
   private embeddedManualTab: EmbeddedManualTab = 'basics';
+  private launching = false;
 
   private tabItems: Array<{ id: HubTab; x: number; w: number; text: Phaser.GameObjects.Text }> = [];
   private tabIndicatorGfx!: Phaser.GameObjects.Graphics;
@@ -53,6 +55,8 @@ export class HubScene extends Phaser.Scene {
     const { width, height } = this.scale;
     this.activeTab = 'roster';
     this.inspectedCharId = gameState.party[0];
+    this.launching = false;
+    this.cameras.main.fadeIn(260, 4, 8, 18);
 
     if (this.textures.exists('ui_bg_hub_cosmos')) {
       this.backdropImg = this.add.image(width / 2, height / 2, 'ui_bg_hub_cosmos').setDepth(-5);
@@ -74,6 +78,21 @@ export class HubScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off('resize', onResize);
       this.manualModal.destroy();
+    });
+  }
+
+  private launchBattle(stageId: string): void {
+    if (this.launching) return;
+    this.launching = true;
+    gameState.selectedStageId = stageId;
+    uiSound.unlock();
+    uiSound.playSortieLaunch();
+    this.cameras.main.flash(130, 220, 245, 235);
+    this.cameras.main.fadeOut(260, 4, 8, 18);
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      setTimeout(() => {
+        this.scene.start('BattleScene', { stageId });
+      }, 0);
     });
   }
 
@@ -235,6 +254,8 @@ export class HubScene extends Phaser.Scene {
         .setInteractive({ useHandCursor: true });
       zone.on('pointerdown', () => {
         if (this.activeTab === spec.id) return;
+        uiSound.unlock();
+        uiSound.playUiTap();
         this.activeTab = spec.id;
         this.refreshTabs();
         this.renderBody();
@@ -252,17 +273,35 @@ export class HubScene extends Phaser.Scene {
 
     // Top-right 3 sleek white minimalist icon buttons (Manual/Gear, Prep/Star, Return to Title)
     const iconBtns: Array<{ x: number; kind: 'gear' | 'mail' | 'return'; onClick: () => void }> = [
-      { x: 468, kind: 'gear', onClick: () => this.manualModal.open('basics') },
+      {
+        x: 468,
+        kind: 'gear',
+        onClick: () => {
+          uiSound.unlock();
+          uiSound.playUiTap();
+          this.manualModal.open('basics');
+        },
+      },
       {
         x: 528,
         kind: 'mail',
         onClick: () => {
+          uiSound.unlock();
+          uiSound.playUiTap();
           this.activeTab = 'prep';
           this.refreshTabs();
           this.renderBody();
         },
       },
-      { x: 588, kind: 'return', onClick: () => this.scene.start('TitleScene') },
+      {
+        x: 588,
+        kind: 'return',
+        onClick: () => {
+          uiSound.unlock();
+          uiSound.playUiTap();
+          this.scene.start('TitleScene');
+        },
+      },
     ];
     for (const ib of iconBtns) {
       const ig = this.add.graphics();
@@ -565,6 +604,8 @@ export class HubScene extends Phaser.Scene {
       }
     });
     swapBg.on('pointerdown', () => {
+      uiSound.unlock();
+      uiSound.playUiTap();
       gameState.swapPartyOrder();
       this.inspectedCharId = gameState.party[0];
       this.renderBody();
@@ -763,6 +804,8 @@ export class HubScene extends Phaser.Scene {
           .zone(cx, rowY, cardW, cardH)
           .setInteractive({ useHandCursor: true });
         zone.on('pointerdown', () => {
+          uiSound.unlock();
+          uiSound.playUiTap();
           this.inspectedCharId = entry.id;
           if ((PLAYABLE_CHARACTER_IDS as readonly string[]).includes(entry.id)) {
             gameState.setPartyLead(entry.id as (typeof PLAYABLE_CHARACTER_IDS)[number]);
@@ -833,7 +876,11 @@ export class HubScene extends Phaser.Scene {
         .setOrigin(0.5);
       ring.on('pointerover', () => ring.setFillStyle(0x162744, 0.98));
       ring.on('pointerout', () => ring.setFillStyle(0x0c1528, 0.92));
-      ring.on('pointerdown', () => this.manualModal.open('party'));
+      ring.on('pointerdown', () => {
+        uiSound.unlock();
+        uiSound.playUiTap();
+        this.manualModal.open('party');
+      });
       this.bodyLayer.add([ring, inner, lbl]);
     }
 
@@ -846,7 +893,7 @@ export class HubScene extends Phaser.Scene {
       titleFont: FONT_TITLE,
       fontSize: '22px',
       onClick: () => {
-        this.scene.start('BattleScene', { stageId: gameState.selectedStageId });
+        this.launchBattle(gameState.selectedStageId);
       },
     });
 
@@ -858,7 +905,11 @@ export class HubScene extends Phaser.Scene {
       textColor: '#0f172a',
       titleFont: FONT_TITLE,
       fontSize: '17px',
-      onClick: () => this.manualModal.open('party'),
+      onClick: () => {
+        uiSound.unlock();
+        uiSound.playUiTap();
+        this.manualModal.open('party');
+      },
     });
 
     this.bodyLayer.add([launchBtn.container, manualBtn.container]);
@@ -962,8 +1013,7 @@ export class HubScene extends Phaser.Scene {
           titleFont: FONT_TITLE,
           fontSize: '17px',
           onClick: () => {
-            gameState.selectedStageId = stage.id;
-            this.scene.start('BattleScene', { stageId: stage.id });
+            this.launchBattle(stage.id);
           },
         });
         this.bodyLayer.add(goBtn.container);

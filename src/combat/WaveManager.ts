@@ -20,10 +20,10 @@ export const WHITEBOX_WAVES: readonly WaveDefinition[] = [
     subtitle: '4 隻夢州「解形煞」雙刃機傀左右包夾，檢定清群與走位',
     tip: '火花彈跳煙火與清宵橫斬皆可高效清雜，留意背後突進預警',
     spawns: [
-      { archetype: 'swarm', offsetX: -280 },
-      { archetype: 'swarm', offsetX: -140 },
-      { archetype: 'swarm', offsetX: 165 },
-      { archetype: 'swarm', offsetX: 300 },
+      { archetype: 'swarm', offsetX: -360 },
+      { archetype: 'swarm', offsetX: -225 },
+      { archetype: 'swarm', offsetX: 235 },
+      { archetype: 'swarm', offsetX: 380 },
     ],
   },
   {
@@ -86,9 +86,20 @@ export interface WaveManagerCallbacks {
     projY: number,
     radius: number
   ) => boolean;
-  onRegisterGroundCollider: (sprite: Phaser.Physics.Arcade.Sprite) => void;
+  onRegisterGroundCollider: (collider: Phaser.GameObjects.GameObject) => void;
   onWaveAnnounced: (waveIndex: number, def: WaveDefinition) => void;
+  onWaveCleared?: (waveIndex: number, isBossWave: boolean) => void;
   onParryTelegraph?: (x: number, y: number) => void;
+  onSlashVfx?: (
+    x: number,
+    y: number,
+    dirX: 1 | -1,
+    radius: number,
+    color: number,
+    tiltDeg?: number
+  ) => void;
+  onDefeatVfx?: (x: number, y: number, color: number, isBoss: boolean) => void;
+  onMaterialize?: (x: number, y: number, color: number, isAerial: boolean) => void;
   onBossSpawned?: (boss: EnemyUnit, def: WaveDefinition) => void;
   onBossDefeated?: (boss: EnemyUnit) => void;
   onAllWavesCleared?: () => void;
@@ -157,20 +168,38 @@ export class WaveManager {
         this.handleAllyHeal(sx, sy, healHp, healTough);
       },
       onDied: () => {
-        const defeatedBoss = this.units.find((u) => u.isBoss() && !u.isAlive());
+        const defeatedBoss = this.units.find((u) => u.isBoss() && u.state === 'dead');
         if (defeatedBoss) {
           this.callbacks.onBossDefeated?.(defeatedBoss);
         }
+        const remainingOrPending = this.units.some((u) => u.state !== 'dead' && u.hp > 0);
         if (
           this.units.length > 0 &&
-          this.getAliveEnemies().length === 0 &&
+          !remainingOrPending &&
           this.autoAdvanceTimer <= 0
         ) {
+          this.callbacks.onWaveCleared?.(this.currentWaveIdx + 1, Boolean(defeatedBoss));
           this.autoAdvanceTimer = defeatedBoss ? 2200 : 1750;
         }
       },
       onParryTelegraph: (px: number, py: number) => {
         this.callbacks.onParryTelegraph?.(px, py);
+      },
+      onSlashVfx: (
+        x: number,
+        y: number,
+        dirX: 1 | -1,
+        radius: number,
+        color: number,
+        tiltDeg?: number
+      ) => {
+        this.callbacks.onSlashVfx?.(x, y, dirX, radius, color, tiltDeg);
+      },
+      onDefeatVfx: (x: number, y: number, color: number, isBoss: boolean) => {
+        this.callbacks.onDefeatVfx?.(x, y, color, isBoss);
+      },
+      onMaterialize: (x: number, y: number, color: number, isAerial: boolean) => {
+        this.callbacks.onMaterialize?.(x, y, color, isAerial);
       },
     };
   }
@@ -186,25 +215,27 @@ export class WaveManager {
     const safeAnchor = Phaser.Math.Clamp(anchorX, 340, 1840);
     let spawnedBoss: EnemyUnit | null = null;
 
-    for (const spawn of def.spawns) {
+    def.spawns.forEach((spawn, i) => {
       const spawnX = Phaser.Math.Clamp(safeAnchor + spawn.offsetX, 75, 2325);
+      const spawnDelayMs = def.isBossWave ? 0 : i * 95;
       const unit = new EnemyUnit(
         this.scene,
         spawn.archetype,
         spawnX,
         this.groundY,
         this.createUnitCallbacks(),
-        spawn.hoverAltitude
+        spawn.hoverAltitude,
+        spawnDelayMs
       );
 
       if (!unit.isAerial) {
-        this.callbacks.onRegisterGroundCollider(unit.sprite);
+        this.callbacks.onRegisterGroundCollider(unit.collider);
       }
       if (unit.isBoss()) {
         spawnedBoss = unit;
       }
       this.units.push(unit);
-    }
+    });
 
     this.callbacks.onWaveAnnounced(idx + 1, def);
     if (spawnedBoss && def.isBossWave) {
@@ -230,7 +261,7 @@ export class WaveManager {
       this.createUnitCallbacks()
     );
     if (!unit.isAerial) {
-      this.callbacks.onRegisterGroundCollider(unit.sprite);
+      this.callbacks.onRegisterGroundCollider(unit.collider);
     }
     this.autoAdvanceTimer = 0;
     this.units.push(unit);

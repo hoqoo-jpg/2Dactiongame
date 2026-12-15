@@ -24,6 +24,7 @@ export class BossIntroCinematic {
   private active = true;
   private readonly timers: Phaser.Time.TimerEvent[] = [];
   private readonly uiObjects: Phaser.GameObjects.GameObject[] = [];
+  private readonly dropProxy = { offsetY: -380, alpha: 0.15 };
   private topBar!: Phaser.GameObjects.Rectangle;
   private bottomBar!: Phaser.GameObjects.Rectangle;
   private topTrim!: Phaser.GameObjects.Rectangle;
@@ -39,6 +40,7 @@ export class BossIntroCinematic {
     this.scene = scene;
     this.boss = boss;
     this.opts = opts;
+    this.boss.snapToGround();
     this.targetY = boss.sprite.y;
 
     this.onSkipPointer = () => this.finish(true);
@@ -187,30 +189,34 @@ export class BossIntroCinematic {
       })
     );
 
-    // Beat 1 (0.00–0.85s): Boss sky drop + camera zoomTo(1.18)
-    this.boss.body.setAllowGravity(false);
-    this.boss.body.setVelocity(0, 0);
-    this.boss.sprite.setY(this.targetY - 380);
-    this.boss.sprite.setAlpha(0.15);
+    // Beat 1 (0.00–0.85s): Boss sky drop via visual intro offset (collider remains parked on groundY)
+    this.dropProxy.offsetY = -380;
+    this.dropProxy.alpha = 0.15;
+    this.boss.setIntroState(true, this.dropProxy.offsetY, this.dropProxy.alpha);
 
     cam.pan(this.boss.sprite.x, this.targetY - 40, 760, 'Sine.easeInOut', true);
     cam.zoomTo(1.18, 760, 'Sine.easeInOut', true);
 
     this.scene.tweens.add({
-      targets: this.boss.sprite,
-      y: this.targetY,
+      targets: this.dropProxy,
+      offsetY: 0,
       alpha: 1,
       duration: 780,
       ease: 'Expo.easeIn',
+      onUpdate: () => {
+        if (!this.active) return;
+        this.boss.setIntroState(true, this.dropProxy.offsetY, this.dropProxy.alpha);
+      },
     });
 
-    // Beat 2 (0.85s): Landing shockwave + shake + tactical nameplate reveal
+    // Beat 2 (0.85s): Landing shockwave + squash + shake + tactical nameplate reveal
     this.timers.push(
       this.scene.time.delayedCall(820, () => {
         if (!this.active) return;
-        this.boss.body.setAllowGravity(true);
+        this.boss.setIntroState(true, 0, 1);
+        this.boss.triggerSquash(-0.14);
         cam.shake(260, 0.014);
-        this.spawnLandingShockwave(this.boss.sprite.x, this.targetY + this.boss.config.height * 0.44);
+        this.spawnLandingShockwave(this.boss.sprite.x, this.boss.body.bottom - 2);
 
         this.cardContainer.setScale(0.94);
         this.scene.tweens.add({
@@ -287,11 +293,10 @@ export class BossIntroCinematic {
     }
     this.timers.length = 0;
 
+    this.scene.tweens.killTweensOf(this.dropProxy);
     if (this.boss.sprite.active) {
-      this.scene.tweens.killTweensOf(this.boss.sprite);
-      this.boss.sprite.setY(this.targetY);
-      this.boss.sprite.setAlpha(1);
-      this.boss.body.setAllowGravity(true);
+      this.boss.setIntroState(false, 0, 1);
+      this.boss.snapToGround();
     }
 
     const cam = this.scene.cameras.main;

@@ -128,8 +128,12 @@ export class QingxiaoController implements CharacterController {
     if (now < this.gentleHoverUntil) return 0.0;
     if (onFloor) return 1.0;
     const air = ctx.config.airPhysics;
-    if (now < this.spiritActiveUntil) return air.immortalGravityScale;
-    if (now < ctx.lowGravityUntil) return air.airAttackGravityScale;
+    const vy = ctx.playerBody.velocity.y;
+    // Never apply floaty low-gravity while strongly ascending (prevents balloon jumps & updraft overshoot)
+    if (now < ctx.lowGravityUntil && vy >= -80) return air.airAttackGravityScale;
+    if (now < this.spiritActiveUntil) {
+      return vy < -80 ? air.airGravityScale : air.immortalGravityScale;
+    }
     return air.airGravityScale;
   }
 
@@ -318,6 +322,7 @@ export class QingxiaoController implements CharacterController {
             atMs: 360,
             label: 'air3_end',
             run: () => {
+              if (!ctx.isDashing) ctx.playerBody.setVelocityX(ctx.playerBody.velocity.x * 0.3);
               ctx.setAttacking(false);
               this.activeSkill1Timeline = null;
             },
@@ -416,6 +421,7 @@ export class QingxiaoController implements CharacterController {
             atMs: 285,
             label: 'lingxiao_cancel_window',
             run: () => {
+              if (!ctx.isDashing) ctx.playerBody.setVelocityX(ctx.playerBody.velocity.x * 0.3);
               ctx.setAttackCancelable(true);
               ctx.cameraZoomTo(1.0, 180, 'Cubic.easeInOut');
             },
@@ -1061,13 +1067,14 @@ export class QingxiaoController implements CharacterController {
     const isFinisher = step === 4;
 
     if (step === 1) {
-      ctx.playerBody.setVelocityX(ctx.facing * 40);
+      ctx.playerBody.setVelocityX(ctx.facing * 45);
     } else if (step === 2) {
-      ctx.playerBody.setVelocityX(ctx.facing * 260);
+      ctx.playerBody.setVelocityX(ctx.facing * 210);
     } else if (step === 3) {
-      ctx.playerBody.setVelocity(ctx.facing * 160, -160);
+      // Keep Step 3 strictly grounded so Step 4 chains cleanly on floor without drifting airborne
+      ctx.playerBody.setVelocityX(ctx.facing * 150);
     } else {
-      ctx.playerBody.setVelocityX(-ctx.facing * 140);
+      ctx.playerBody.setVelocityX(-ctx.facing * 105);
     }
 
     const animKey = `atk${step}` as HeroAnimKey;
@@ -1087,6 +1094,9 @@ export class QingxiaoController implements CharacterController {
           }
         },
         2: () => {
+          if (!ctx.isDashing) {
+            ctx.playerBody.setVelocityX(ctx.playerBody.velocity.x * 0.25);
+          }
           if (step === 1) {
             this.spawnGuqinStringsVfx(ctx, ctx.playerX + ctx.facing * 52, ctx.playerCenterY - 8);
             ctx.spawnRingVfx(ctx.playerX + ctx.facing * 58, ctx.playerCenterY - 4, 0x5eead4);
@@ -1163,6 +1173,7 @@ export class QingxiaoController implements CharacterController {
         },
       },
       () => {
+        if (!ctx.isDashing) ctx.playerBody.setVelocityX(0);
         ctx.setAttacking(false);
       }
     );
@@ -1174,6 +1185,8 @@ export class QingxiaoController implements CharacterController {
     ctx.autoFaceNearestEnemy();
     ctx.setAttacking(true);
     ctx.setLowGravityUntil(now + 460);
+    const steerX = ctx.inputManager.getMoveX();
+    ctx.playerBody.setVelocityX(steerX !== 0 ? steerX * 135 : ctx.playerBody.velocity.x * 0.25);
     const inImmortal = now < this.spiritActiveUntil;
     const targetFall = inImmortal
       ? Math.round(ctx.config.airPhysics.airAttackFallSpeed * 0.45)
@@ -1240,6 +1253,7 @@ export class QingxiaoController implements CharacterController {
         },
       },
       () => {
+        if (!ctx.isDashing) ctx.playerBody.setVelocityX(ctx.playerBody.velocity.x * 0.25);
         ctx.setAttacking(false);
       }
     );

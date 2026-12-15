@@ -556,6 +556,141 @@ export class ImpactVfxSystem {
     this.sparkEmitter.explode(18, x, y);
   }
 
+  /**
+   * Crisp 3-layer zero-blur crescent blade slash arc (for kinetic enemy & Boss attacks).
+   */
+  public playSlashArc(
+    x: number,
+    y: number,
+    dirX: 1 | -1,
+    radius: number,
+    color: number,
+    coreColor = 0xffffff,
+    tiltDeg = -12
+  ): void {
+    const g = this.acquireGfx(x, y)
+      .setDepth(15)
+      .setScale(0.78)
+      .setAngle(tiltDeg);
+
+    const startA = dirX > 0 ? -0.95 : Math.PI - 0.95;
+    const endA = dirX > 0 ? 0.95 : Math.PI + 0.95;
+
+    // 1) Outer theme crescent ribbon
+    g.lineStyle(12, color, 0.72);
+    g.beginPath();
+    g.arc(0, 0, radius, startA, endA, false);
+    g.strokePath();
+
+    // 2) Mid saturated rim
+    g.lineStyle(5.5, color, 0.96);
+    g.beginPath();
+    g.arc(0, 0, radius + 3, startA + 0.14, endA - 0.14, false);
+    g.strokePath();
+
+    // 3) Inner pure-white razor spine
+    g.lineStyle(2.4, coreColor, 0.98);
+    g.beginPath();
+    g.arc(0, 0, radius + 4.5, startA + 0.24, endA - 0.24, false);
+    g.strokePath();
+
+    this.scene.tweens.add({
+      targets: g,
+      x: x + dirX * 26,
+      scale: 1.18,
+      alpha: 0,
+      duration: 185,
+      ease: 'Cubic.easeOut',
+      onComplete: () => this.releaseGfx(g),
+    });
+
+    this.sparkBaseAngleDeg = dirX > 0 ? 0 : 180;
+    this.sparkSpreadDeg = 46;
+    this.sparkSpeedMin = 190;
+    this.sparkSpeedMax = 430;
+    this.sparkScaleStart = 0.62;
+    this.sparkEmitter.setParticleTint([color, coreColor]);
+    this.sparkEmitter.explode(5, x + dirX * radius * 0.65, y);
+  }
+
+  /**
+   * Ground-projected Mengzhou rune summon rift + light pillar for hero entry & staggered wave spawns.
+   */
+  public playSpawnRift(
+    x: number,
+    groundY: number,
+    accentColor: number,
+    isAerial = false,
+    hoverY?: number
+  ): void {
+    const g = this.acquireGfx(x, groundY - 4)
+      .setDepth(3.6)
+      .setScale(0.45);
+
+    const beamTopY = isAerial && hoverY !== undefined ? hoverY - (groundY - 4) : -125;
+
+    // Outer & inner ground-projected Mengzhou rune ellipses (aspect ~0.29)
+    g.fillStyle(accentColor, 0.16);
+    g.fillEllipse(0, 0, 104, 30);
+    g.lineStyle(2.4, accentColor, 0.92);
+    g.strokeEllipse(0, 0, 104, 30);
+    g.lineStyle(1.6, 0xfef08a, 0.88);
+    g.strokeEllipse(0, 0, 68, 20);
+
+    // Crisp vertical summon light column (zero blur, layered rects)
+    g.fillStyle(accentColor, 0.2);
+    g.fillRect(-16, beamTopY, 32, -beamTopY);
+    g.fillStyle(0xffffff, 0.34);
+    g.fillRect(-4, beamTopY, 8, -beamTopY);
+
+    this.scene.tweens.add({
+      targets: g,
+      scaleX: 1.24,
+      scaleY: 1.08,
+      alpha: 0,
+      duration: 420,
+      ease: 'Cubic.easeOut',
+      onComplete: () => this.releaseGfx(g),
+    });
+
+    const shardY = isAerial && hoverY !== undefined ? hoverY : groundY - 24;
+    this.diamondSpeedMin = 110;
+    this.diamondSpeedMax = 260;
+    this.diamondScaleStart = 0.36;
+    this.diamondEmitter.setParticleTint([accentColor, 0xfef08a, 0xffffff]);
+    this.diamondEmitter.explode(6, x, shardY);
+  }
+
+  /**
+   * Clean shatter burst when an enemy or Boss is defeated.
+   */
+  public playEnemyDefeatBurst(x: number, y: number, accentColor: number, isBoss = false): void {
+    this.playHollowShockwave(x, y, accentColor, isBoss ? 4.2 : 2.5, {
+      segments: 5,
+      durationMs: isBoss ? 360 : 240,
+      depth: 19,
+      shards: isBoss ? 12 : 6,
+    });
+
+    const star = this.acquireImage(x, y, TEX_STAR4)
+      .setDepth(21)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setTint(accentColor)
+      .setScale(isBoss ? 0.82 : 0.48);
+
+    this.scene.tweens.add({
+      targets: star,
+      scale: isBoss ? 2.1 : 1.35,
+      alpha: 0,
+      angle: 35,
+      duration: 210,
+      ease: 'Cubic.easeOut',
+      onComplete: () => this.releaseImage(star),
+    });
+
+    this.playGroundDust(x, y + 12, isBoss ? 12 : 6, isBoss ? 92 : 52, 0xcbd5e1);
+  }
+
   public destroy(): void {
     this.sparkEmitter.destroy();
     this.diamondEmitter.destroy();

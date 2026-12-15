@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { drawCosmicBackdrop } from '../ui/FusionUI';
+import { uiSound } from '../core/SoundManager';
 import { FONT_MONO, FONT_TITLE, FONT_UI } from '../ui/fonts';
 
 interface PetalParticle {
@@ -526,6 +527,9 @@ export class TitleScene extends Phaser.Scene {
   private enterScene(target: 'HubScene' | 'BattleScene'): void {
     if (this.transitioning) return;
     this.transitioning = true;
+    uiSound.unlock();
+    uiSound.playSortieLaunch();
+    this.cameras.main.flash(140, 190, 245, 240);
     this.cameras.main.fadeOut(240, 4, 8, 18);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
       setTimeout(() => {

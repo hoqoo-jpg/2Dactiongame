@@ -94,8 +94,8 @@
     },
     "airPhysics": {
       "airGravityScale": 0.78,
-      "airAttackGravityScale": 0.38,
-      "immortalGravityScale": 0.25,
+      "airAttackGravityScale": 0.48,
+      "immortalGravityScale": 0.72,
       "airAttackFallSpeed": 45,
       "maxFallSpeed": 480
     }

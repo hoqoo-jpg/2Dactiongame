@@ -4,8 +4,26 @@ import { CutinPayload, HudSnapshot, hexToNumber } from '../characters/types';
 import { MobileTestDrawer } from './MobileTestDrawer';
 import { CombatManualModal } from '../ui/CombatManualModal';
 import { FONT_DISPLAY, FONT_MONO, FONT_TITLE, FONT_UI } from '../ui/fonts';
-import { FUSION_COLORS } from '../ui/FusionUI';
+import { FUSION_COLORS, drawChamferedRect } from '../ui/FusionUI';
 import { SkillIconId, ensureSkillIconTexture } from '../ui/SkillIcons';
+
+interface StageIntroPayload {
+  title: string;
+  subtitle: string;
+  accentColor?: number;
+}
+
+interface WaveCardPayload {
+  waveIndex: number;
+  totalWaves: number;
+  title: string;
+  subtitle: string;
+}
+
+interface WaveClearPayload {
+  waveIndex: number;
+  isBossWave: boolean;
+}
 
 interface ActionButtonRef {
   action: ActionName;
@@ -124,6 +142,7 @@ export class HUDScene extends Phaser.Scene {
   private buttons: ActionButtonRef[] = [];
   private lastCombo = 0;
   private activeCutinCleanup: (() => void) | null = null;
+  private activeCeremonyCleanup: (() => void) | null = null;
   private counterArcGfx!: Phaser.GameObjects.Graphics;
   private dashArcGfx!: Phaser.GameObjects.Graphics;
   private customGaugeGfx!: Phaser.GameObjects.Graphics;
@@ -439,6 +458,7 @@ export class HUDScene extends Phaser.Scene {
       .setOrigin(0.5);
     this.wavePillBg.on('pointerdown', () => {
       if (this.manualModal.isOpen()) return;
+      this.forceResetJoystick();
       this.testDrawer.toggle();
     });
 
@@ -453,6 +473,7 @@ export class HUDScene extends Phaser.Scene {
       .setOrigin(0.5);
     this.testBtnBg.on('pointerdown', () => {
       if (this.manualModal.isOpen()) return;
+      this.forceResetJoystick();
       this.testDrawer.toggle();
     });
 
@@ -466,6 +487,7 @@ export class HUDScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
     this.pauseBtnBg.on('pointerdown', () => {
+      this.forceResetJoystick();
       if (this.testDrawer.isOpen()) this.testDrawer.close();
       if (this.scene.isActive('BattleScene')) {
         this.scene.pause('BattleScene');
@@ -508,11 +530,29 @@ export class HUDScene extends Phaser.Scene {
     const onHudCutin = (payload: CutinPayload) => {
       if (this.scene.isActive()) this.showUltCutIn(payload);
     };
+    const onHudStageIntro = (payload: StageIntroPayload) => {
+      if (this.scene.isActive()) this.showStageIntro(payload);
+    };
+    const onHudWaveCard = (payload: WaveCardPayload) => {
+      if (this.scene.isActive()) this.showWaveCard(payload);
+    };
+    const onHudWaveClear = (payload: WaveClearPayload) => {
+      if (this.scene.isActive()) this.showWaveClear(payload);
+    };
+    const onWindowBlur = () => this.forceResetJoystick();
+    const onVisChange = () => {
+      if (document.hidden) this.forceResetJoystick();
+    };
 
     this.scale.on('resize', onResize);
     this.game.events.on('hud:update', onHudUpdate);
     this.game.events.on('hud:banner', onHudBanner);
     this.game.events.on('hud:cutin', onHudCutin);
+    this.game.events.on('hud:stageIntro', onHudStageIntro);
+    this.game.events.on('hud:waveCard', onHudWaveCard);
+    this.game.events.on('hud:waveClear', onHudWaveClear);
+    window.addEventListener('blur', onWindowBlur);
+    document.addEventListener('visibilitychange', onVisChange);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       try {
@@ -520,6 +560,12 @@ export class HUDScene extends Phaser.Scene {
         this.game.events.off('hud:update', onHudUpdate);
         this.game.events.off('hud:banner', onHudBanner);
         this.game.events.off('hud:cutin', onHudCutin);
+        this.game.events.off('hud:stageIntro', onHudStageIntro);
+        this.game.events.off('hud:waveCard', onHudWaveCard);
+        this.game.events.off('hud:waveClear', onHudWaveClear);
+        window.removeEventListener('blur', onWindowBlur);
+        document.removeEventListener('visibilitychange', onVisChange);
+        this.clearActiveCeremony();
         this.activeCutinCleanup?.();
         this.activeCutinCleanup = null;
         this.manualModal.destroy();
@@ -737,6 +783,17 @@ export class HUDScene extends Phaser.Scene {
     this.joyThumb.setPosition(thumbX, thumbY);
   }
 
+  private forceResetJoystick(): void {
+    this.joyPointerId = null;
+    if (this.joyBase?.scene) this.joyBase.setAlpha(0.75);
+    if (this.joyInnerRing?.scene) this.joyInnerRing.setAlpha(0.75);
+    if (this.joyThumb?.scene) this.joyThumb.setAlpha(0.8);
+    if (this.joyBase?.scene && this.joyInnerRing?.scene && this.joyThumb?.scene) {
+      this.syncJoystickVisuals(this.joyDefaultX, this.joyDefaultY, this.joyDefaultX, this.joyDefaultY);
+    }
+    this.game.events.emit('hud:move', 0);
+  }
+
   private createFloatingJoystick(): void {
     // Minimalist frosted-glass concentric joystick (matching stage1_battle_design_v2)
     this.joyBase = this.add
@@ -777,21 +834,19 @@ export class HUDScene extends Phaser.Scene {
         this.joyOriginY + Math.sin(angle) * clamped
       );
 
-      this.game.events.emit('hud:move', Phaser.Math.Clamp(dx / this.joyRadius, -1, 1));
+      const rawNorm = dx / this.joyRadius;
+      const normX = Math.abs(rawNorm) < 0.12 ? 0 : Phaser.Math.Clamp(rawNorm, -1, 1);
+      this.game.events.emit('hud:move', normX);
     });
 
     const resetJoy = (pointer: Phaser.Input.Pointer) => {
       if (pointer.id !== this.joyPointerId) return;
-      this.joyPointerId = null;
-      this.joyBase.setAlpha(0.75);
-      this.joyInnerRing.setAlpha(0.75);
-      this.joyThumb.setAlpha(0.8);
-      this.syncJoystickVisuals(this.joyDefaultX, this.joyDefaultY, this.joyDefaultX, this.joyDefaultY);
-      this.game.events.emit('hud:move', 0);
+      this.forceResetJoystick();
     };
 
     this.input.on('pointerup', resetJoy);
     this.input.on('pointercancel', resetJoy);
+    this.input.on('gameout', () => this.forceResetJoystick());
   }
 
   private createActionButtons(): void {
@@ -2002,5 +2057,284 @@ export class HUDScene extends Phaser.Scene {
       toughBg,
       this.bossToughFill,
     ]);
+  }
+
+  private clearActiveCeremony(): void {
+    this.activeCeremonyCleanup?.();
+    this.activeCeremonyCleanup = null;
+  }
+
+  private showStageIntro(payload: StageIntroPayload): void {
+    this.clearActiveCeremony();
+
+    const w = this.scale.width;
+    const h = this.scale.height;
+    const accent = payload.accentColor ?? FUSION_COLORS.cyan;
+    const accentHex = `#${accent.toString(16).padStart(6, '0')}`;
+    const cx = w / 2;
+    const cy = Math.round(h * 0.27);
+    const ruleSpan = Math.min(440, Math.round(w * 0.44));
+
+    const container = this.add.container(cx, cy).setDepth(36).setAlpha(0);
+
+    const panelG = this.add.graphics();
+    panelG.fillStyle(0x040916, 0.72);
+    panelG.fillRoundedRect(-ruleSpan * 0.56, -42, ruleSpan * 1.12, 84, 12);
+    panelG.lineStyle(1.6, accent, 0.9);
+    panelG.lineBetween(-ruleSpan * 0.5, -24, -18, -24);
+    panelG.lineBetween(18, -24, ruleSpan * 0.5, -24);
+    panelG.lineStyle(1.4, FUSION_COLORS.gold, 0.85);
+    panelG.lineBetween(-ruleSpan * 0.44, 28, ruleSpan * 0.44, 28);
+
+    // Center Mengzhou diamond ornament
+    panelG.fillStyle(FUSION_COLORS.goldBright, 0.96);
+    panelG.fillPoints(
+      [
+        new Phaser.Geom.Point(0, -31),
+        new Phaser.Geom.Point(8, -24),
+        new Phaser.Geom.Point(0, -17),
+        new Phaser.Geom.Point(-8, -24),
+      ],
+      true
+    );
+
+    const eyebrow = this.add
+      .text(0, -34, 'STAGE BRIEFING · 戰域展開', {
+        fontFamily: FONT_MONO,
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#fef08a',
+        letterSpacing: 3,
+      })
+      .setOrigin(0.5);
+
+    const title = this.add
+      .text(0, -2, payload.title, {
+        fontFamily: FONT_TITLE,
+        fontSize: '24px',
+        fontStyle: 'bold',
+        color: '#f8fafc',
+        stroke: '#030712',
+        strokeThickness: 5,
+      })
+      .setOrigin(0.5)
+      .setShadow(0, 3, '#020617', 6, false, true);
+
+    const sub = this.add
+      .text(0, 22, payload.subtitle, {
+        fontFamily: FONT_UI,
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: accentHex,
+        stroke: '#030712',
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5);
+
+    container.add([panelG, eyebrow, title, sub]);
+    container.setScale(0.86, 0.94);
+
+    let disposed = false;
+    const cleanup = () => {
+      if (disposed) return;
+      disposed = true;
+      this.tweens.killTweensOf(container);
+      container.destroy(true);
+    };
+    this.activeCeremonyCleanup = cleanup;
+
+    this.tweens.add({
+      targets: container,
+      alpha: 1,
+      scaleX: 1,
+      scaleY: 1,
+      duration: 240,
+      ease: 'Cubic.easeOut',
+      onComplete: () => {
+        if (disposed || !this.scene.isActive()) return;
+        this.tweens.add({
+          targets: container,
+          alpha: 0,
+          y: cy - 10,
+          delay: 980,
+          duration: 320,
+          ease: 'Quad.easeIn',
+          onComplete: () => {
+            cleanup();
+            if (this.activeCeremonyCleanup === cleanup) {
+              this.activeCeremonyCleanup = null;
+            }
+          },
+        });
+      },
+    });
+  }
+
+  private showWaveCard(payload: WaveCardPayload): void {
+    this.clearActiveCeremony();
+
+    const w = this.scale.width;
+    const { top } = this.getSafeInsets(this.scale.height);
+    const cx = Math.round(w / 2);
+    const targetY = Math.round(top + 56);
+    const plaqueW = Math.min(430, Math.round(w * 0.46));
+
+    const container = this.add.container(cx, targetY - 14).setDepth(35).setAlpha(0);
+
+    const bg = this.add.graphics();
+    drawChamferedRect(
+      bg,
+      0,
+      0,
+      plaqueW,
+      58,
+      12,
+      0x060d1c,
+      0.9,
+      FUSION_COLORS.cyan,
+      0.86,
+      1.6
+    );
+    bg.lineStyle(1, FUSION_COLORS.gold, 0.55);
+    bg.lineBetween(-plaqueW * 0.44, -22, plaqueW * 0.44, -22);
+
+    const badgeText = `WAVE ${String(payload.waveIndex).padStart(2, '0')} / ${String(payload.totalWaves).padStart(2, '0')}`;
+    const pill = this.add
+      .text(-plaqueW * 0.44, -12, badgeText, {
+        fontFamily: FONT_MONO,
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#07101f',
+        backgroundColor: '#5eead4',
+        padding: { x: 7, y: 2 },
+      })
+      .setOrigin(0, 0.5);
+
+    const title = this.add
+      .text(-plaqueW * 0.44 + 108, -12, payload.title, {
+        fontFamily: FONT_TITLE,
+        fontSize: '16px',
+        fontStyle: 'bold',
+        color: '#fef08a',
+        stroke: '#020617',
+        strokeThickness: 3,
+      })
+      .setOrigin(0, 0.5);
+
+    const sub = this.add
+      .text(0, 14, payload.subtitle, {
+        fontFamily: FONT_UI,
+        fontSize: '12px',
+        color: '#cbd5e1',
+        maxLines: 1,
+      })
+      .setOrigin(0.5);
+
+    container.add([bg, pill, title, sub]);
+
+    let disposed = false;
+    const cleanup = () => {
+      if (disposed) return;
+      disposed = true;
+      this.tweens.killTweensOf(container);
+      container.destroy(true);
+    };
+    this.activeCeremonyCleanup = cleanup;
+
+    this.tweens.add({
+      targets: container,
+      alpha: 1,
+      y: targetY,
+      duration: 210,
+      ease: 'Cubic.easeOut',
+      onComplete: () => {
+        if (disposed || !this.scene.isActive()) return;
+        this.tweens.add({
+          targets: container,
+          alpha: 0,
+          y: targetY - 10,
+          delay: 1220,
+          duration: 260,
+          ease: 'Quad.easeIn',
+          onComplete: () => {
+            cleanup();
+            if (this.activeCeremonyCleanup === cleanup) {
+              this.activeCeremonyCleanup = null;
+            }
+          },
+        });
+      },
+    });
+  }
+
+  private showWaveClear(payload: WaveClearPayload): void {
+    this.clearActiveCeremony();
+
+    const w = this.scale.width;
+    const h = this.scale.height;
+    const cx = Math.round(w / 2);
+    const cy = Math.round(h * 0.31);
+
+    const container = this.add.container(cx, cy).setDepth(36).setAlpha(0).setScale(1.18);
+
+    const g = this.add.graphics();
+    const span = Math.min(390, Math.round(w * 0.4));
+    g.fillStyle(0x040916, 0.72);
+    g.fillRoundedRect(-span * 0.55, -24, span * 1.1, 48, 10);
+    g.lineStyle(2, FUSION_COLORS.goldBright, 0.92);
+    g.lineBetween(-span * 0.52, -20, span * 0.52, -20);
+    g.lineBetween(-span * 0.52, 20, span * 0.52, 20);
+
+    const label = payload.isBossWave
+      ? '✦ BOSS VANQUISHED · 首領討伐 ✦'
+      : `✦ WAVE ${String(payload.waveIndex).padStart(2, '0')} CLEARED · 區域肅清 ✦`;
+
+    const txt = this.add
+      .text(0, 0, label, {
+        fontFamily: FONT_DISPLAY,
+        fontSize: '20px',
+        fontStyle: 'bold italic',
+        color: '#fef08a',
+        stroke: '#030712',
+        strokeThickness: 5,
+      })
+      .setOrigin(0.5)
+      .setShadow(0, 3, '#020617', 6, false, true);
+
+    container.add([g, txt]);
+
+    let disposed = false;
+    const cleanup = () => {
+      if (disposed) return;
+      disposed = true;
+      this.tweens.killTweensOf(container);
+      container.destroy(true);
+    };
+    this.activeCeremonyCleanup = cleanup;
+
+    this.tweens.add({
+      targets: container,
+      alpha: 1,
+      scale: 1,
+      duration: 200,
+      ease: 'Back.easeOut',
+      onComplete: () => {
+        if (disposed || !this.scene.isActive()) return;
+        this.tweens.add({
+          targets: container,
+          alpha: 0,
+          y: cy - 12,
+          delay: payload.isBossWave ? 1050 : 720,
+          duration: 260,
+          ease: 'Quad.easeIn',
+          onComplete: () => {
+            cleanup();
+            if (this.activeCeremonyCleanup === cleanup) {
+              this.activeCeremonyCleanup = null;
+            }
+          },
+        });
+      },
+    });
   }
 }

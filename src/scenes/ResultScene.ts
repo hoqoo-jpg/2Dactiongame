@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { BattleReport, gameState } from '../core/GameState';
+import { uiSound } from '../core/SoundManager';
 import { getRosterEntry } from '../data/rosterCatalog';
 import {
   FUSION_COLORS,
@@ -50,6 +51,10 @@ export class ResultScene extends Phaser.Scene {
   }
 
   private buildScene(): void {
+    this.cameras.main.fadeIn(280, 4, 8, 18);
+    uiSound.unlock();
+    uiSound.playWaveClear();
+
     const report = gameState.lastBattleReport ?? gameState.buildAndStoreReport({
       stageId: gameState.selectedStageId,
       victory: true,
@@ -133,7 +138,18 @@ export class ResultScene extends Phaser.Scene {
         stroke: '#070b17',
         strokeThickness: 4,
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setScale(2.15)
+      .setAlpha(0);
+
+    this.tweens.add({
+      targets: rankText,
+      scale: 1,
+      alpha: 1,
+      duration: 320,
+      delay: 140,
+      ease: 'Back.easeOut',
+    });
 
     const resultTitle = this.add
       .text(-490, -280, report.victory ? '戰役結算 · 通關達成' : '戰役中途撤離', {
@@ -335,6 +351,8 @@ export class ResultScene extends Phaser.Scene {
       subLabel: '結算星聲返回大廳',
       fontSize: '20px',
       onClick: () => {
+        uiSound.unlock();
+        uiSound.playUiTap();
         gameState.bankAndResetRun();
         this.scene.start('HubScene');
       },
@@ -345,7 +363,11 @@ export class ResultScene extends Phaser.Scene {
       titleFont: FONT_TITLE,
       subLabel: '喝特調強化 · 連戰倍率↑',
       fontSize: '20px',
-      onClick: () => this.openBrewModal(),
+      onClick: () => {
+        uiSound.unlock();
+        uiSound.playUiTap();
+        this.openBrewModal();
+      },
     });
 
     this.uiRoot.add([evacBtn.container, warpBtn.container]);
@@ -385,7 +407,11 @@ export class ResultScene extends Phaser.Scene {
     const closeBtn = createFusionButton(this, 326, -152, 96, 38, '取消', {
       variant: 'ivory_outline',
       fontSize: '14px',
-      onClick: () => modal.setVisible(false),
+      onClick: () => {
+        uiSound.unlock();
+        uiSound.playUiTap();
+        modal.setVisible(false);
+      },
     });
 
     modal.add([dim, bgGfx, title, closeBtn.container]);
@@ -444,6 +470,8 @@ export class ResultScene extends Phaser.Scene {
         titleFont: FONT_TITLE,
         fontSize: '15px',
         onClick: () => {
+          uiSound.unlock();
+          uiSound.playSortieLaunch();
           gameState.advanceStreakWithBuff(brew);
           this.scene.start('BattleScene', { stageId: gameState.selectedStageId });
         },

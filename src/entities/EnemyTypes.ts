@@ -67,6 +67,16 @@ export interface EnemyCallbacks {
   onRequestAllyHeal: (sourceX: number, sourceY: number, healHp: number, healTough: number) => void;
   onDied: () => void;
   onParryTelegraph?: (x: number, y: number) => void;
+  onSlashVfx?: (
+    x: number,
+    y: number,
+    dirX: 1 | -1,
+    radius: number,
+    color: number,
+    tiltDeg?: number
+  ) => void;
+  onDefeatVfx?: (x: number, y: number, color: number, isBoss: boolean) => void;
+  onMaterialize?: (x: number, y: number, color: number, isAerial: boolean) => void;
 }
 
 export interface TakeHitResult {
