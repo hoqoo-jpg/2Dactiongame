@@ -20,6 +20,10 @@ export interface BattleTelemetry {
   damageTaken: number;
   wavesCleared: number;
   totalWaves: number;
+  /** 中段分歧所選路線（A 玄方正道／B 夢樞異變） */
+  routeId?: 'A' | 'B';
+  /** B 線守點成功並通關時為 1.5，否則 1 */
+  routeBonusMult?: number;
 }
 
 export interface BattleDropItem {
@@ -39,6 +43,8 @@ export interface BattleReport {
   streakMultiplier: number;
   currencyEarned: number;
   drops: BattleDropItem[];
+  /** B 線通關專屬結算標記（例如「劫炎」） */
+  routeMark?: string;
 }
 
 export interface BattleLaunchData {
@@ -48,6 +54,7 @@ export interface BattleLaunchData {
 interface PersistedSave {
   currency: number;
   bestRanks: Record<string, string>;
+  stage1BRouteCleared?: boolean;
 }
 
 const SAVE_KEY = 'cross_arpg_save_v1';
@@ -57,6 +64,7 @@ class GameStateManager {
   public selectedStageId = 'stage1_mengzhou';
   public currency = 1280;
   public bestRanks: Record<string, string> = {};
+  public stage1BRouteCleared = false;
   public streakCount = 0;
   public activeRelayBuff: RelayBrewSpec | null = null;
   public lastBattleReport: BattleReport | null = null;
@@ -76,6 +84,9 @@ class GameStateManager {
       if (parsed.bestRanks && typeof parsed.bestRanks === 'object') {
         this.bestRanks = { ...parsed.bestRanks };
       }
+      if (parsed.stage1BRouteCleared === true) {
+        this.stage1BRouteCleared = true;
+      }
     } catch {
       // Ignore storage read issues on restricted webviews
     }
@@ -86,6 +97,7 @@ class GameStateManager {
       const payload: PersistedSave = {
         currency: this.currency,
         bestRanks: this.bestRanks,
+        stage1BRouteCleared: this.stage1BRouteCleared,
       };
       window.localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
     } catch {
@@ -135,16 +147,25 @@ class GameStateManager {
       bonusAvg >= 78 ? 'S' : bonusAvg >= 62 ? 'A' : bonusAvg >= 46 ? 'B' : 'C';
 
     const mult = this.getStreakMultiplier();
+    const routeBonus = telemetry.victory ? telemetry.routeBonusMult ?? 1 : 1;
+    const hasRouteMark = routeBonus > 1 && telemetry.routeId === 'B';
     const baseReward = 140 + telemetry.wavesCleared * 55 + (telemetry.victory ? 160 : 40);
-    const currencyEarned = Math.round(baseReward * mult);
+    const currencyEarned = Math.round(baseReward * mult * routeBonus);
 
     const drops: BattleDropItem[] = [
-      {
-        name: telemetry.victory ? '青玉殘響核心' : '微光聲骸碎片',
-        tag: '專屬遺物材料',
-        icon: '💠',
-        accentColor: 0x38f2d1,
-      },
+      hasRouteMark
+        ? {
+            name: '劫炎異變殘核',
+            tag: `B 線專屬 ×${routeBonus.toFixed(1)}`,
+            icon: '🔥',
+            accentColor: 0xff7a3d,
+          }
+        : {
+            name: telemetry.victory ? '青玉殘響核心' : '微光聲骸碎片',
+            tag: '專屬遺物材料',
+            icon: '💠',
+            accentColor: 0x38f2d1,
+          },
       {
         name: rank === 'S' || rank === 'A' ? '雙詞條戰術印記' : '基礎共振印記',
         tag: rank === 'S' ? '暴傷＋破韌' : '充能＋攻速',
@@ -169,14 +190,21 @@ class GameStateManager {
       streakMultiplier: mult,
       currencyEarned,
       drops,
+      routeMark: hasRouteMark ? '劫炎' : undefined,
     };
 
+    let dirty = false;
+    if (telemetry.victory && telemetry.routeId === 'B' && !this.stage1BRouteCleared) {
+      this.stage1BRouteCleared = true;
+      dirty = true;
+    }
     const prevBest = this.bestRanks[telemetry.stageId];
     const rankWeight: Record<string, number> = { S: 4, A: 3, B: 2, C: 1 };
     if (!prevBest || rankWeight[rank] > (rankWeight[prevBest] ?? 0)) {
       this.bestRanks[telemetry.stageId] = rank;
-      this.persistSave();
+      dirty = true;
     }
+    if (dirty) this.persistSave();
 
     this.lastBattleReport = report;
     return report;

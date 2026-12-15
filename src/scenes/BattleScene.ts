@@ -1,7 +1,12 @@
 import Phaser from 'phaser';
 import { InputManager, ActionName } from '../input/InputManager';
 import { EnemyUnit } from '../entities/EnemyUnit';
-import { EnemyArchetype, EnemyStrikePayload, TestActionPayload } from '../entities/EnemyTypes';
+import {
+  EnemyArchetype,
+  EnemyStrikePayload,
+  StageRouteId,
+  TestActionPayload,
+} from '../entities/EnemyTypes';
 import { SoundManager } from '../core/SoundManager';
 import { ProjectileSystem } from '../combat/ProjectileSystem';
 import { ImpactVfxSystem } from '../combat/ImpactVfx';
@@ -25,6 +30,8 @@ import {
 import { BattleLaunchData, gameState } from '../core/GameState';
 import { getStageEntry } from '../data/rosterCatalog';
 import { Stage1MengzhouMap } from '../world/Stage1MengzhouMap';
+import { Stage1Interactables } from '../world/Stage1Interactables';
+import { RouteGate } from '../world/RouteGate';
 import rawCharactersData from '../data/characters.json';
 
 const charactersData = rawCharactersData as unknown as CharactersRegistry;
@@ -66,6 +73,10 @@ export class BattleScene extends Phaser.Scene {
 
   private ground!: Phaser.Physics.Arcade.StaticGroup;
   private stageMap: Stage1MengzhouMap | null = null;
+  private stageProps: Stage1Interactables | null = null;
+  private routeGate: RouteGate | null = null;
+  private routeTransitionTimer: Phaser.Time.TimerEvent | null = null;
+  private dropThroughUntil = 0;
 
   private party: Record<CharacterId, PartyMemberState> = {
     qingxiao: { hp: 1000, maxHp: 1000, energy: 45, s1ReadyAt: 0, s2ReadyAt: 0 },
@@ -319,6 +330,9 @@ export class BattleScene extends Phaser.Scene {
 
     this.stageMap = new Stage1MengzhouMap(this, this.GROUND_Y, 2400);
     this.createGround();
+    this.stageProps = new Stage1Interactables(this, this.GROUND_Y, {
+      onJadeStoneShattered: (x, y) => this.onJadeStoneShattered(x, y),
+    });
 
     for (const id of this.PARTY_ORDER) {
       this.registerCharacterAnims(id);
@@ -355,6 +369,14 @@ export class BattleScene extends Phaser.Scene {
       .setDepth(10);
 
     this.physics.add.collider(this.playerCollider, this.ground);
+    // 玄方浮空石階: one-way (top face only) + 「下＋跳」 drop-through window
+    this.physics.add.collider(
+      this.playerCollider,
+      this.stageProps.platforms,
+      undefined,
+      () => this.time.now >= this.dropThroughUntil && this.playerBody.velocity.y >= 0,
+      this
+    );
 
     this.battleStartTimeMs = this.time.now;
     this.impactVfx = new ImpactVfxSystem(this);
@@ -379,6 +401,7 @@ export class BattleScene extends Phaser.Scene {
         if (waveIndex > 1) {
           this.wavesClearedCount = Math.max(this.wavesClearedCount, waveIndex - 1);
         }
+        this.stageMap?.setDuskMode(def.skyMood === 'dusk');
         if (!def.isBossWave) {
           this.soundMgr.playWaveStart();
           this.game.events.emit('hud:waveCard', {
@@ -415,7 +438,7 @@ export class BattleScene extends Phaser.Scene {
           eyebrow: def.bossEyebrow ?? 'BOSS ENCOUNTER',
           title: def.bossTitle ?? boss.config.badgeText,
           subtitle: def.bossSubtitle ?? def.subtitle,
-          accentColor: 0x5eead4,
+          accentColor: def.bossAccentColor ?? 0x5eead4,
           onComplete: () => {
             this.bossIntro = null;
             if (this.scene.isActive() && this.playerCollider?.active) {
@@ -426,7 +449,11 @@ export class BattleScene extends Phaser.Scene {
         });
       },
       onBossDefeated: (boss) => {
-        this.game.events.emit('hud:banner', '✦ 天傀劫煞 · 無瑕的末途 — 已討伐！');
+        const bossDef = this.waveManager.getCurrentWaveDef();
+        this.game.events.emit(
+          'hud:banner',
+          `✦ ${bossDef.bossTitle ?? '天傀劫煞 · 無瑕的末途'} — 已討伐！`
+        );
         this.cameras.main.shake(340, 0.015);
         this.impactVfx.playHollowShockwave(boss.sprite.x, boss.sprite.y, 0xfacc15, 4.2, {
           segments: 6,
@@ -449,6 +476,19 @@ export class BattleScene extends Phaser.Scene {
         if (this.battleEnded) return;
         this.wavesClearedCount = this.waveManager.getHudWaveState().totalWaves;
         this.finishBattleAndShowResult(true);
+      },
+      onRouteGateRequested: () => this.openRouteGate(),
+      onObjectiveCoreLost: () => {
+        this.game.events.emit('hud:banner', '⚠ 天工陣眼崩毀 — B 線額外獎勵 ×1.5 已失效（戰鬥繼續）');
+        this.cameras.main.shake(200, 0.008);
+      },
+      onObjectiveResolved: (survived) => {
+        if (survived) {
+          this.soundMgr.playLikeDing();
+          this.game.events.emit('hud:banner', '✦ 守護成功！天工陣眼完好 — B 線獎勵 ×1.5 保留');
+        } else {
+          this.game.events.emit('hud:banner', '守點結束 · 陣眼已崩毀');
+        }
       },
     });
 
@@ -474,6 +514,9 @@ export class BattleScene extends Phaser.Scene {
     const onHudMove = (x: number) => {
       this.inputManager.setVirtualMoveX(x);
     };
+    const onHudMoveY = (y: number) => {
+      this.inputManager.setVirtualMoveY(y);
+    };
     const onHudAction = (action: ActionName) => {
       this.soundMgr.unlock();
       this.inputManager.triggerVirtualAction(action, this.time.now);
@@ -487,6 +530,7 @@ export class BattleScene extends Phaser.Scene {
     const onHudSelectWave = (waveNum: number) => {
       this.soundMgr.unlock();
       this.cancelOpeningCeremony();
+      this.clearRouteGate();
       this.waveManager.startWave(waveNum, this.playerX);
     };
     const onHudTestAction = (payload: TestActionPayload) => {
@@ -500,6 +544,7 @@ export class BattleScene extends Phaser.Scene {
     };
 
     this.game.events.on('hud:move', onHudMove);
+    this.game.events.on('hud:moveY', onHudMoveY);
     this.game.events.on('hud:action', onHudAction);
     this.game.events.on('hud:attackRelease', onHudAttackRelease);
     this.game.events.on('hud:skill1Release', onHudSkill1Release);
@@ -517,6 +562,7 @@ export class BattleScene extends Phaser.Scene {
       try {
         this.scale.off('resize', onResize);
         this.game.events.off('hud:move', onHudMove);
+        this.game.events.off('hud:moveY', onHudMoveY);
         this.game.events.off('hud:action', onHudAction);
         this.game.events.off('hud:attackRelease', onHudAttackRelease);
         this.game.events.off('hud:skill1Release', onHudSkill1Release);
@@ -526,6 +572,7 @@ export class BattleScene extends Phaser.Scene {
         this.game.events.off('hud:returnHub', onHudReturnHub);
         this.controllers?.[this.activeCharId]?.onExitActive(this.charContext, this.time?.now ?? 0);
         this.cancelOpeningCeremony();
+        this.clearRouteGate();
         this.cancelActiveDash(false);
         this.releaseHitstopFreeze();
         if (this.time) this.time.timeScale = 1;
@@ -540,6 +587,8 @@ export class BattleScene extends Phaser.Scene {
         this.impactVfx?.destroy();
         this.stageMap?.destroy();
         this.stageMap = null;
+        this.stageProps?.destroy();
+        this.stageProps = null;
         this.waveManager?.destroy();
       } catch (err) {
         console.error('[BattleScene.SHUTDOWN]', err);
@@ -550,6 +599,7 @@ export class BattleScene extends Phaser.Scene {
       if (ev.key >= '1' && ev.key <= '5') {
         this.soundMgr.unlock();
         this.cancelOpeningCeremony();
+        this.clearRouteGate();
         this.waveManager.startWave(Number(ev.key), this.playerX);
       }
     });
@@ -613,10 +663,90 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
+  // ------------------------------------------------------------------
+  // Stage 1 A / B 分歧路線（docs/stage1_finale_spec.md §2）
+  // ------------------------------------------------------------------
+  private openRouteGate(): void {
+    if (this.battleEnded) return;
+    this.clearRouteGate();
+    this.soundMgr.playWaveStart();
+    this.routeGate = new RouteGate(this, this.playerX, this.GROUND_Y, (route) =>
+      this.onRouteChosen(route)
+    );
+    this.impactVfx.playSpawnRift(this.playerX, this.GROUND_Y, 0xe8c77b, false);
+    this.game.events.emit('hud:banner', '⑂ 路線分歧 · 走入門扉停留片刻即可選擇路線');
+  }
+
+  private onRouteChosen(route: StageRouteId): void {
+    if (this.battleEnded) return;
+    this.soundMgr.playSortieLaunch();
+    this.cameraZoomTo(1.08, 320, 'Sine.easeOut');
+    this.routeTransitionTimer = this.time.delayedCall(420, () => {
+      if (!this.scene.isActive() || this.battleEnded) return;
+      if (route === 'B') {
+        this.cameras.main.flash(120, 255, 170, 110);
+        this.stageMap?.setDuskMode(true, 800);
+        this.soundMgr.playStageIntro();
+        this.game.events.emit('hud:stageIntro', {
+          title: '夢樞天羅 · 異變裂隙',
+          subtitle: 'B 路線 · 劫炎異變 · 通關獎勵 ×1.5',
+          accentColor: 0xff7a3d,
+        });
+      } else {
+        this.cameras.main.flash(120, 190, 255, 240);
+        this.game.events.emit('hud:banner', 'A 路線 · 玄方正道 — 前進匣林苑！');
+      }
+      this.routeTransitionTimer = this.time.delayedCall(780, () => {
+        this.routeTransitionTimer = null;
+        if (!this.scene.isActive() || this.battleEnded) return;
+        this.cameraZoomTo(1, 360, 'Sine.easeInOut');
+        this.clearRouteGate();
+        this.waveManager.chooseRoute(route, this.playerX);
+      });
+    });
+  }
+
+  private clearRouteGate(): void {
+    if (this.routeTransitionTimer) {
+      this.routeTransitionTimer.remove(false);
+      this.routeTransitionTimer = null;
+    }
+    this.routeGate?.destroy();
+    this.routeGate = null;
+  }
+
+  private onJadeStoneShattered(x: number, y: number): void {
+    this.soundMgr.playBreak();
+    this.cameras.main.shake(160, 0.007);
+    this.impactVfx.playEnemyDefeatBurst(x, y, 0x38f2d1, false);
+    this.impactVfx.playHollowShockwave(x, y, 0x38f2d1, 2.6, {
+      segments: 6,
+      durationMs: 360,
+      shards: 8,
+    });
+    // 爆波：半徑 180px 傷害 120＋破韌 30（不再回頭打機關石，避免遞迴）
+    for (const enemy of this.waveManager.enemies) {
+      if (!enemy.isAlive()) continue;
+      if (Math.abs(enemy.sprite.x - x) <= 180 && Math.abs(enemy.sprite.y - y) <= 150) {
+        const dir = enemy.sprite.x >= x ? 1 : -1;
+        this.applyHitToEnemy(enemy, 120, 30, dir * 220, -160, 60, x);
+      }
+    }
+    // 全隊共鳴能量 +20%
+    this.energy = Math.min(this.maxEnergy, this.energy + this.maxEnergy * 0.2);
+    for (const id of this.PARTY_ORDER) {
+      if (id === this.activeCharId) continue;
+      const slot = this.party[id];
+      slot.energy = Math.min(this.maxEnergy, slot.energy + this.maxEnergy * 0.2);
+    }
+    this.game.events.emit('hud:banner', '💠 青玉機關陣石擊碎！全隊共鳴能量 +20%');
+  }
+
   private finishBattleAndShowResult(victory: boolean): void {
     if (this.battleEnded) return;
     this.battleEnded = true;
     this.cancelOpeningCeremony();
+    this.clearRouteGate();
     this.cancelActiveDash(false);
     this.hitstopUntil = 0;
     this.releaseHitstopFreeze();
@@ -646,6 +776,11 @@ export class BattleScene extends Phaser.Scene {
       damageTaken: this.damageTakenTotal,
       wavesCleared: cleared,
       totalWaves: waveState.totalWaves,
+      routeId: this.waveManager.getRoute(),
+      routeBonusMult:
+        victory && this.waveManager.getRoute() === 'B' && !this.waveManager.isRouteBonusLost()
+          ? 1.5
+          : 1,
     });
 
     if (victory && this.cameras?.main) {
@@ -672,6 +807,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.battleEnded) return;
     this.battleEnded = true;
     this.cancelOpeningCeremony();
+    this.clearRouteGate();
     this.cancelActiveDash(false);
     this.hitstopUntil = 0;
     this.releaseHitstopFreeze();
@@ -744,7 +880,7 @@ export class BattleScene extends Phaser.Scene {
     const onFloor = this.playerBody.blocked.down || this.playerBody.touching.down;
     if (onFloor) {
       if (!this.wasOnFloor) {
-        this.spawnGroundDust(this.playerX, this.GROUND_Y, 6, 48);
+        this.spawnGroundDust(this.playerX, this.playerBody.bottom, 6, 48);
         this.activeController.onLand(this.charContext, now);
       }
       this.jumpCount = 0;
@@ -834,6 +970,8 @@ export class BattleScene extends Phaser.Scene {
       (rx, ry, col) => this.spawnRingVfx(rx, ry, col)
     );
     this.waveManager.update(delta, this.playerX, this.playerCenterY, now, this.isDashing);
+    this.stageProps?.update(delta);
+    this.routeGate?.update(delta, this.playerX, this.playerBody.bottom);
     this.stageMap?.update(
       now,
       delta,
@@ -900,6 +1038,20 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
+    if (
+      onFloor &&
+      this.playerBody.bottom < this.GROUND_Y - 6 &&
+      this.inputManager.isDownHeld() &&
+      this.inputManager.consumeAction('jump', now)
+    ) {
+      // 「下＋跳」 drop through a floating stone platform
+      this.dropThroughUntil = now + 240;
+      this.playerBody.setVelocityY(60);
+      this.playerBody.y += 3;
+      this.jumpCount = 1;
+      return;
+    }
+
     if (this.jumpCount < 2 && this.inputManager.consumeAction('jump', now)) {
       this.cancelActiveDash(false);
       this.isAttacking = false;
@@ -914,7 +1066,7 @@ export class BattleScene extends Phaser.Scene {
         this.activeController.getDashTint()
       );
       if (onFloor) {
-        this.spawnGroundDust(this.playerX, this.GROUND_Y, 5, 42);
+        this.spawnGroundDust(this.playerX, this.playerBody.bottom, 5, 42);
       }
       return;
     }
@@ -1176,6 +1328,7 @@ export class BattleScene extends Phaser.Scene {
         anyHit = true;
       }
     }
+    this.stageProps?.hitBreakablesInBox(this.playerX, this.playerCenterY, range, 155, damage);
     return anyHit;
   }
 
@@ -1202,6 +1355,7 @@ export class BattleScene extends Phaser.Scene {
         anyHit = true;
       }
     }
+    this.stageProps?.hitBreakablesInBox(cx, cy, radiusX, radiusY, damage);
     return anyHit;
   }
 
@@ -1380,10 +1534,21 @@ export class BattleScene extends Phaser.Scene {
     switch (payload.type) {
       case 'selectWave':
         this.cancelOpeningCeremony();
+        this.clearRouteGate();
         this.waveManager.startWave(payload.wave, this.playerX);
+        break;
+      case 'selectRouteWave':
+        this.cancelOpeningCeremony();
+        this.clearRouteGate();
+        this.waveManager.startRouteWave(payload.route, payload.wave, this.playerX);
+        break;
+      case 'openRouteGate':
+        this.cancelOpeningCeremony();
+        this.waveManager.debugOpenRouteGate();
         break;
       case 'resetWave':
         this.cancelOpeningCeremony();
+        this.clearRouteGate();
         this.waveManager.resetCurrentWave(this.playerX);
         break;
       case 'spawnEnemy':

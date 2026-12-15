@@ -267,9 +267,9 @@ export class MobileTestDrawer {
     );
 
     const finishBtn = this.makeButton(
-      0,
+      -180,
       166,
-      348,
+      340,
       44,
       '🏁 模擬通關 → 結算茶歇頁',
       0x1e1b2e,
@@ -280,6 +280,30 @@ export class MobileTestDrawer {
         this.close();
         this.scene.game.events.emit('hud:finishBattle');
       }
+    );
+    const gateBtn = this.makeButton(
+      96,
+      166,
+      170,
+      44,
+      '⑂ 分歧門',
+      0x1e293b,
+      0x5eead4,
+      '#ccfbf1',
+      '14px',
+      () => this.emitAction({ type: 'openRouteGate' })
+    );
+    const jieyanBtn = this.makeButton(
+      271,
+      166,
+      170,
+      44,
+      '🔥 B5 劫炎',
+      0x2a1208,
+      0xff7a3d,
+      '#ffd2b0',
+      '14px',
+      () => this.emitAction({ type: 'selectRouteWave', route: 'B', wave: 5 })
     );
 
     const tipBox = this.scene.add
@@ -306,6 +330,10 @@ export class MobileTestDrawer {
       clearBtn.label,
       finishBtn.bg,
       finishBtn.label,
+      gateBtn.bg,
+      gateBtn.label,
+      jieyanBtn.bg,
+      jieyanBtn.label,
       tipBox,
       this.tipText,
     ]);

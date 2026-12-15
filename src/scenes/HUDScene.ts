@@ -792,6 +792,7 @@ export class HUDScene extends Phaser.Scene {
       this.syncJoystickVisuals(this.joyDefaultX, this.joyDefaultY, this.joyDefaultX, this.joyDefaultY);
     }
     this.game.events.emit('hud:move', 0);
+    this.game.events.emit('hud:moveY', 0);
   }
 
   private createFloatingJoystick(): void {
@@ -837,6 +838,7 @@ export class HUDScene extends Phaser.Scene {
       const rawNorm = dx / this.joyRadius;
       const normX = Math.abs(rawNorm) < 0.12 ? 0 : Phaser.Math.Clamp(rawNorm, -1, 1);
       this.game.events.emit('hud:move', normX);
+      this.game.events.emit('hud:moveY', Phaser.Math.Clamp(dy / this.joyRadius, -1, 1));
     });
 
     const resetJoy = (pointer: Phaser.Input.Pointer) => {
@@ -1053,17 +1055,21 @@ export class HUDScene extends Phaser.Scene {
 
     if (snap.wave) {
       const multSuffix = snap.streakMult > 1 ? ` · ×${snap.streakMult}` : '';
-      this.wavePillTitle.setText(`${snap.stageTitle} · W${snap.wave.waveIndex}${multSuffix}`);
-      const subStr =
-        snap.wave.clearingInMs > 0
+      const waveTag = snap.wave.waveLabel ?? `W${snap.wave.waveIndex}`;
+      this.wavePillTitle.setText(`${snap.stageTitle} · ${waveTag}${multSuffix}`);
+      const subStr = snap.wave.statusOverride
+        ? snap.wave.statusOverride
+        : snap.wave.clearingInMs > 0
           ? `清場 ${(snap.wave.clearingInMs / 1000).toFixed(1)}s`
           : snap.wave.boss
-          ? `BOSS 戰 · P${snap.wave.boss.phase}`
+          ? snap.wave.boss.badgeLabel
+            ? snap.wave.boss.subtitle
+            : `BOSS 戰 · P${snap.wave.boss.phase}`
           : `存活 ${snap.wave.aliveCount}/${snap.wave.totalCount}`;
       this.wavePillSub.setText(subStr);
 
       const boss = snap.wave.boss;
-      if (boss && boss.hp > 0) {
+      if (boss && (boss.hp > 0 || boss.badgeLabel)) {
         this.bossBarContainer.setVisible(true);
         const safeTop = this.getSafeInsets(this.cachedH).top;
         this.bossBarContainer.setY(inStream ? safeTop + 82 : safeTop + 38);
@@ -1077,11 +1083,13 @@ export class HUDScene extends Phaser.Scene {
         );
         this.bossHpFill
           .setDisplaySize(Math.max(0, this.bossBarInnerW * hpRatio), 10)
-          .setFillStyle(boss.phase === 2 ? 0xdc2626 : 0xf43f5e, 1);
+          .setFillStyle(boss.hpColor ?? (boss.phase === 2 ? 0xdc2626 : 0xf43f5e), 1);
         this.bossToughFill
           .setDisplaySize(Math.max(0, this.bossBarInnerW * toughRatio), 5)
           .setFillStyle(boss.isBroken ? 0x64748b : 0xfbbf24, 1);
-        if (boss.isBroken) {
+        if (boss.badgeLabel) {
+          this.bossPhaseBadge.setText(boss.badgeLabel).setColor(boss.badgeColor ?? '#99f6e4');
+        } else if (boss.isBroken) {
           this.bossPhaseBadge.setText('破韌!').setColor('#fde047');
         } else if (boss.phase === 2) {
           this.bossPhaseBadge.setText('P2 狂暴').setColor('#fca5a5');

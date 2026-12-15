@@ -4,9 +4,26 @@ import {
   EnemyArchetype,
   EnemyArchetypeConfig,
   EnemyCallbacks,
+  EnemyModifiers,
   EnemyState,
   TakeHitResult,
 } from './EnemyTypes';
+
+interface FireZone {
+  x: number;
+  remainingMs: number;
+  totalMs: number;
+  tickCd: number;
+}
+
+interface MeteorStrike {
+  x: number;
+  fireInMs: number;
+  flashMs: number;
+  fired: boolean;
+}
+
+const JIEYAN_ORANGE = 0xff7a3d;
 
 const ARCHETYPE_CONFIGS: Record<EnemyArchetype, EnemyArchetypeConfig> = {
   swarm: {
@@ -147,7 +164,8 @@ type AttackMode =
   | 'boss_slash'
   | 'boss_sky_dive'
   | 'boss_sword_wave'
-  | 'boss_p2_nova';
+  | 'boss_p2_nova'
+  | 'boss_meteor';
 
 export class EnemyUnit {
   public readonly scene: Phaser.Scene;
@@ -165,6 +183,8 @@ export class EnemyUnit {
   public toughness: number;
   public maxToughness: number;
   public bossPhase: 1 | 2 = 1;
+  /** Defend objective: hunts the objective core instead of the player */
+  public targetsCore = false;
 
   private readonly groundY: number;
   private readonly hoverAltitude: number;
@@ -230,6 +250,18 @@ export class EnemyUnit {
   private bossP2Triggered = false;
   private destroyed = false;
 
+  // Data-driven B-route mutation
+  private readonly baseTint: number | null;
+  private readonly atkSpeedMult: number;
+  private readonly isJieyan: boolean;
+  private readonly hazardGfx: Phaser.GameObjects.Graphics | null = null;
+  private readonly auraGfx: Phaser.GameObjects.Graphics | null = null;
+  private auraRedrawAccum = 99;
+  private bossSlashIsFinal = false;
+  private diveFollowupPending = false;
+  private fireZones: FireZone[] = [];
+  private meteors: MeteorStrike[] = [];
+
   constructor(
     scene: Phaser.Scene,
     archetype: EnemyArchetype,
@@ -237,7 +269,8 @@ export class EnemyUnit {
     groundY: number,
     callbacks: EnemyCallbacks,
     hoverAltitudeOverride?: number,
-    spawnDelayMs = 0
+    spawnDelayMs = 0,
+    modifiers?: EnemyModifiers
   ) {
     this.scene = scene;
     this.archetype = archetype;
@@ -247,9 +280,13 @@ export class EnemyUnit {
     this.hoverAltitude = hoverAltitudeOverride ?? this.config.hoverAltitude;
     this.callbacks = callbacks;
 
-    this.maxHp = this.config.maxHp;
+    this.baseTint = modifiers?.tint ?? null;
+    this.atkSpeedMult = modifiers?.atkSpeedMult ?? 1;
+    this.isJieyan = archetype === 'boss' && modifiers?.mutation === 'jieyan';
+
+    this.maxHp = Math.round(this.config.maxHp * (modifiers?.hpMult ?? 1));
     this.hp = this.maxHp;
-    this.maxToughness = this.config.maxToughness;
+    this.maxToughness = Math.round(this.config.maxToughness * (modifiers?.toughMult ?? 1));
     this.toughness = this.maxToughness;
 
     EnemyUnit.ensureTextures(scene);
@@ -291,6 +328,12 @@ export class EnemyUnit {
     // Ground-projected telegraphs stay BEHIND characters & enemies (depth 3.5); tiny weapon glints sit at depth 14
     this.telegraphGfx = scene.add.graphics().setDepth(3.5);
     this.fgGlintGfx = scene.add.graphics().setDepth(14);
+    if (this.isJieyan) {
+      // Ground hazards (fire zones / meteor warnings) share the non-occluding ground plane
+      this.hazardGfx = scene.add.graphics().setDepth(3.4);
+      // 劫炎光環 sits BEHIND the body (depth < 10) with theme-colour rim, zero blur
+      this.auraGfx = scene.add.graphics().setDepth(9.5);
+    }
 
     // Pure physics collider decoupled from scaled visual sprite so Boss/mobs never sink underground
     this.collider = scene.add
@@ -379,6 +422,12 @@ export class EnemyUnit {
     }
 
     this.attackCooldown = archetype === 'boss' ? 950 : 720 + Math.random() * 520;
+    if (this.isJieyan) {
+      // Opens with a 劫炎 move: the double-landing sky dive
+      this.bossPatternIdx = 1;
+      this.redrawJieyanAura();
+    }
+    this.restoreBaseTint();
 
     if (spawnDelayMs > 0) {
       this.spawnDelayRemaining = spawnDelayMs;
@@ -398,6 +447,38 @@ export class EnemyUnit {
 
   public isBoss(): boolean {
     return this.archetype === 'boss';
+  }
+
+  private restoreBaseTint(): void {
+    if (!this.sprite?.active) return;
+    if (this.baseTint !== null) {
+      this.sprite.setTint(this.baseTint);
+    } else {
+      this.sprite.clearTint();
+    }
+  }
+
+  /** Objective timer expired: dissolve with the standard defeat burst (no rewards logic involved) */
+  public forceDissolve(): void {
+    if (this.destroyed || this.state === 'dead') return;
+    if (this.spawnDelayRemaining > 0 || this.introActive) {
+      this.spawnDelayRemaining = 0;
+      this.introActive = false;
+      this.hp = 0;
+      this.state = 'dead';
+      this.parryOpen = false;
+      this.body.enable = false;
+      this.sprite.setAlpha(0);
+      this.shadowGfx.setAlpha(0);
+      this.uiContainer.setVisible(false);
+      this.telegraphGfx.clear();
+      this.fgGlintGfx.clear();
+      this.callbacks.onDied();
+      return;
+    }
+    this.hp = 0;
+    this.syncBars();
+    this.enterDead(0, -140);
   }
 
   public static ensureTextures(scene: Phaser.Scene): void {
@@ -571,6 +652,9 @@ export class EnemyUnit {
       centerX + this.visualOffsetX,
       baseY + this.visualOffsetY + this.introDropOffsetY
     );
+    if (this.auraGfx) {
+      this.auraGfx.setPosition(this.sprite.x, this.sprite.y).setAlpha(this.sprite.alpha);
+    }
   }
 
   public snapToGround(x?: number): void {
@@ -758,6 +842,7 @@ export class EnemyUnit {
     if (broke || isParryCounter) {
       this.parryOpen = false;
       this.bossSlashComboLeft = 0;
+      this.diveFollowupPending = false;
       this.telegraphGfx.clear();
       this.fgGlintGfx.clear();
       this.state = 'broken';
@@ -786,14 +871,15 @@ export class EnemyUnit {
       );
     } else {
       // Boss P2 awakening at <= 50% HP
-      if (this.archetype === 'boss' && !this.bossP2Triggered && this.hp <= this.maxHp * 0.5) {
+      const p2Threshold = this.isJieyan ? 0.6 : 0.5;
+      if (this.archetype === 'boss' && !this.bossP2Triggered && this.hp <= this.maxHp * p2Threshold) {
         this.bossP2Triggered = true;
         this.bossPhase = 2;
         this.bossSlashComboLeft = 0;
         this.spawnFloatingText(
           this.sprite.x,
           this.sprite.y - this.config.height * 0.88,
-          '⚡ P2 劫煞覺醒!',
+          this.isJieyan ? '🔥 P2 劫炎天降!' : '⚡ P2 劫煞覺醒!',
           '#f87171',
           1.35
         );
@@ -844,6 +930,10 @@ export class EnemyUnit {
   private enterDead(kbX: number, kbY: number): void {
     this.state = 'dead';
     this.parryOpen = false;
+    this.fireZones = [];
+    this.meteors = [];
+    this.hazardGfx?.clear();
+    this.auraGfx?.clear();
     this.telegraphGfx.clear();
     this.fgGlintGfx.clear();
     this.body.setAllowGravity(true);
@@ -911,6 +1001,9 @@ export class EnemyUnit {
 
     this.animClock += delta;
     this.hoverPhase += delta * 0.0042;
+    if (this.isJieyan) {
+      this.updateJieyanHazards(delta, playerX, aiFrozen);
+    }
 
     if (this.mindLockStacks > 0) {
       this.mindLockTimer -= delta;
@@ -919,7 +1012,7 @@ export class EnemyUnit {
       }
     }
 
-    if (this.attackCooldown > 0) this.attackCooldown -= delta;
+    if (this.attackCooldown > 0) this.attackCooldown -= delta * this.atkSpeedMult;
     if (this.blinkCooldown > 0) this.blinkCooldown -= delta;
 
     // Spring-decay squash & secondary visual offsets
@@ -937,7 +1030,7 @@ export class EnemyUnit {
         if (this.state === 'broken') {
           this.sprite.setTint(0x94a3b8);
         } else {
-          this.sprite.clearTint();
+          this.restoreBaseTint();
         }
       }
     }
@@ -992,7 +1085,7 @@ export class EnemyUnit {
         this.stateTimer -= delta;
         this.sprite.setTint(0x94a3b8);
         if (this.stateTimer <= 0) {
-          this.sprite.clearTint();
+          this.restoreBaseTint();
           this.toughness = this.maxToughness;
           this.state = 'idle';
           this.body.setAllowGravity(!this.isAerial);
@@ -1020,7 +1113,7 @@ export class EnemyUnit {
           this.stateTimer -= delta;
           this.sprite.setTint(0x94a3b8);
           if (this.stateTimer <= 0) {
-            this.sprite.clearTint();
+            this.restoreBaseTint();
             this.toughness = this.maxToughness;
             this.state = 'approach';
             this.attackCooldown = 550;
@@ -1177,7 +1270,20 @@ export class EnemyUnit {
               this.bossSlashComboLeft -= 1;
               this.facing = targetDir;
               this.startBossSlashChain();
+            } else if (
+              this.isJieyan &&
+              this.activeAttackMode === 'boss_sky_dive' &&
+              !this.diveFollowupPending
+            ) {
+              // 劫炎雙落點俯衝: first landing leaves a 2.5s fire zone, then re-launches at the player
+              this.diveFollowupPending = true;
+              this.fireZones.push({ x: this.chargeEndX, remainingMs: 2500, totalMs: 2500, tickCd: 380 });
+              this.facing = targetDir;
+              this.startBossSkyDive(Math.round(660 * (this.bossPhase === 2 ? 0.88 : 1)));
             } else {
+              if (this.activeAttackMode === 'boss_sky_dive') {
+                this.diveFollowupPending = false;
+              }
               this.state = 'recover';
               const p2Scale = this.archetype === 'boss' && this.bossPhase === 2 ? 0.78 : 1.0;
               this.stateTimer = Math.round(
@@ -1314,7 +1420,8 @@ export class EnemyUnit {
       this.state !== 'broken'
     ) {
       const pulse = 0.5 + 0.5 * Math.sin(this.animClock * 0.009);
-      const tint = pulse > 0.55 ? 0xffb4b4 : 0xffffff;
+      const calmTint = this.baseTint ?? 0xffffff;
+      const tint = pulse > 0.55 ? (this.isJieyan ? 0xff9a6a : 0xffb4b4) : calmTint;
       this.sprite.setTint(tint);
     }
 
@@ -1470,18 +1577,23 @@ export class EnemyUnit {
         break;
       case 'boss': {
         const p2Fast = this.bossPhase === 2 ? 0.82 : 1.0;
-        const pattern = this.bossPatternIdx % 3;
+        const patternCount = this.isJieyan && this.bossPhase === 2 ? 4 : 3;
+        const pattern = this.bossPatternIdx % patternCount;
         this.bossPatternIdx += 1;
         if (pattern === 0) {
-          // Red-flash dash slash combo (each dash parryable!)
-          this.bossSlashComboLeft = this.bossPhase === 2 ? 2 : 1;
+          // Red-flash dash slash combo (each dash parryable!) — 劫炎異變 adds a delayed 4th cut
+          this.bossSlashComboLeft = (this.bossPhase === 2 ? 2 : 1) + (this.isJieyan ? 1 : 0);
           this.startBossSlashChain();
           return;
         } else if (pattern === 1) {
           // Aerial sky dive slam with hazard ellipse
-          this.activeAttackMode = 'boss_sky_dive';
-          this.telegraphDuration = Math.round(980 * p2Fast);
-          this.aimLockedX = Phaser.Math.Clamp(this.body.center.x + this.facing * 120, 140, 2260);
+          this.diveFollowupPending = false;
+          this.startBossSkyDive(Math.round(980 * p2Fast));
+          return;
+        } else if (pattern === 3) {
+          // P2 劫炎天降: 5 sequential sky-fire pillars, each with a 600ms ground warning
+          this.activeAttackMode = 'boss_meteor';
+          this.telegraphDuration = 760;
         } else {
           // Triple jade-crimson sword wave volley
           this.activeAttackMode = 'boss_sword_wave';
@@ -1500,20 +1612,157 @@ export class EnemyUnit {
     this.body.setVelocityX(0);
     this.activeAttackMode = 'boss_slash';
     const p2Fast = this.bossPhase === 2 ? 0.84 : 1.0;
-    this.telegraphDuration = Math.round(740 * p2Fast);
+    this.bossSlashIsFinal = this.bossSlashComboLeft === 0;
+    // 劫炎異變: the final cut is held 180ms longer — a rhythm trap for early parries
+    const finalDelay = this.isJieyan && this.bossSlashIsFinal ? 180 : 0;
+    this.telegraphDuration = Math.round(740 * p2Fast) + finalDelay;
     this.chargeStartX = this.body.center.x;
     this.chargeEndX = Phaser.Math.Clamp(this.body.center.x + this.facing * 320, 110, 2290);
     this.stateTimer = this.telegraphDuration;
   }
 
+  private startBossSkyDive(durationMs: number): void {
+    this.state = 'telegraph';
+    this.parryOpen = false;
+    this.activeAttackMode = 'boss_sky_dive';
+    this.telegraphDuration = durationMs;
+    this.aimLockedX = Phaser.Math.Clamp(this.body.center.x + this.facing * 120, 140, 2260);
+    this.stateTimer = durationMs;
+  }
+
   private startBossP2Nova(): void {
     this.state = 'telegraph';
     this.parryOpen = false;
+    this.diveFollowupPending = false;
     this.body.setAllowGravity(true);
     this.body.setVelocity(0, 0);
     this.activeAttackMode = 'boss_p2_nova';
     this.telegraphDuration = 1050;
     this.stateTimer = this.telegraphDuration;
+  }
+
+  private redrawJieyanAura(): void {
+    const g = this.auraGfx;
+    if (!g) return;
+    g.clear();
+    if (this.state === 'dead') return;
+    const t = this.animClock * 0.001;
+    const rx = this.config.width * 0.78;
+    const ry = this.config.height * 0.46;
+    // Theme-colour rim halo behind the body (no blur, no face overlay)
+    g.lineStyle(3, JIEYAN_ORANGE, 0.55);
+    g.strokeEllipse(0, -6, rx * 2, ry * 2);
+    g.lineStyle(1.6, 0xfacc15, 0.45);
+    g.strokeEllipse(0, -6, rx * 1.7, ry * 1.74);
+    // Licking flame spikes orbiting the rim
+    for (let i = 0; i < 10; i++) {
+      const a = t * 1.6 + (i * Math.PI * 2) / 10;
+      const flick = 0.75 + 0.25 * Math.sin(t * 9 + i * 1.7);
+      const bx = Math.cos(a) * rx;
+      const by = -6 + Math.sin(a) * ry;
+      const len = 12 * flick;
+      g.fillStyle(i % 2 === 0 ? JIEYAN_ORANGE : 0xfacc15, 0.62);
+      g.fillTriangle(bx - 4, by, bx + 4, by, bx + Math.cos(a) * 2, by - len);
+    }
+  }
+
+  private updateJieyanHazards(delta: number, playerX: number, aiFrozen: boolean): void {
+    this.auraRedrawAccum += delta;
+    if (this.auraRedrawAccum >= 33) {
+      this.auraRedrawAccum = 0;
+      this.redrawJieyanAura();
+    }
+
+    const g = this.hazardGfx;
+    if (!g) return;
+    g.clear();
+    if (aiFrozen) {
+      this.fireZones = [];
+      this.meteors = [];
+      return;
+    }
+
+    const ASPECT = 0.34;
+    // 1) Fire zones left by the first sky-dive landing
+    for (const zone of this.fireZones) {
+      zone.remainingMs -= delta;
+      zone.tickCd -= delta;
+      const life = Phaser.Math.Clamp(zone.remainingMs / zone.totalMs, 0, 1);
+      const flicker = 0.5 + 0.5 * Math.sin(this.animClock * 0.02 + zone.x);
+      const w = 230;
+      g.fillStyle(0xdc2626, (0.1 + flicker * 0.06) * Math.min(1, life * 3));
+      g.fillEllipse(zone.x, this.groundY - 4, w, w * ASPECT);
+      g.lineStyle(2.2, JIEYAN_ORANGE, 0.85 * Math.min(1, life * 3));
+      g.strokeEllipse(zone.x, this.groundY - 4, w, w * ASPECT);
+      for (let i = 0; i < 6; i++) {
+        const fx = zone.x - 90 + i * 36;
+        const fh = 10 + Math.abs(Math.sin(this.animClock * 0.012 + i * 1.3)) * 16;
+        g.fillStyle(i % 2 === 0 ? JIEYAN_ORANGE : 0xfacc15, 0.55 * Math.min(1, life * 3));
+        g.fillTriangle(fx - 5, this.groundY - 6, fx + 5, this.groundY - 6, fx, this.groundY - 6 - fh);
+      }
+      if (zone.tickCd <= 0) {
+        zone.tickCd = 450;
+        this.callbacks.onStrikePlayer({
+          sourceX: zone.x,
+          sourceY: this.groundY - 20,
+          hitX: zone.x,
+          hitY: this.groundY - 30,
+          hitMinX: zone.x - 112,
+          hitMaxX: zone.x + 112,
+          hitRadius: 112,
+          hitHalfHeight: 46,
+          damage: Math.round(this.config.damage * 0.22),
+          knockbackX: (playerX >= zone.x ? 1 : -1) * 120,
+          knockbackY: -70,
+        });
+      }
+    }
+    this.fireZones = this.fireZones.filter((z) => z.remainingMs > 0);
+
+    // 2) 劫炎天降 sky-fire pillars (600ms ground warning each, called out in sequence)
+    for (const m of this.meteors) {
+      if (!m.fired) {
+        m.fireInMs -= delta;
+        const warn = Phaser.Math.Clamp(1 - m.fireInMs / 600, 0, 1);
+        if (m.fireInMs <= 600) {
+          const r = 70;
+          g.fillStyle(0xdc2626, 0.08 + warn * 0.14);
+          g.fillEllipse(m.x, this.groundY - 4, r * 2, r * 2 * ASPECT);
+          g.lineStyle(2.4, warn > 0.82 ? 0xffffff : JIEYAN_ORANGE, 0.92);
+          g.strokeEllipse(m.x, this.groundY - 4, r * 2, r * 2 * ASPECT);
+          const sweep = r * warn;
+          g.lineStyle(1.6, 0xffffff, 0.8);
+          g.strokeEllipse(m.x, this.groundY - 4, sweep * 2, sweep * 2 * ASPECT);
+        }
+        if (m.fireInMs <= 0) {
+          m.fired = true;
+          m.flashMs = 220;
+          this.scene.cameras.main.shake(80, 0.004);
+          this.callbacks.onSlashVfx?.(m.x, this.groundY - 80, 1, 84, JIEYAN_ORANGE, -84);
+          this.callbacks.onStrikePlayer({
+            sourceX: m.x,
+            sourceY: this.groundY - 200,
+            hitX: m.x,
+            hitY: this.groundY - 90,
+            hitMinX: m.x - 70,
+            hitMaxX: m.x + 70,
+            hitRadius: 70,
+            hitHalfHeight: 140,
+            damage: Math.round(this.config.damage * 0.9),
+            knockbackX: (playerX >= m.x ? 1 : -1) * 220,
+            knockbackY: -240,
+          });
+        }
+      } else if (m.flashMs > 0) {
+        m.flashMs -= delta;
+        const f = Phaser.Math.Clamp(m.flashMs / 220, 0, 1);
+        g.fillStyle(JIEYAN_ORANGE, 0.5 * f);
+        g.fillRect(m.x - 24, this.groundY - 420, 48, 416);
+        g.fillStyle(0xfff1e0, 0.75 * f);
+        g.fillRect(m.x - 7, this.groundY - 420, 14, 416);
+      }
+    }
+    this.meteors = this.meteors.filter((m) => !m.fired || m.flashMs > 0);
   }
 
   private drawWeaponGlint(x: number, y: number, color: number, size: number, alpha: number): void {
@@ -1635,6 +1884,24 @@ export class EnemyUnit {
         g.lineStyle(2, 0xfde047, 0.85);
         g.strokeEllipse(cx, cy, dropRingR * 2, dropRingR * 2 * ASPECT);
       }
+      return;
+    }
+
+    if (this.activeAttackMode === 'boss_meteor') {
+      const cx = this.body.center.x;
+      const cy = this.groundY - 4;
+      const r = 70 + progress * 60;
+      g.fillStyle(0xdc2626, 0.08 + progress * 0.08);
+      g.fillEllipse(cx, cy, r * 2, r * 2 * 0.34);
+      g.lineStyle(2.4, isFinalFlash ? 0xffffff : JIEYAN_ORANGE, 0.9);
+      g.strokeEllipse(cx, cy, r * 2, r * 2 * 0.34);
+      this.drawWeaponGlint(
+        cx + this.facing * 10,
+        this.body.top - 18 - progress * 22,
+        isFinalFlash ? 0xffffff : JIEYAN_ORANGE,
+        10 + progress * 8,
+        0.92
+      );
       return;
     }
 
@@ -1845,6 +2112,60 @@ export class EnemyUnit {
             lifeMs: 2400,
           });
         }
+        if (this.isJieyan) {
+          // 劫炎雙向對射: low rear volley leaves a clean jump window
+          const back = -dir as 1 | -1;
+          this.callbacks.onSlashVfx?.(
+            this.body.center.x + back * 42,
+            this.groundY - 52,
+            back,
+            110,
+            JIEYAN_ORANGE,
+            10
+          );
+          for (let i = 0; i < 2; i++) {
+            this.callbacks.onSpawnProjectile({
+              kind: 'orb',
+              x: this.body.center.x + back * (48 + i * 70),
+              y: this.groundY - 46,
+              vx: back * (500 + i * 40),
+              vy: 0,
+              radius: 16,
+              damage: Math.round(this.config.damage * 0.75),
+              knockbackX: back * 200,
+              knockbackY: -110,
+              color: JIEYAN_ORANGE,
+              lifeMs: 2400,
+            });
+          }
+        }
+        break;
+      }
+
+      case 'boss_meteor': {
+        this.attackDuration = 260;
+        this.stateTimer = this.attackDuration;
+        this.attackCooldown = 1900;
+        this.strikeDispatched = true;
+        this.triggerSquash(-0.12);
+        this.scene.cameras.main.shake(160, 0.006);
+        this.callbacks.onSlashVfx?.(
+          this.body.center.x,
+          this.body.top + 10,
+          this.facing,
+          120,
+          JIEYAN_ORANGE,
+          -80
+        );
+        const order = [0, -1, 1, -2, 2];
+        order.forEach((slot, i) => {
+          this.meteors.push({
+            x: Phaser.Math.Clamp(playerX + slot * 140, 90, 2310),
+            fireInMs: 600 + i * 280,
+            flashMs: 0,
+            fired: false,
+          });
+        });
         break;
       }
 
@@ -2143,6 +2464,8 @@ export class EnemyUnit {
     this.destroyed = true;
     this.telegraphGfx.destroy();
     this.fgGlintGfx.destroy();
+    this.hazardGfx?.destroy();
+    this.auraGfx?.destroy();
     this.shadowGfx.destroy();
     this.uiContainer.destroy(true);
     this.sprite.destroy();

@@ -92,6 +92,30 @@ export interface WaveSpawnSpec {
   archetype: EnemyArchetype;
   offsetX: number;
   hoverAltitude?: number;
+  /** Defend objective: this unit hunts the objective core instead of the player */
+  targetCore?: boolean;
+}
+
+export type StageRouteId = 'A' | 'B';
+
+/** Data-driven per-wave enemy mutation (B 路線異變) */
+export interface EnemyModifiers {
+  hpMult?: number;
+  toughMult?: number;
+  /** Attack cooldown recovery speed multiplier (>1 = attacks more often; telegraph length untouched for fairness) */
+  atkSpeedMult?: number;
+  /** Persistent base tint (e.g. 劫炎紅刃) */
+  tint?: number;
+  /** Boss mutation kit */
+  mutation?: 'jieyan';
+}
+
+export interface DefendObjectiveSpec {
+  kind: 'defend';
+  durationMs: number;
+  coreMaxHp: number;
+  coreName: string;
+  batches: Array<{ atMs: number; spawns: WaveSpawnSpec[] }>;
 }
 
 export interface WaveDefinition {
@@ -103,6 +127,15 @@ export interface WaveDefinition {
   bossEyebrow?: string;
   bossTitle?: string;
   bossSubtitle?: string;
+  bossAccentColor?: number;
+  /** Short HUD label (e.g. 'W3' / 'B3') */
+  waveLabel?: string;
+  /** Show the A/B route gate after this wave is cleared */
+  routeGateAfter?: boolean;
+  /** Sky mood for this wave (B 線金紅黃昏裂隙) */
+  skyMood?: 'dawn' | 'dusk';
+  modifiers?: EnemyModifiers;
+  objective?: DefendObjectiveSpec;
   spawns: WaveSpawnSpec[];
 }
 
@@ -115,6 +148,10 @@ export interface HudBossState {
   maxToughness: number;
   phase: 1 | 2;
   isBroken: boolean;
+  /** Optional overrides (defend-core objective reuses the top tactical bar) */
+  badgeLabel?: string;
+  badgeColor?: string;
+  hpColor?: number;
 }
 
 export interface HudWaveState {
@@ -127,6 +164,9 @@ export interface HudWaveState {
   totalCount: number;
   clearingInMs: number;
   boss?: HudBossState | null;
+  waveLabel?: string;
+  route?: StageRouteId;
+  statusOverride?: string;
 }
 
 export interface HudTestState {
@@ -136,6 +176,8 @@ export interface HudTestState {
 
 export type TestActionPayload =
   | { type: 'selectWave'; wave: number }
+  | { type: 'selectRouteWave'; route: StageRouteId; wave: number }
+  | { type: 'openRouteGate' }
   | { type: 'resetWave' }
   | { type: 'spawnEnemy'; archetype: EnemyArchetype }
   | { type: 'clearEnemies' }

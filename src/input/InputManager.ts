@@ -11,6 +11,7 @@ export class InputManager {
   private keys: {
     left: Phaser.Input.Keyboard.Key[];
     right: Phaser.Input.Keyboard.Key[];
+    down: Phaser.Input.Keyboard.Key[];
     jump: Phaser.Input.Keyboard.Key[];
     attack: Phaser.Input.Keyboard.Key[];
     dash: Phaser.Input.Keyboard.Key[];
@@ -21,6 +22,7 @@ export class InputManager {
   };
 
   private virtualMoveX = 0;
+  private virtualMoveY = 0;
   private attackHeldVirtual = false;
   private skill1HeldVirtual = false;
   private attackWasHeld = false;
@@ -43,6 +45,10 @@ export class InputManager {
       right: [
         kb.addKey(Phaser.Input.Keyboard.KeyCodes.D),
         kb.addKey(Phaser.Input.Keyboard.KeyCodes.RIGHT),
+      ],
+      down: [
+        kb.addKey(Phaser.Input.Keyboard.KeyCodes.S),
+        kb.addKey(Phaser.Input.Keyboard.KeyCodes.DOWN),
       ],
       jump: [
         kb.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE),
@@ -108,6 +114,16 @@ export class InputManager {
 
   public setVirtualMoveX(value: number): void {
     this.virtualMoveX = Phaser.Math.Clamp(value, -1, 1);
+  }
+
+  /** Joystick vertical axis (+1 = pushed down); used for 「下＋跳」 platform drop-through */
+  public setVirtualMoveY(value: number): void {
+    this.virtualMoveY = Phaser.Math.Clamp(value, -1, 1);
+  }
+
+  public isDownHeld(): boolean {
+    if (this.keys.down.some((k) => k.isDown)) return true;
+    return this.virtualMoveY > 0.6;
   }
 
   public triggerVirtualAction(action: ActionName, _now: number): void {

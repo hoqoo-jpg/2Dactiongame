@@ -59,6 +59,14 @@ export class Stage1MengzhouMap {
   private readonly motes: AmbientMote[] = [];
   private pillarRedrawAccumMs = 99;
 
+  // B 路線金紅黃昏裂隙 sky mood
+  private readonly duskTintTargets: Array<{
+    obj: Phaser.GameObjects.Image | Phaser.GameObjects.TileSprite;
+    duskTint: number;
+  }> = [];
+  private duskOverlay: Phaser.GameObjects.Rectangle | null = null;
+  private duskMode = false;
+
   constructor(scene: Phaser.Scene, groundY: number, worldWidth = 2400) {
     this.scene = scene;
     this.groundY = groundY;
@@ -94,6 +102,12 @@ export class Stage1MengzhouMap {
         .setDisplaySize(size.width, size.height);
     }
 
+    if (this.duskOverlay) {
+      this.duskOverlay
+        .setPosition(size.width / 2, size.height / 2)
+        .setSize(size.width + 80, size.height + 80);
+    }
+
     if (this.bambooLeft) {
       this.bambooLeft.y = size.height + 14;
     }
@@ -121,6 +135,7 @@ export class Stage1MengzhouMap {
           .setScale(1, Math.max(1, viewH / 720))
           .setDepth(-30)
       );
+      this.duskTintTargets.push({ obj: this.skyTile, duskTint: 0xff9f78 });
     } else {
       this.skyTile = this.track(
         this.scene.add
@@ -178,6 +193,7 @@ export class Stage1MengzhouMap {
           .setAlpha(0.92)
           .setDepth(-24)
       );
+      this.duskTintTargets.push({ obj: this.armillary, duskTint: 0xffc9a0 });
     }
 
     // Drifting mist & cloud wisps between far mountains and Xuanfang spires
@@ -208,7 +224,7 @@ export class Stage1MengzhouMap {
   private buildXuanfangHorizon(): void {
     const horizonBottomY = this.groundY - 72;
     if (this.scene.textures.exists('stage1_xuanfang_city')) {
-      this.track(
+      const cityL = this.track(
         this.scene.add
           .image(490, horizonBottomY, 'stage1_xuanfang_city')
           .setOrigin(0.5, 1)
@@ -216,7 +232,7 @@ export class Stage1MengzhouMap {
           .setScrollFactor(0.28)
           .setDepth(-18)
       );
-      this.track(
+      const cityR = this.track(
         this.scene.add
           .image(1280, horizonBottomY + 4, 'stage1_xuanfang_city')
           .setOrigin(0.5, 1)
@@ -225,6 +241,7 @@ export class Stage1MengzhouMap {
           .setScrollFactor(0.28)
           .setDepth(-18)
       );
+      this.duskTintTargets.push({ obj: cityL, duskTint: 0xd99a82 }, { obj: cityR, duskTint: 0xd99a82 });
     }
 
     // Swaying warm sky lanterns floating over Xuanfang mist valley
@@ -278,12 +295,13 @@ export class Stage1MengzhouMap {
   private buildTerraceAndMedallions(): void {
     const padW = this.worldWidth + 160;
     if (this.scene.textures.exists('stage1_terrace_floor')) {
-      this.track(
+      const terrace = this.track(
         this.scene.add
           .tileSprite(-80, this.groundY - 122, padW, 300, 'stage1_terrace_floor')
           .setOrigin(0, 0)
           .setDepth(-6)
       );
+      this.duskTintTargets.push({ obj: terrace, duskTint: 0xf2c6b0 });
     } else {
       this.track(
         this.scene.add
@@ -509,6 +527,66 @@ export class Stage1MengzhouMap {
     }
   }
 
+  /**
+   * 金紅黃昏裂隙 sky mood toggle (idempotent). Screen-space warm wash sits between the far
+   * parallax (-18) and gameplay layers, so glowing VFX & telegraphs stay crisp.
+   */
+  public setDuskMode(on: boolean, durationMs = 900): void {
+    if (this.duskMode === on) return;
+    this.duskMode = on;
+
+    for (const t of this.duskTintTargets) {
+      if (on) {
+        t.obj.setTint(t.duskTint);
+      } else {
+        t.obj.clearTint();
+      }
+    }
+
+    if (!this.duskOverlay) {
+      const w = this.scene.scale.width;
+      const h = this.scene.scale.height;
+      this.duskOverlay = this.track(
+        this.scene.add
+          .rectangle(w / 2, h / 2, w + 80, h + 80, 0xb4361a, 1)
+          .setScrollFactor(0)
+          .setAlpha(0)
+          .setDepth(-16.5)
+      );
+    }
+    this.scene.tweens.killTweensOf(this.duskOverlay);
+    this.scene.tweens.add({
+      targets: this.duskOverlay,
+      alpha: on ? 0.2 : 0,
+      duration: durationMs,
+      ease: 'Sine.easeInOut',
+    });
+    if (this.sunbeams) {
+      this.sunbeams.setVisible(!on);
+    }
+
+    // Petals & motes become drifting embers
+    for (let i = 0; i < this.motes.length; i++) {
+      const m = this.motes[i];
+      const isSakura = i % 3 === 0;
+      const isGold = i % 3 === 1;
+      const col = on
+        ? isSakura
+          ? 0xff7a3d
+          : isGold
+          ? 0xfacc15
+          : 0xff9a5a
+        : isSakura
+        ? 0xffd1e3
+        : isGold
+        ? 0xfef08a
+        : 0x5eead4;
+      m.dot.setFillStyle(col, m.dot.fillAlpha);
+      if (on && m.driftY > 0) m.driftY = -m.driftY;
+      if (!on && isSakura && m.driftY < 0) m.driftY = -m.driftY;
+    }
+  }
+
   public update(
     now: number,
     delta: number,
@@ -700,6 +778,8 @@ export class Stage1MengzhouMap {
       }
     }
     this.objects.length = 0;
+    this.duskTintTargets.length = 0;
+    this.duskOverlay = null;
     this.clouds.length = 0;
     this.lanterns.length = 0;
     this.pillars.length = 0;

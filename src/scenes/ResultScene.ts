@@ -161,20 +161,38 @@ export class ResultScene extends Phaser.Scene {
       .setOrigin(0, 0.5);
 
     const t = report.telemetry;
+    const routeTag = t.routeId === 'B' ? '  ·  B 線夢樞異變' : '';
     const stageSub = this.add
       .text(
         -490,
         -246,
-        `${report.stageTitle}  ·  完成 ${t.wavesCleared}/${t.totalWaves} 波次`,
+        `${report.stageTitle}  ·  完成 ${t.wavesCleared}/${t.totalWaves} 波次${routeTag}`,
         {
           fontFamily: FONT_UI,
           fontSize: '15px',
-          color: FUSION_COLORS.textCyan,
+          color: t.routeId === 'B' ? '#ffb27a' : FUSION_COLORS.textCyan,
         }
       )
       .setOrigin(0, 0.5);
 
     this.uiRoot.add([rankText, resultTitle, stageSub]);
+
+    // B 線通關專屬「劫炎印記」徽章（守點成功＋擊破劫炎異變 Boss）
+    if (report.routeMark) {
+      const markGfx = this.add.graphics();
+      drawChamferedRect(markGfx, -150, -280, 112, 30, 7, 0x2a0f08, 0.94, 0xff7a3d, 0.95, 1.6);
+      const markTxt = this.add
+        .text(-150, -280, `✦ ${report.routeMark}印記 ×1.5`, {
+          fontFamily: FONT_UI,
+          fontSize: '13px',
+          fontStyle: 'bold',
+          color: '#ffc59a',
+        })
+        .setOrigin(0.5);
+      const markRoot = this.add.container(0, 0, [markGfx, markTxt]).setAlpha(0);
+      this.uiRoot.add(markRoot);
+      this.tweens.add({ targets: markRoot, alpha: 1, duration: 260, delay: 460, ease: 'Sine.easeOut' });
+    }
 
     // Soft ambient lounge ground ring + caption pill leaving real lounge bar unobstructed
     const sceneGfx = this.add.graphics();
@@ -319,6 +337,7 @@ export class ResultScene extends Phaser.Scene {
       const texKey = LOOT_TEXTURE_KEYS[idx % LOOT_TEXTURE_KEYS.length];
       if (this.textures.exists(texKey)) {
         const iconImg = this.add.image(dx, dy - 20, texKey).setScale(0.46);
+        if (idx === 0 && report.routeMark) iconImg.setTint(0xffb07a);
         this.uiRoot.add(iconImg);
       } else {
         const fallbackIcon = this.add
