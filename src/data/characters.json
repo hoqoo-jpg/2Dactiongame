@@ -56,6 +56,13 @@
         "rune_ring": {
           "path": "assets/vfx/qingxiao_rune_ring.png",
           "type": "image"
+        },
+        "vortex": {
+          "path": "assets/vfx/qingxiao_vortex.png",
+          "type": "spritesheet",
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "frameRate": 14
         }
       }
     },

@@ -31,6 +31,8 @@ export interface CharacterController {
   onIntro(ctx: CharacterContext, now: number): void;
   onOutro(ctx: CharacterContext, now: number): void;
   onLand(ctx: CharacterContext, now: number): void;
+  /** Optional: pressing Jump during an airborne dash triggers a plunge/special instead of normal air-jump. */
+  onAirDashJump?(ctx: CharacterContext, now: number): boolean;
   fillTestResources(ctx: CharacterContext, now: number): void;
 
   buildHudSlice(ctx: CharacterContext, now: number): CharacterHudSlice;

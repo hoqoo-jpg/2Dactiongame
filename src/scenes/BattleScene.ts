@@ -1052,6 +1052,18 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
+    if (
+      !onFloor &&
+      this.isDashing &&
+      this.activeController.onAirDashJump &&
+      this.inputManager.consumeAction('jump', now)
+    ) {
+      this.cancelActiveDash(false);
+      if (this.activeController.onAirDashJump(this.charContext, now)) {
+        return;
+      }
+    }
+
     if (this.jumpCount < 2 && this.inputManager.consumeAction('jump', now)) {
       this.cancelActiveDash(false);
       this.isAttacking = false;
