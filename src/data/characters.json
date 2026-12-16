@@ -63,6 +63,13 @@
           "frameWidth": 256,
           "frameHeight": 256,
           "frameRate": 14
+        },
+        "wind_crescent": {
+          "path": "assets/vfx/qingxiao_wind_crescent.png",
+          "type": "spritesheet",
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "frameRate": 14
         }
       }
     },

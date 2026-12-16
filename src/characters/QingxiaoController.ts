@@ -222,7 +222,8 @@ export class QingxiaoController implements CharacterController {
     ctx.setAttacking(true);
     ctx.grantInvul(220);
     ctx.startAfterimageTrail(260, 42, 0x5eead4, 0.45);
-    ctx.playHeroAnim(ctx.hasHeroAnim('atk3') ? 'atk3' : 'attack', 0);
+    // Use downward heavy-cleave pose (Row 8 skill1 F2) instead of horizontal thrust
+    ctx.setHeroStaticFrame('skill1', 2);
     ctx.soundMgr.playSlash(3);
     ctx.emitBanner('御劍下劈・空中下落攻擊');
     ctx.playerBody.setVelocity(ctx.facing * 65, 860);
@@ -558,7 +559,8 @@ export class QingxiaoController implements CharacterController {
           atMs: 0,
           label: 'judgement_guqin_windup',
           run: () => {
-            ctx.playHeroAnim('skill1', 0);
+            // 原地雙手撫琴起勢（Row 10 ult F0 實體古琴）
+            ctx.setHeroStaticFrame('ult', 0);
             ctx.playerBody.setVelocityX(0);
             ctx.grantInvul(160);
             ctx.cameraZoomTo(1.03, 150, 'Cubic.easeOut');
@@ -571,6 +573,8 @@ export class QingxiaoController implements CharacterController {
           label: 'judgement_vortex_release',
           run: () => {
             const castNow = ctx.scene.time.now;
+            // 撥弦釋放氣動旋風（Row 10 ult F1 撥琴發力）
+            ctx.setHeroStaticFrame('ult', 1);
             this.spawnGuqinStringsVfx(ctx, ctx.playerX + ctx.facing * 48, ctx.playerCenterY - 8);
             ctx.spawnRingVfx(ctx.playerX + ctx.facing * 64, ctx.playerBottomY - 14, 0x5eead4, 1.3);
             ctx.soundMgr.playSlash(3);
@@ -603,6 +607,7 @@ export class QingxiaoController implements CharacterController {
           atMs: 280,
           label: 'judgement_cancel_window',
           run: () => {
+            ctx.setHeroStaticFrame('atk1', 3);
             ctx.setAttackCancelable(true);
             ctx.cameraZoomTo(1.0, 160, 'Cubic.easeInOut');
           },
@@ -1184,42 +1189,38 @@ export class QingxiaoController implements CharacterController {
             ctx.playerBody.setVelocityX(ctx.playerBody.velocity.x * 0.25);
           }
           if (step === 1) {
+            // 藏劍式 1 段：撥弦發出中距離「月牙風刃音波」（使用專屬風刃圖集，與實體飛劍區隔）
             this.spawnGuqinStringsVfx(ctx, ctx.playerX + ctx.facing * 52, ctx.playerCenterY - 8);
             ctx.spawnRingVfx(ctx.playerX + ctx.facing * 58, ctx.playerCenterY - 4, 0x5eead4);
-            this.spawnFlyingSword(
+            this.spawnSwordQiWave(
               ctx,
-              ctx.playerX + ctx.facing * 35,
-              ctx.playerCenterY - 10,
-              ctx.facing * 700,
-              0,
-              false,
-              24,
-              6,
-              25,
-              0xffffff,
-              0.3
+              ctx.playerX + ctx.facing * 42,
+              ctx.playerCenterY - 6,
+              ctx.facing * 720,
+              28,
+              8,
+              0x5eead4,
+              inImmortal ? 1.25 : 0.96
             );
           } else if (step === 2) {
             this.spawnJadeInkSlash(ctx, ctx.playerX + ctx.facing * 68, ctx.playerCenterY, 0x5eead4, 1.05, -14);
           } else if (step === 3) {
             this.spawnJadeInkSlash(ctx, ctx.playerX + ctx.facing * 70, ctx.playerCenterY - 4, 0x5eead4, 1.12, -22);
-            this.spawnJadeInkSlash(ctx, ctx.playerX + ctx.facing * 70, ctx.playerCenterY + 6, 0xfef08a, 1.12, 24);
           } else {
+            // 藏劍式 4 段：撥弦齊射 3 道扇形「月牙風刃音波」
             this.spawnGuqinStringsVfx(ctx, ctx.playerX + ctx.facing * 56, ctx.playerCenterY - 8);
             ctx.spawnRingVfx(ctx.playerX + ctx.facing * 62, ctx.playerCenterY - 4, 0xfef08a);
-            for (const a of [-0.26, 0, 0.26]) {
-              this.spawnFlyingSword(
+            for (const a of [-0.22, 0, 0.22]) {
+              this.spawnSwordQiWave(
                 ctx,
-                ctx.playerX + ctx.facing * 45,
+                ctx.playerX + ctx.facing * 48,
                 ctx.playerCenterY - 8,
                 Math.cos(a) * ctx.facing * 760,
-                Math.sin(a) * 440,
-                false,
-                32,
+                34,
                 10,
-                25,
-                0xffffff,
-                0.34
+                a === 0 ? 0xfef08a : 0x5eead4,
+                inImmortal ? 1.32 : 1.05,
+                Math.sin(a) * 320
               );
             }
           }
@@ -1228,15 +1229,42 @@ export class QingxiaoController implements CharacterController {
           const finalDmg =
             inImmortal && primary ? Math.round(dmg * primary.getMindLockMultiplier()) : dmg;
           const meleeRange = inImmortal ? 198 : 155;
+          // 執劍式 3 段採「突刺＋旋身斬」近戰二連多段判定
+          const firstHitDmg = step === 3 ? Math.round(finalDmg * 0.52) : finalDmg;
+          const firstHitTough = step === 3 ? Math.max(6, Math.round(toughDmg * 0.55)) : toughDmg;
           const hit = ctx.checkMeleeHit(
             meleeRange,
-            finalDmg,
-            toughDmg,
-            ctx.facing * (isFinisher ? 200 : 95),
+            firstHitDmg,
+            firstHitTough,
+            ctx.facing * (isFinisher ? 200 : step === 3 ? 65 : 95),
             step === 2 ? -120 : isFinisher ? -150 : -35,
-            isFinisher ? 90 : 50,
+            isFinisher ? 90 : step === 3 ? 34 : 50,
             isFinisher ? (enemy) => enemy.addMindLock(1) : undefined
           );
+
+          if (step === 3) {
+            ctx.scene.time.delayedCall(92, () => {
+              if (!ctx.scene.scene.isActive()) return;
+              ctx.soundMgr.playSlash(4);
+              this.spawnJadeInkSlash(ctx, ctx.playerX + ctx.facing * 72, ctx.playerCenterY + 6, 0xfef08a, 1.18, 24);
+              const hit2 = ctx.checkMeleeHit(
+                meleeRange + 12,
+                Math.round(finalDmg * 0.58),
+                Math.max(6, Math.round(toughDmg * 0.6)),
+                ctx.facing * 125,
+                -80,
+                48
+              );
+              if (hit2 && !hit) {
+                const hitNow2 = ctx.scene.time.now;
+                if (inImmortal) {
+                  this.heartSwordIntent = Math.min(100, this.heartSwordIntent + 20);
+                } else {
+                  this.addSwordSoul(25, hitNow2);
+                }
+              }
+            });
+          }
 
           if (hit) {
             const hitNow = ctx.scene.time.now;
@@ -1252,17 +1280,17 @@ export class QingxiaoController implements CharacterController {
             }
           }
 
-          // 曇體仙身：每次普攻揮出大範圍青藍「氣動劍氣波」（純能量月牙，與實體飛劍區隔）
-          if (inImmortal) {
+          // 曇體仙身：執劍式 2/3 段亦額外揮出大範圍青藍「氣動劍氣波」（1/4 段本身已強化為大月牙風刃）
+          if (inImmortal && !isHiddenSword) {
             this.spawnSwordQiWave(
               ctx,
               ctx.playerX + ctx.facing * 56,
               ctx.playerCenterY - 4,
-              ctx.facing * (isFinisher ? 820 : 720),
-              isFinisher ? 52 : 34,
-              isFinisher ? 14 : 9,
-              isFinisher ? 0xfef08a : 0x5eead4,
-              isFinisher ? 1.4 : 1.12
+              ctx.facing * 740,
+              36,
+              10,
+              0x5eead4,
+              1.2
             );
           }
         },
@@ -1294,7 +1322,8 @@ export class QingxiaoController implements CharacterController {
     this.airComboStep = (this.airComboStep % 3) + 1;
     const step = this.airComboStep;
 
-    const animKey = `atk${step}` as HeroAnimKey;
+    // 空中 1–3 段皆為執劍式揮斬：第 1 段改播 atk2（揮劍）而非 atk1（撥弦）
+    const animKey: HeroAnimKey = step === 1 ? 'atk2' : step === 2 ? 'atk3' : 'atk2';
     const baseDmg = step === 1 ? 36 : step === 2 ? 42 : 54;
     const dmg = inImmortal ? Math.round(baseDmg * 1.35) : baseDmg;
     const tough = step === 1 ? 10 : step === 2 ? 12 : 16;
@@ -1381,15 +1410,21 @@ export class QingxiaoController implements CharacterController {
       }
     };
 
-    // Beat 0 (0ms): 高速突進居合斬（橫向位移＋大範圍月牙斬擊）
-    ctx.setHeroStaticFrame('skill2', 1);
-    ctx.playerBody.setVelocity(ctx.facing * 560, -40);
-    ctx.soundMgr.playSlash(4);
-    this.spawnJadeInkSlash(ctx, ctx.playerX + ctx.facing * 88, ctx.playerCenterY - 4, 0x5eead4, 1.65, -8);
+    // Beat 0 (0ms): 高速突進（dash F1 前傾疾衝）→ 75ms 居合斬劈開（skill1 F2）
+    ctx.setHeroStaticFrame('dash', 1);
+    ctx.playerBody.setVelocity(ctx.facing * 580, -35);
+    ctx.soundMgr.playDash();
     ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY, 0x34d399, 1.2);
-    ctx.checkMeleeHit(240, 88, 28, ctx.facing * 180, -210, 72, (enemy) =>
-      enemy.addMindLock(3)
-    );
+
+    ctx.scene.time.delayedCall(75, () => {
+      if (!ctx.scene.scene.isActive() || this.playingTianJunFinisher || !this.pendingImmortalTransform) return;
+      ctx.setHeroStaticFrame('skill1', 2);
+      ctx.soundMgr.playSlash(4);
+      this.spawnJadeInkSlash(ctx, ctx.playerX + ctx.facing * 88, ctx.playerCenterY - 4, 0x5eead4, 1.68, -8);
+      ctx.checkMeleeHit(245, 88, 28, ctx.facing * 180, -210, 72, (enemy) =>
+        enemy.addMindLock(3)
+      );
+    });
 
     // Beat 1 (180ms): 煞停破境切換銀白髮【曇體仙身】
     ctx.scene.time.delayedCall(180, () => {
@@ -1665,7 +1700,8 @@ export class QingxiaoController implements CharacterController {
   }
 
   /**
-   * 曇體仙身專屬「氣動劍氣波」：純發光月牙能量刃（ADD 混合，無實體劍柄，與實體飛劍清楚區分）
+   * 藏劍式 1/4 段＆曇體仙身專屬「月牙風刃／氣動劍氣波」：
+   * 使用專屬 4 幀水墨月牙風刃圖集（ADD 混合，無實體劍柄，與實體飛劍清楚區分）
    */
   private spawnSwordQiWave(
     ctx: CharacterContext,
@@ -1675,30 +1711,34 @@ export class QingxiaoController implements CharacterController {
     damage: number,
     toughnessDamage: number,
     tint: number,
-    scale = 1.15
+    scale = 1.15,
+    vy = 0
   ): void {
+    const texKey = ctx.scene.textures.exists('vfx_qingxiao_wind_crescent')
+      ? 'vfx_qingxiao_wind_crescent'
+      : 'vfx_qingxiao_slash';
     ctx.spawnProjectile({
-      textureKey: 'vfx_qingxiao_slash',
+      textureKey: texKey,
       x,
       y,
       vx,
-      vy: 0,
+      vy,
       behavior: 'linear',
       damage,
       toughnessDamage,
       hitstopMs: 26,
       tint,
       blendMode: Phaser.BlendModes.ADD,
-      scale: scale * 0.62,
-      lifeMs: 560,
+      scale: scale * 0.56,
+      lifeMs: 620,
       impactRingColor: tint,
       trail: {
         color: tint,
         coreColor: 0xe0f2fe,
         maxPoints: 9,
-        width: Math.round(scale * 16),
-        alpha: 0.65,
-        tailOffset: 24,
+        width: Math.round(scale * 15),
+        alpha: 0.62,
+        tailOffset: 28,
         blendMode: Phaser.BlendModes.ADD,
         fadeOutMs: 110,
       },
