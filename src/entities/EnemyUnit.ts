@@ -732,8 +732,48 @@ export class EnemyUnit {
     this.mindLockTimer = 6000;
   }
 
+  public getMindLockStacks(): number {
+    return this.mindLockStacks;
+  }
+
   public getMindLockMultiplier(): number {
-    return 1 + this.mindLockStacks * 0.12;
+    return 1 + this.mindLockStacks * 0.08;
+  }
+
+  public consumeMindLockStacks(): number {
+    const count = this.mindLockStacks;
+    this.mindLockStacks = 0;
+    this.mindLockTimer = 0;
+    return count;
+  }
+
+  public applyTrueToughnessDamage(amount: number): boolean {
+    if (!this.isAlive() || amount <= 0) return false;
+    this.toughness = Math.max(0, this.toughness - amount);
+    this.spawnFloatingText(
+      this.body.center.x,
+      this.body.top - 18,
+      `✦ 心識引爆 -${Math.round(amount)}韌`,
+      '#5eead4',
+      1.15
+    );
+    const broke = this.toughness <= 0 && this.state !== 'broken';
+    if (broke) {
+      this.parryOpen = false;
+      this.bossSlashComboLeft = 0;
+      this.diveFollowupPending = false;
+      this.telegraphGfx.clear();
+      this.fgGlintGfx.clear();
+      this.state = 'broken';
+      this.stateTimer = this.archetype === 'boss' ? 2800 : this.isAerial ? 3000 : 2500;
+      this.toughness = 0;
+      this.aerialKnockdownTimer = 0;
+      this.body.setAllowGravity(true);
+      this.sprite.setTint(0x93c5fd);
+      this.spawnFloatingText(this.body.center.x, this.body.top - 36, '⚡ 破韌！', '#fde047', 1.25);
+    }
+    this.syncBars();
+    return broke;
   }
 
   public applyBlocked(durationMs = 2000): void {
@@ -1473,7 +1513,11 @@ export class EnemyUnit {
     if (aiFrozen) statusTags.push('❄ 停攻');
     if (this.state === 'broken') statusTags.push('破韌!');
     if (this.parryOpen) statusTags.push('✦可彈刀');
-    if (this.mindLockStacks > 0) statusTags.push(`心識 ×${this.mindLockStacks}`);
+    if (this.mindLockStacks >= 5) {
+      statusTags.push('✦心識 5/5[滿]');
+    } else if (this.mindLockStacks > 0) {
+      statusTags.push(`◆心識 ${this.mindLockStacks}/5`);
+    }
     if (blocked) statusTags.push('🚫 緩速');
     this.statusText.setText(statusTags.join(' '));
 

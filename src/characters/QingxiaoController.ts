@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { SkillTimelineHandle, runSkillTimeline } from '../combat/SkillTimeline';
+import type { EnemyUnit } from '../entities/EnemyUnit';
 import { CharacterContext } from './CharacterContext';
 import { CharacterController, SuperArmorConfig } from './CharacterController';
 import { CharacterHudSlice, HeroAnimKey, hexToNumber } from './types';
@@ -26,14 +27,24 @@ export class QingxiaoController implements CharacterController {
   private swordSoul = 0;
   private heartSwordIntent = 0;
   private spiritActiveUntil = 0;
+  /** 單次曇體仙身已透過命中延長的毫秒數（上限 2000ms） */
+  private spiritExtendedMs = 0;
+  /** 追蹤是否正處於曇體仙身中，用於 8s 自然到期時觸發保底天鈞或能量返還 */
+  private immortalActiveFlag = false;
+  /** 仙身狀態施放必殺技時凍結剩餘秒數，結束後原樣歸還防吞秒數 */
+  private ultFrozenSpiritRemainMs = 0;
   /** 「天心空明」雙能量條獲取速度 ×1.5 結束時間 */
   private tianXinUntil = 0;
 
   private attackComboStep = 0;
   private airComboStep = 0;
   private attackComboWindowUntil = 0;
+  /** 地面 A4 起手時間（前 180ms 內按 U 仍寬容取消並觸發凌霄） */
+  private a4StartTime = 0;
   private s1LingXiaoReadyAt = 0;
   private s1AirReadyAt = 0;
+  /** 常態未滿雙槽時技能二《調律・易弦》獨立冷卻（4.5s） */
+  private tuneSkillReadyAt = 0;
   private afterJudgementA4Until = 0;
   private afterAir3A3Until = 0;
   private dodgeCounterWindowUntil = 0;
@@ -104,6 +115,8 @@ export class QingxiaoController implements CharacterController {
     this.pendingImmortalTransform = false;
     this.introSkill1Boost = false;
     this.gentleHoverUntil = 0;
+    this.ultFrozenSpiritRemainMs = 0;
+    this.a4StartTime = 0;
   }
 
   public onExitActive(ctx: CharacterContext, _now: number): void {
@@ -111,6 +124,10 @@ export class QingxiaoController implements CharacterController {
     this.activeSkill1Timeline = null;
     this.activeUltTimeline?.cancel();
     this.activeUltTimeline = null;
+    this.ultFrozenSpiritRemainMs = 0;
+    this.immortalActiveFlag = false;
+    this.spiritExtendedMs = 0;
+    this.a4StartTime = 0;
     this.afterJudgementA4Until = 0;
     this.afterAir3A3Until = 0;
     this.dodgeCounterWindowUntil = 0;
@@ -132,6 +149,9 @@ export class QingxiaoController implements CharacterController {
     if (this.activeSkill1Timeline && !ctx.isAttacking) {
       this.activeSkill1Timeline.cancel();
       this.activeSkill1Timeline = null;
+    }
+    if (this.ultFrozenSpiritRemainMs > 0 && this.activeUltTimeline) {
+      this.spiritActiveUntil = now + this.ultFrozenSpiritRemainMs;
     }
     if (now < this.gentleHoverUntil) {
       const targetCenterY =
@@ -201,6 +221,7 @@ export class QingxiaoController implements CharacterController {
       if (hit) {
         if (inImmortal) {
           this.heartSwordIntent = Math.min(100, this.heartSwordIntent + 25);
+          this.extendImmortalOnHit(now);
         } else {
           this.addSwordSoul(25, now);
         }
@@ -255,7 +276,49 @@ export class QingxiaoController implements CharacterController {
 
   private addSwordSoul(baseAmount: number, now: number): void {
     const mult = now < this.tianXinUntil ? 1.5 : 1;
-    this.swordSoul = Math.min(100, this.swordSoul + Math.round(baseAmount * mult));
+    const gain = Math.round(baseAmount * mult);
+    const total = this.swordSoul + gain;
+    if (total > 100) {
+      const overflow = total - 100;
+      this.swordSoul = 100;
+      // 劍韻溢位轉化：超過 100 的部分以 50% 比例自動轉化為【琴心】
+      const convertedQin = Math.round(overflow * 0.5);
+      if (convertedQin > 0 && now >= this.spiritActiveUntil) {
+        this.qinHeart = Math.min(100, this.qinHeart + convertedQin);
+      }
+    } else {
+      this.swordSoul = total;
+    }
+  }
+
+  /** 曇體仙身期間命中延時：每次命中延長 0.2s（單次變身上限 +2.0s） */
+  private extendImmortalOnHit(now: number): void {
+    if (now >= this.spiritActiveUntil && this.ultFrozenSpiritRemainMs <= 0) return;
+    if (this.spiritExtendedMs >= 2000) return;
+    const add = Math.min(200, 2000 - this.spiritExtendedMs);
+    this.spiritExtendedMs += add;
+    if (this.ultFrozenSpiritRemainMs > 0) {
+      this.ultFrozenSpiritRemainMs += add;
+    } else {
+      this.spiritActiveUntil += add;
+    }
+  }
+
+  /** 滿 5 層【心識鎖定】時由《天鈞蕩煞》或必殺技引爆：額外 +20 真實破韌，每層縮短行罰 CD 0.6s */
+  private detonateMaxMindLock(ctx: CharacterContext, enemy: EnemyUnit, now: number): void {
+    if (enemy.getMindLockStacks() < 5) return;
+    const stacks = enemy.consumeMindLockStacks();
+    if (stacks <= 0) return;
+    enemy.applyTrueToughnessDamage(20);
+    const cdReductionMs = stacks * 600;
+    if (ctx.s1ReadyAt > now) {
+      ctx.setS1ReadyAt(Math.max(now, ctx.s1ReadyAt - cdReductionMs));
+    }
+    ctx.spawnRingVfx(enemy.body.center.x, enemy.body.center.y, 0xfef08a, 1.85);
+    ctx.spawnRingVfx(enemy.body.center.x, enemy.body.center.y, 0x5eead4, 1.4);
+    ctx.emitBanner(
+      `✦ 心識 ${stacks} 層引爆！破韌 +20 · 行罰 CD -${(cdReductionMs / 1000).toFixed(1)}s`
+    );
   }
 
   public onNormalAttack(ctx: CharacterContext, now: number, onFloor: boolean): void {
@@ -304,6 +367,7 @@ export class QingxiaoController implements CharacterController {
 
     if (hit && inImmortal) {
       this.heartSwordIntent = Math.min(100, this.heartSwordIntent + 20);
+      this.extendImmortalOnHit(now);
     }
 
     ctx.scene.time.delayedCall(340, () => {
@@ -334,6 +398,7 @@ export class QingxiaoController implements CharacterController {
     if (hit) {
       if (now < this.spiritActiveUntil) {
         this.heartSwordIntent = Math.min(100, this.heartSwordIntent + 35);
+        this.extendImmortalOnHit(now);
       } else {
         this.addSwordSoul(30, now);
       }
@@ -386,6 +451,7 @@ export class QingxiaoController implements CharacterController {
               if (hit) {
                 if (inImmortal) {
                   this.heartSwordIntent = Math.min(100, this.heartSwordIntent + 20);
+                  this.extendImmortalOnHit(ctx.scene.time.now);
                 } else {
                   this.addSwordSoul(20, ctx.scene.time.now);
                 }
@@ -424,13 +490,17 @@ export class QingxiaoController implements CharacterController {
       return;
     }
 
-    // Variant 2: During A2, A3, or Dodge Counter window -> 浮聲一剎・凌霄 (independent 2.5s CD)
-    const inLingXiaoWindow =
+    // Variant 2: 方向鍵覆寫（推左/右 + U 強制凌霄），或無方向時沿用 A2/A3/閃反/A4起手180ms寬容窗
+    const moveX = ctx.inputManager.getMoveX();
+    const inA4GraceWindow = this.attackComboStep === 4 && now - this.a4StartTime <= 180;
+    const inLingXiaoAutoWindow =
       (now <= this.attackComboWindowUntil &&
         (this.attackComboStep === 2 || this.attackComboStep === 3)) ||
-      now <= this.dodgeCounterWindowUntil;
+      now <= this.dodgeCounterWindowUntil ||
+      inA4GraceWindow;
+    const wantLingXiao = moveX !== 0 || inLingXiaoAutoWindow;
 
-    if (inLingXiaoWindow) {
+    if (wantLingXiao) {
       if (now < this.s1LingXiaoReadyAt) return;
       this.s1LingXiaoReadyAt = now + 2500;
       this.dodgeCounterWindowUntil = 0;
@@ -496,6 +566,7 @@ export class QingxiaoController implements CharacterController {
               if (anyHit) {
                 if (inImmortal) {
                   this.heartSwordIntent = Math.min(100, this.heartSwordIntent + 20);
+                  this.extendImmortalOnHit(ctx.scene.time.now);
                 } else {
                   this.addSwordSoul(30, ctx.scene.time.now);
                 }
@@ -644,8 +715,70 @@ export class QingxiaoController implements CharacterController {
     if (this.qinHeart >= 100 && this.swordSoul >= 100) {
       this.performSkill2(ctx, now);
     } else {
-      ctx.emitBanner(`琴心(${this.qinHeart})／劍韻(${this.swordSoul}) 需皆滿 100 才可結仙身`);
+      this.performTuneSkill(ctx, now);
     }
+  }
+
+  /**
+   * 技能二常態小招《調律・易弦》（獨立 CD 4.5s）：
+   * 僅雙槽未滿時可用。撥弦震出防身環形音波（42 傷、小幅擊退），並將 25 點較高資源轉化為較低資源。
+   */
+  private performTuneSkill(ctx: CharacterContext, now: number): void {
+    if (now < this.tuneSkillReadyAt) {
+      const rem = ((this.tuneSkillReadyAt - now) / 1000).toFixed(1);
+      ctx.emitBanner(`調律・易弦 冷卻中（${rem}s）`);
+      return;
+    }
+    this.tuneSkillReadyAt = now + 4500;
+    this.activeSkill1Timeline?.cancel();
+    this.activeSkill1Timeline = null;
+    ctx.autoFaceNearestEnemy();
+    ctx.setAttacking(true);
+    ctx.grantInvul(160);
+    ctx.playerBody.setVelocityX(0);
+
+    // 撥弦防身音波
+    ctx.setHeroStaticFrame('ult', 1);
+    ctx.soundMgr.playSwordSummon();
+    this.spawnGuqinStringsVfx(ctx, ctx.playerX, ctx.playerCenterY - 6);
+    ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY, 0x5eead4, 1.55);
+    ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY, 0xfef08a, 1.15);
+    ctx.checkAoeHitAt(
+      ctx.playerX,
+      ctx.playerCenterY,
+      210,
+      140,
+      42,
+      16,
+      ctx.facing * 220,
+      -110,
+      42
+    );
+
+    // 將 25 點較高資源轉化為較低資源（若相等則補 +10 琴心起手）
+    if (this.swordSoul > this.qinHeart) {
+      const shift = Math.min(25, this.swordSoul);
+      this.swordSoul -= shift;
+      this.qinHeart = Math.min(100, this.qinHeart + shift);
+      ctx.emitBanner(`調律・易弦！劍韻 → 琴心 +${shift}`);
+    } else if (this.qinHeart > this.swordSoul) {
+      const shift = Math.min(25, this.qinHeart);
+      this.qinHeart -= shift;
+      this.swordSoul = Math.min(100, this.swordSoul + shift);
+      ctx.emitBanner(`調律・易弦！琴心 → 劍韻 +${shift}`);
+    } else {
+      this.addQinHeart(10, now);
+      ctx.emitBanner('調律・易弦！環形音波防身 · 琴心 +10');
+    }
+
+    ctx.scene.time.delayedCall(220, () => {
+      if (!ctx.scene.scene.isActive()) return;
+      ctx.setAttackCancelable(true);
+    });
+    ctx.scene.time.delayedCall(320, () => {
+      if (!ctx.scene.scene.isActive()) return;
+      ctx.setAttacking(false);
+    });
   }
 
   public onUltimate(ctx: CharacterContext, now: number): void {
@@ -655,12 +788,17 @@ export class QingxiaoController implements CharacterController {
     ctx.autoFaceNearestEnemy(1400);
     ctx.consumeEnergy(ctx.maxEnergy);
     ctx.setDashing(false);
-    // 賦予「天心空明」：12 秒內琴心／劍韻獲取速度 ×2，實現大招起手→秒滿雙槽→仙身循環
-    this.tianXinUntil = now + TIAN_XIN_DURATION_MS;
     const startedInImmortal = now < this.spiritActiveUntil;
+    const ultDmgMult = startedInImmortal ? 1.2 : 1.0;
     if (startedInImmortal) {
-      this.spiritActiveUntil = Math.max(this.spiritActiveUntil, now + 3350);
+      // 仙身施放：凍結剩餘仙身倒數，防演出期間吞秒數
+      this.ultFrozenSpiritRemainMs = Math.max(200, this.spiritActiveUntil - now);
       ctx.setHeroForm('alt');
+    } else {
+      // 常態施放：8s【天心空明】（雙資源 ×1.5）＋ 直接補 +20 琴心
+      this.ultFrozenSpiritRemainMs = 0;
+      this.qinHeart = Math.min(100, this.qinHeart + 20);
+      this.tianXinUntil = now + TIAN_XIN_DURATION_MS;
     }
 
     const accentColor = startedInImmortal ? 0x5eead4 : 0x38bdf8;
@@ -700,7 +838,11 @@ export class QingxiaoController implements CharacterController {
             ctx.setHeroStaticFrame('ult', 0);
             ctx.soundMgr.playDash();
             ctx.soundMgr.playSwordSummon();
-            ctx.emitBanner('天心空明！雙能量獲取 ×1.5 (8s)');
+            ctx.emitBanner(
+              startedInImmortal
+                ? '仙身滄瀾！倒數暫停 · 最終傷害 +20%'
+                : '天心空明！雙能量 ×1.5 (8s) · 琴心 +20'
+            );
             this.spawnGuqinStringsVfx(ctx, ctx.playerX, ctx.playerCenterY - 8);
             ctx.spawnRingVfx(ctx.playerX, ctx.groundY - 12, 0x5eead4);
             ctx.spawnHitSpark(ctx.playerX, ctx.playerCenterY + 24, ctx.facing, false, {
@@ -889,11 +1031,13 @@ export class QingxiaoController implements CharacterController {
                   (dx / len) * 1160,
                   (dy / len) * 1160,
                   false,
-                  28,
+                  Math.round(28 * ultDmgMult),
                   7,
                   14,
                   0xffffff,
-                  entry.scale
+                  entry.scale,
+                  undefined,
+                  startedInImmortal
                 );
               });
               this.activeUltTimeline?.addTimer(t);
@@ -910,7 +1054,8 @@ export class QingxiaoController implements CharacterController {
               ctx,
               originX - ctx.facing * 20,
               originY - 35,
-              lockedImpactX
+              lockedImpactX,
+              startedInImmortal
             );
           },
         },
@@ -928,7 +1073,7 @@ export class QingxiaoController implements CharacterController {
             ctx.spawnRingVfx(lockedImpactX, ctx.groundY - 36, 0x7dd3fc);
             const lockTarget = ctx.getPrimaryTarget(1400);
             const ultDmg = Math.round(
-              175 * (lockTarget ? lockTarget.getMindLockMultiplier() : 1)
+              175 * ultDmgMult * (lockTarget ? lockTarget.getMindLockMultiplier() : 1)
             );
             ctx.checkAoeHitAt(
               lockedImpactX,
@@ -939,7 +1084,8 @@ export class QingxiaoController implements CharacterController {
               58,
               ctx.facing * 260,
               -320,
-              140
+              140,
+              (enemy) => this.detonateMaxMindLock(ctx, enemy, ctx.scene.time.now)
             );
           },
         },
@@ -956,6 +1102,18 @@ export class QingxiaoController implements CharacterController {
           atMs: 3000,
           label: 'finish',
           run: () => {
+            if (this.ultFrozenSpiritRemainMs > 0) {
+              this.spiritActiveUntil = ctx.scene.time.now + this.ultFrozenSpiritRemainMs;
+              this.ultFrozenSpiritRemainMs = 0;
+            }
+            if (startedInImmortal) {
+              this.heartSwordIntent = Math.min(100, this.heartSwordIntent + 35);
+              ctx.emitBanner(
+                this.heartSwordIntent >= 100
+                  ? '心劍意已滿！按 天鈞 / 長按斬 引爆《天鈞蕩煞》'
+                  : `仙身滄瀾・心劍意 +35（${this.heartSwordIntent}/100）`
+              );
+            }
             ctx.setAttacking(false);
             ctx.setInvulnerable(false);
             this.activeUltTimeline = null;
@@ -963,6 +1121,10 @@ export class QingxiaoController implements CharacterController {
         },
       ],
       () => {
+        if (this.ultFrozenSpiritRemainMs > 0) {
+          this.spiritActiveUntil = ctx.scene.time.now + this.ultFrozenSpiritRemainMs;
+          this.ultFrozenSpiritRemainMs = 0;
+        }
         for (const entry of arrayedSwords) {
           if (entry.obj.scene) entry.obj.destroy();
         }
@@ -985,16 +1147,20 @@ export class QingxiaoController implements CharacterController {
     this.introSkill1Boost = true;
     ctx.playHeroAnim('skill1', 0);
     ctx.soundMgr.playSwordSummon();
-    ctx.emitBanner('變奏・改韻易調');
+    ctx.emitBanner('變奏・改韻易調（琴心 +25 · 劍韻 +15）');
     this.spawnJadeInkSlash(ctx, ctx.playerX + ctx.facing * 70, ctx.playerCenterY, 0x5eead4, 1.35, -15);
     ctx.checkMeleeHit(190, 56, 20, ctx.facing * 160, -240, 56);
-    this.addSwordSoul(25, now);
+    this.addQinHeart(25, now);
+    this.addSwordSoul(15, now);
     ctx.addEnergy(10);
   }
 
   public onOutro(ctx: CharacterContext, _now: number): void {
     this.pendingImmortalTransform = false;
     this.spiritActiveUntil = 0;
+    this.immortalActiveFlag = false;
+    this.spiritExtendedMs = 0;
+    this.ultFrozenSpiritRemainMs = 0;
     this.heartSwordIntent = 0;
     this.introSkill1Boost = false;
     ctx.autoFaceNearestEnemy(1400);
@@ -1012,15 +1178,20 @@ export class QingxiaoController implements CharacterController {
     const s1RemainMs = Math.max(0, ctx.s1ReadyAt - now);
     const s1LingXiaoRemainMs = Math.max(0, this.s1LingXiaoReadyAt - now);
     const s1AirRemainMs = Math.max(0, this.s1AirReadyAt - now);
+    const tuneRemainMs = Math.max(0, this.tuneSkillReadyAt - now);
     const spiritRemainMs = Math.max(0, this.spiritActiveUntil - now);
     const inImmortal = spiritRemainMs > 0;
     const dualReady = this.qinHeart >= 100 && this.swordSoul >= 100;
     const onFloor = ctx.playerBody.blocked.down || ctx.playerBody.touching.down;
+    const moveX = ctx.inputManager.getMoveX();
+    const inA4GraceWindow = this.attackComboStep === 4 && now - this.a4StartTime <= 180;
     const inLingXiaoWindow =
       onFloor &&
-      ((now <= this.attackComboWindowUntil &&
-        (this.attackComboStep === 2 || this.attackComboStep === 3)) ||
-        now <= this.dodgeCounterWindowUntil);
+      (moveX !== 0 ||
+        (now <= this.attackComboWindowUntil &&
+          (this.attackComboStep === 2 || this.attackComboStep === 3)) ||
+        now <= this.dodgeCounterWindowUntil ||
+        inA4GraceWindow);
 
     let skill1Label = '行罰';
     let skill1SubText =
@@ -1110,17 +1281,29 @@ export class QingxiaoController implements CharacterController {
         skill1Highlight,
         skill1Icon,
         skill1GlowColor,
-        skill2Label: inImmortal ? ctx.config.hud.skill2ActiveLabel : ctx.config.hud.skill2Label,
+        skill2Label: inImmortal
+          ? ctx.config.hud.skill2ActiveLabel
+          : dualReady
+            ? ctx.config.hud.skill2Label
+            : '調律',
         skill2SubText: inImmortal
           ? this.heartSwordIntent >= 100
             ? '天鈞!'
             : `心意${this.heartSwordIntent}`
           : dualReady
             ? '變身!'
-            : `${Math.min(this.qinHeart, this.swordSoul)}%`,
+            : tuneRemainMs > 0
+              ? `${(tuneRemainMs / 1000).toFixed(1)}s`
+              : '易弦',
         skill2Highlight: inImmortal ? this.heartSwordIntent >= 100 : dualReady,
-        skill2Ready: inImmortal ? this.heartSwordIntent >= 100 : dualReady,
-        skill2Icon: inImmortal ? 'qx_heavy2_eruption' : 'qx_forte_immortal',
+        skill2Ready: inImmortal
+          ? this.heartSwordIntent >= 100
+          : dualReady || tuneRemainMs <= 0,
+        skill2Icon: inImmortal
+          ? 'qx_heavy2_eruption'
+          : dualReady
+            ? 'qx_forte_immortal'
+            : 'qx_skill1_base',
         skill2GlowColor: 0x2dd4bf,
         ultLabel: ctx.config.hud.ultLabel,
         ultIcon: 'qx_ult_swords',
@@ -1156,6 +1339,9 @@ export class QingxiaoController implements CharacterController {
     const step = this.attackComboStep;
     const isHiddenSword = step === 1 || step === 4;
     const isFinisher = step === 4;
+    if (isFinisher) {
+      this.a4StartTime = now;
+    }
 
     if (step === 1) {
       ctx.playerBody.setVelocityX(ctx.facing * 45);
@@ -1259,6 +1445,7 @@ export class QingxiaoController implements CharacterController {
                 const hitNow2 = ctx.scene.time.now;
                 if (inImmortal) {
                   this.heartSwordIntent = Math.min(100, this.heartSwordIntent + 20);
+                  this.extendImmortalOnHit(hitNow2);
                 } else {
                   this.addSwordSoul(25, hitNow2);
                 }
@@ -1273,6 +1460,7 @@ export class QingxiaoController implements CharacterController {
                 100,
                 this.heartSwordIntent + (isFinisher ? 30 : 20)
               );
+              this.extendImmortalOnHit(hitNow);
             } else if (isHiddenSword) {
               this.addQinHeart(isFinisher ? 35 : 25, hitNow);
             } else {
@@ -1351,6 +1539,7 @@ export class QingxiaoController implements CharacterController {
             const hitNow = ctx.scene.time.now;
             if (inImmortal) {
               this.heartSwordIntent = Math.min(100, this.heartSwordIntent + 20);
+              this.extendImmortalOnHit(hitNow);
             } else {
               this.addSwordSoul(20, hitNow);
             }
@@ -1433,6 +1622,8 @@ export class QingxiaoController implements CharacterController {
       ctx.playerBody.setVelocityX(0);
       this.gentleHoverOffsetY = 48;
       this.gentleHoverUntil = ctx.scene.time.now + 300;
+      this.spiritExtendedMs = 0;
+      this.immortalActiveFlag = true;
       this.spiritActiveUntil = ctx.scene.time.now + immortalMs;
       ctx.setHeroForm('alt');
       ctx.setHeroStaticFrame('skill2', 2);
@@ -1457,13 +1648,15 @@ export class QingxiaoController implements CharacterController {
     });
   }
 
-  private performTianJunFinisher(ctx: CharacterContext): void {
+  private performTianJunFinisher(ctx: CharacterContext, isPityAuto = false): void {
     if (this.playingTianJunFinisher) return;
     this.activeSkill1Timeline?.cancel();
     this.activeSkill1Timeline = null;
     ctx.autoFaceNearestEnemy(1400);
     const now = ctx.scene.time.now;
     this.spiritActiveUntil = 0;
+    this.immortalActiveFlag = false;
+    this.spiritExtendedMs = 0;
     this.heartSwordIntent = 0;
     this.playingTianJunFinisher = true;
     this.gentleHoverOffsetY = 74;
@@ -1472,7 +1665,9 @@ export class QingxiaoController implements CharacterController {
     ctx.setAttacking(true);
     ctx.setInvulnerable(true);
 
-    ctx.emitBanner('天鈞蕩煞・弦音碎玉，劍起坤輿！');
+    ctx.emitBanner(
+      isPityAuto ? '保底終結！天鈞蕩煞・劍起坤輿！' : '天鈞蕩煞・弦音碎玉，劍起坤輿！'
+    );
 
     const getTargetX = () => {
       const target = ctx.getPrimaryTarget();
@@ -1571,11 +1766,22 @@ export class QingxiaoController implements CharacterController {
         const amplified = Math.round(
           135 * (lockTarget ? lockTarget.getMindLockMultiplier() : 1)
         );
-        ctx.checkAoeHitAt(eruptX, ctx.groundY - 130, 210, 240, amplified, 50, ctx.facing * 90, -440, 110);
+        ctx.checkAoeHitAt(
+          eruptX,
+          ctx.groundY - 130,
+          210,
+          240,
+          amplified,
+          50,
+          ctx.facing * 90,
+          -440,
+          110,
+          (enemy) => this.detonateMaxMindLock(ctx, enemy, ctx.scene.time.now)
+        );
       });
     });
 
-    // Beat 3 (840-1120ms): Calm recovery pose F3 -> release hover and restore base form cleanly
+    // Beat 3 (840-1120ms): Calm recovery pose F3 -> release hover, restore base form, refund +25 QinHeart
     ctx.scene.time.delayedCall(840, () => {
       if (!ctx.scene.scene.isActive() || !this.playingTianJunFinisher) return;
       ctx.setHeroStaticFrame('skill2', 3);
@@ -1586,6 +1792,9 @@ export class QingxiaoController implements CharacterController {
       this.gentleHoverUntil = 0;
       if (ctx.scene.scene.isActive()) {
         ctx.setHeroForm('base');
+        // 縮短第二輪暖機時間：終結技結束後返還 25 點琴心
+        this.qinHeart = Math.min(100, this.qinHeart + 25);
+        ctx.addEnergy(25);
       }
       ctx.setAttacking(false);
       ctx.setInvulnerable(false);
@@ -1735,6 +1944,12 @@ export class QingxiaoController implements CharacterController {
       scale: scale * 0.72,
       lifeMs: 620,
       impactRingColor: tint === 0xffffff ? 0x5eead4 : tint,
+      onHit: () => {
+        const hitNow = ctx.scene.time.now;
+        if (hitNow < this.spiritActiveUntil) {
+          this.extendImmortalOnHit(hitNow);
+        }
+      },
     });
   }
 
@@ -1878,6 +2093,25 @@ export class QingxiaoController implements CharacterController {
 
   private updateSpiritCompanion(ctx: CharacterContext, now: number, delta: number): void {
     if (now >= this.spiritActiveUntil) {
+      if (this.immortalActiveFlag && !this.playingTianJunFinisher) {
+        this.immortalActiveFlag = false;
+        this.spiritExtendedMs = 0;
+        if (this.heartSwordIntent >= 80) {
+          // 退場保底：心劍意達 80 以上時自動施放一次標準倍率《天鈞蕩煞》再切回藍髮
+          this.cleanupSpiritOrb();
+          if (this.immortalAuraSprite?.visible) {
+            this.immortalAuraSprite.setVisible(false);
+          }
+          this.performTianJunFinisher(ctx, true);
+          return;
+        }
+        const energyRefund = Math.floor(this.heartSwordIntent / 10) * 2;
+        this.heartSwordIntent = 0;
+        if (energyRefund > 0) {
+          ctx.addEnergy(energyRefund);
+          ctx.emitBanner(`曇體仙身結束 · 返還能量 +${energyRefund}`);
+        }
+      }
       if (!this.playingTianJunFinisher && ctx.heroForm !== 'base') {
         ctx.setHeroForm('base');
       }
@@ -2149,9 +2383,30 @@ export class QingxiaoController implements CharacterController {
     hitstopMs: number,
     tint: number,
     scale: number,
-    onHit?: Parameters<CharacterContext['spawnProjectile']>[0]['onHit']
+    onHit?: Parameters<CharacterContext['spawnProjectile']>[0]['onHit'],
+    cyanGoldAfterimage = false
   ): void {
     const scaled = scale * 0.9;
+    if (cyanGoldAfterimage) {
+      const ghost = ctx.scene.add
+        .image(x, y, 'vfx_qingxiao_sword')
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setTint(0xfef08a)
+        .setAlpha(0.55)
+        .setScale(scaled * 1.08)
+        .setRotation(Math.atan2(vy, vx))
+        .setDepth(11.5);
+      ctx.scene.tweens.add({
+        targets: ghost,
+        x: x + vx * 0.045,
+        y: y + vy * 0.045,
+        alpha: 0,
+        scale: scaled * 1.24,
+        duration: 180,
+        ease: 'Cubic.easeOut',
+        onComplete: () => ghost.destroy(),
+      });
+    }
     ctx.spawnProjectile({
       textureKey: 'vfx_qingxiao_sword',
       x,
@@ -2165,19 +2420,19 @@ export class QingxiaoController implements CharacterController {
       tint,
       blendMode: Phaser.BlendModes.NORMAL,
       trail: {
-        color: homing ? 0x5eead4 : 0x38bdf8,
-        coreColor: 0xe0f2fe,
-        maxPoints: homing ? 14 : 11,
-        width: Math.max(5, Math.round(scaled * 26)),
-        alpha: 0.74,
+        color: cyanGoldAfterimage ? 0x5eead4 : homing ? 0x5eead4 : 0x38bdf8,
+        coreColor: cyanGoldAfterimage ? 0xfef08a : 0xe0f2fe,
+        maxPoints: cyanGoldAfterimage ? 15 : homing ? 14 : 11,
+        width: Math.max(5, Math.round(scaled * (cyanGoldAfterimage ? 31 : 26))),
+        alpha: cyanGoldAfterimage ? 0.86 : 0.74,
         tailOffset: Math.round(scaled * 80),
         blendMode: Phaser.BlendModes.ADD,
-        fadeOutMs: 130,
+        fadeOutMs: cyanGoldAfterimage ? 175 : 130,
       },
       scale: scaled,
       lifeMs: 1100,
-      impactRingColor: 0x38bdf8,
-      hitRingColor: 0x7dd3fc,
+      impactRingColor: cyanGoldAfterimage ? 0xfef08a : 0x38bdf8,
+      hitRingColor: cyanGoldAfterimage ? 0x5eead4 : 0x7dd3fc,
       onHit,
     });
   }
@@ -2370,7 +2625,8 @@ export class QingxiaoController implements CharacterController {
     ctx: CharacterContext,
     startX: number,
     startY: number,
-    targetX: number
+    targetX: number,
+    cyanGoldAfterimage = false
   ): void {
     const endX = targetX;
     const endY = ctx.groundY + 14;
@@ -2386,13 +2642,53 @@ export class QingxiaoController implements CharacterController {
       .image(startX, startY, 'vfx_qingxiao_giant_sword')
       .setOrigin(0.5, 1.0)
       .setScale(0.9)
-      .setAlpha(0.16)
+      .setAlpha(cyanGoldAfterimage ? 0.24 : 0.16)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(18.1);
+    if (cyanGoldAfterimage) {
+      swordSheen.setTint(0xfef08a);
+    }
 
     const angle = Math.atan2(endY - startY, endX - startX) - Math.PI / 2;
     sword.setRotation(angle);
     swordSheen.setRotation(angle);
+
+    // 仙身施放：附加青金雙層殘影隨巨劍斜貫墜落
+    if (cyanGoldAfterimage) {
+      const ghostSpecs: Array<{ tint: number; delay: number; alpha: number; scale: number }> = [
+        { tint: 0x5eead4, delay: 32, alpha: 0.42, scale: 0.96 },
+        { tint: 0xfef08a, delay: 68, alpha: 0.34, scale: 1.02 },
+      ];
+      for (const gs of ghostSpecs) {
+        const ghost = ctx.scene.add
+          .image(startX, startY, 'vfx_qingxiao_giant_sword')
+          .setOrigin(0.5, 1.0)
+          .setScale(gs.scale)
+          .setAlpha(gs.alpha)
+          .setTint(gs.tint)
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setRotation(angle)
+          .setDepth(17.8);
+        ctx.scene.tweens.add({
+          targets: ghost,
+          x: endX,
+          y: endY,
+          delay: gs.delay,
+          duration: 190,
+          ease: 'Expo.easeIn',
+          onComplete: () => {
+            ctx.scene.tweens.add({
+              targets: ghost,
+              alpha: 0,
+              scaleX: gs.scale * 1.18,
+              duration: 320,
+              ease: 'Cubic.easeOut',
+              onComplete: () => ghost.destroy(),
+            });
+          },
+        });
+      }
+    }
 
     // Diagonal velocity streak speed-lines parallel to the plunging sword trajectory
     const dx = endX - startX;
@@ -2411,6 +2707,12 @@ export class QingxiaoController implements CharacterController {
       { off: -16, width: 3.4, color: 0x7dd3fc, alpha: 0.82 },
       { off: 18, width: 3.0, color: 0x38bdf8, alpha: 0.78 },
       { off: 46, width: 1.5, color: 0xfef08a, alpha: 0.65 },
+      ...(cyanGoldAfterimage
+        ? [
+            { off: -64, width: 2.4, color: 0xfef08a, alpha: 0.8 },
+            { off: 64, width: 2.6, color: 0x5eead4, alpha: 0.82 },
+          ]
+        : []),
     ];
     for (const ls of lineSpecs) {
       plungeGfx.lineStyle(ls.width, ls.color, ls.alpha);

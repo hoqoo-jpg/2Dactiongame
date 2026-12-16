@@ -1004,7 +1004,9 @@ export class HUDScene extends Phaser.Scene {
     this.energyFill.setSize(212 * enRatio, 5).setFillStyle(snap.accentColor);
     const ultText = isTouch ? snap.ultReadyText.replace(/\s*\(O\)/g, '') : snap.ultReadyText;
     this.energyText.setText(
-      snap.energy >= snap.maxEnergy ? ultText : `共鳴 ${snap.energy} / ${snap.maxEnergy}`
+      snap.energy >= snap.maxEnergy
+        ? ultText
+        : `共鳴 ${Math.floor(snap.energy)} / ${Math.round(snap.maxEnergy)}`
     );
 
     const switchReady = snap.switchRemainMs <= 0;
