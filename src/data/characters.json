@@ -69,7 +69,14 @@
           "type": "spritesheet",
           "frameWidth": 256,
           "frameHeight": 256,
-          "frameRate": 14
+          "frameRate": 16
+        },
+        "guqin_burst": {
+          "path": "assets/vfx/qingxiao_guqin_burst.png",
+          "type": "spritesheet",
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "frameRate": 15
         }
       }
     },

@@ -155,6 +155,9 @@ export interface ProjectileSpec {
   scale?: number;
   tint?: number;
   blendMode?: Phaser.BlendModes;
+  /** Optional spritesheet animation key to play on the projectile instead of a static image */
+  animKey?: string;
+  animRepeat?: number;
   trail?: ProjectileTrailSpec;
   depth?: number;
   lifeMs?: number;

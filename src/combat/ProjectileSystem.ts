@@ -4,7 +4,7 @@ import { ProjectileSpec, ProjectileTrailSpec } from '../characters/types';
 
 interface ActiveProjectile {
   spec: ProjectileSpec;
-  gfx: Phaser.GameObjects.Image;
+  gfx: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
   trailGfx: Phaser.GameObjects.Graphics | null;
   trailPoints: Array<{ x: number; y: number }>;
   vx: number;
@@ -29,8 +29,15 @@ export class ProjectileSystem {
   }
 
   public spawn(spec: ProjectileSpec): void {
-    const gfx = this.scene.add
-      .image(spec.x, spec.y, spec.textureKey)
+    let gfx: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
+    if (spec.animKey && this.scene.anims.exists(spec.animKey)) {
+      const sp = this.scene.add.sprite(spec.x, spec.y, spec.textureKey, 0);
+      sp.play({ key: spec.animKey, repeat: spec.animRepeat ?? -1 });
+      gfx = sp;
+    } else {
+      gfx = this.scene.add.image(spec.x, spec.y, spec.textureKey);
+    }
+    gfx
       .setBlendMode(spec.blendMode ?? Phaser.BlendModes.ADD)
       .setDepth(spec.depth ?? 16)
       .setScale(spec.scale ?? 0.3);

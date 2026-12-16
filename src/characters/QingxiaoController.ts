@@ -1207,8 +1207,8 @@ export class QingxiaoController implements CharacterController {
           } else if (step === 3) {
             this.spawnJadeInkSlash(ctx, ctx.playerX + ctx.facing * 70, ctx.playerCenterY - 4, 0x5eead4, 1.12, -22);
           } else {
-            // 藏劍式 4 段：撥弦齊射 3 道扇形「月牙風刃音波」
-            this.spawnGuqinStringsVfx(ctx, ctx.playerX + ctx.facing * 56, ctx.playerCenterY - 8);
+            // 藏劍式 4 段：撥弦炸開「五線譜琴弦＋青玉劍陣」8 幀專屬特效 ＋ 3 道扇形月牙風刃
+            this.spawnGuqinBurstVfx(ctx, ctx.playerX + ctx.facing * 78, ctx.playerCenterY - 8, inImmortal ? 1.2 : 1.0);
             ctx.spawnRingVfx(ctx.playerX + ctx.facing * 62, ctx.playerCenterY - 4, 0xfef08a);
             for (const a of [-0.22, 0, 0.22]) {
               this.spawnSwordQiWave(
@@ -1218,8 +1218,8 @@ export class QingxiaoController implements CharacterController {
                 Math.cos(a) * ctx.facing * 760,
                 34,
                 10,
-                a === 0 ? 0xfef08a : 0x5eead4,
-                inImmortal ? 1.32 : 1.05,
+                a === 0 ? 0xfef08a : 0xffffff,
+                inImmortal ? 1.28 : 1.02,
                 Math.sin(a) * 320
               );
             }
@@ -1701,7 +1701,7 @@ export class QingxiaoController implements CharacterController {
 
   /**
    * 藏劍式 1/4 段＆曇體仙身專屬「月牙風刃／氣動劍氣波」：
-   * 使用專屬 4 幀水墨月牙風刃圖集（ADD 混合，無實體劍柄，與實體飛劍清楚區分）
+   * 播放 8 幀水墨破風月牙動態圖集（ADD 混合，純手繪螺旋尾流、關閉程式尾拖避免疊線）
    */
   private spawnSwordQiWave(
     ctx: CharacterContext,
@@ -1714,11 +1714,15 @@ export class QingxiaoController implements CharacterController {
     scale = 1.15,
     vy = 0
   ): void {
-    const texKey = ctx.scene.textures.exists('vfx_qingxiao_wind_crescent')
-      ? 'vfx_qingxiao_wind_crescent'
-      : 'vfx_qingxiao_slash';
+    const hasCrescent = ctx.scene.textures.exists('vfx_qingxiao_wind_crescent');
+    const texKey = hasCrescent ? 'vfx_qingxiao_wind_crescent' : 'vfx_qingxiao_slash';
+    const animKey = hasCrescent ? 'vfx_qingxiao_wind_crescent_anim' : undefined;
+    // Preserve native ice-cyan painted gradient unless a gold accent tint is requested
+    const effectiveTint = tint === 0x5eead4 ? 0xffffff : tint;
     ctx.spawnProjectile({
       textureKey: texKey,
+      animKey,
+      animRepeat: -1,
       x,
       y,
       vx,
@@ -1727,21 +1731,38 @@ export class QingxiaoController implements CharacterController {
       damage,
       toughnessDamage,
       hitstopMs: 26,
-      tint,
+      tint: effectiveTint,
       blendMode: Phaser.BlendModes.ADD,
-      scale: scale * 0.56,
+      scale: scale * 0.72,
       lifeMs: 620,
-      impactRingColor: tint,
-      trail: {
-        color: tint,
-        coreColor: 0xe0f2fe,
-        maxPoints: 9,
-        width: Math.round(scale * 15),
-        alpha: 0.62,
-        tailOffset: 28,
-        blendMode: Phaser.BlendModes.ADD,
-        fadeOutMs: 110,
-      },
+      impactRingColor: tint === 0xffffff ? 0x5eead4 : tint,
+    });
+  }
+
+  /**
+   * 藏劍式第 4 段終結「化弦為劍」專屬 8 幀琴弦五線譜＋青玉劍陣爆發特效
+   */
+  private spawnGuqinBurstVfx(
+    ctx: CharacterContext,
+    x: number,
+    y: number,
+    scale = 1.0
+  ): void {
+    const texKey = 'vfx_qingxiao_guqin_burst';
+    const animKey = 'vfx_qingxiao_guqin_burst_anim';
+    if (!ctx.scene.textures.exists(texKey) || !ctx.scene.anims.exists(animKey)) {
+      this.spawnGuqinStringsVfx(ctx, x, y);
+      return;
+    }
+    const sp = ctx.scene.add
+      .sprite(x, y, texKey, 0)
+      .setScale(scale * 0.96)
+      .setFlipX(ctx.facing < 0)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(17);
+    sp.play({ key: animKey, repeat: 0 });
+    sp.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
+      if (sp.scene) sp.destroy();
     });
   }
 
