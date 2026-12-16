@@ -1611,8 +1611,8 @@ export class QingxiaoController implements CharacterController {
       .sprite(startX, floorY + 4, texKey, 0)
       .setOrigin(0.5, 1)
       .setScale(introBoost ? 1.05 : 0.92)
-      .setBlendMode(Phaser.BlendModes.ADD)
-      .setAlpha(0.95)
+      .setBlendMode(Phaser.BlendModes.NORMAL)
+      .setAlpha(0.96)
       .setDepth(13);
 
     const animKey = 'vfx_qingxiao_vortex_anim';
@@ -1732,7 +1732,7 @@ export class QingxiaoController implements CharacterController {
       toughnessDamage,
       hitstopMs: 26,
       tint: effectiveTint,
-      blendMode: Phaser.BlendModes.ADD,
+      blendMode: Phaser.BlendModes.NORMAL,
       scale: scale * 0.72,
       lifeMs: 620,
       impactRingColor: tint === 0xffffff ? 0x5eead4 : tint,
@@ -1758,7 +1758,7 @@ export class QingxiaoController implements CharacterController {
       .sprite(x, y, texKey, 0)
       .setScale(scale * 0.96)
       .setFlipX(ctx.facing < 0)
-      .setBlendMode(Phaser.BlendModes.ADD)
+      .setBlendMode(Phaser.BlendModes.NORMAL)
       .setDepth(17);
     sp.play({ key: animKey, repeat: 0 });
     sp.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
@@ -2197,6 +2197,7 @@ export class QingxiaoController implements CharacterController {
       flipX: ctx.facing < 0,
       tint: color === 0xfef08a ? 0xfff3b0 : undefined,
       depth: 16,
+      blendMode: Phaser.BlendModes.NORMAL,
     });
   }
 
