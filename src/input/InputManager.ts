@@ -28,6 +28,10 @@ export class InputManager {
   private attackWasHeld = false;
   private attackHoldStartMs = 0;
   private attackHoldTriggered = false;
+  private skill1WasHeld = false;
+  private skill1HoldStartMs = 0;
+  private skill1HoldTriggered = false;
+  private skill1TapReleasePendingUntil = 0;
   private buffer: BufferedAction[] = [];
   private readonly BUFFER_WINDOW_MS = 220;
 
@@ -92,6 +96,22 @@ export class InputManager {
       this.attackHoldTriggered = false;
     }
 
+    const isS1Held = this.isSkill1Held();
+    if (isS1Held) {
+      if (!this.skill1WasHeld) {
+        this.skill1WasHeld = true;
+        this.skill1HoldStartMs = performance.now();
+        this.skill1HoldTriggered = false;
+      }
+    } else if (this.skill1WasHeld) {
+      if (!this.skill1HoldTriggered) {
+        this.skill1TapReleasePendingUntil = now + this.BUFFER_WINDOW_MS;
+      }
+      this.skill1WasHeld = false;
+      this.skill1HoldStartMs = 0;
+      this.skill1HoldTriggered = false;
+    }
+
     const checkJustDown = (list: Phaser.Input.Keyboard.Key[], action: ActionName) => {
       for (const k of list) {
         if (Phaser.Input.Keyboard.JustDown(k)) {
@@ -148,6 +168,33 @@ export class InputManager {
 
   public isSkill1Held(): boolean {
     return this.skill1HeldVirtual || this.keys.skill1.some((k) => k.isDown);
+  }
+
+  /** Fires ONCE per hold once S1 has been held >= 280ms. */
+  public isSkill1HoldTriggered(): boolean {
+    if (!this.isSkill1Held()) {
+      return false;
+    }
+    const wallNow = performance.now();
+    if (!this.skill1WasHeld) {
+      this.skill1WasHeld = true;
+      this.skill1HoldStartMs = wallNow;
+      this.skill1HoldTriggered = false;
+    }
+    if (!this.skill1HoldTriggered && wallNow - this.skill1HoldStartMs >= 280) {
+      this.skill1HoldTriggered = true;
+      this.skill1TapReleasePendingUntil = 0;
+      return true;
+    }
+    return false;
+  }
+
+  public consumeSkill1TapRelease(now: number): boolean {
+    if (this.skill1TapReleasePendingUntil >= now) {
+      this.skill1TapReleasePendingUntil = 0;
+      return true;
+    }
+    return false;
   }
 
   public getMoveX(): number {

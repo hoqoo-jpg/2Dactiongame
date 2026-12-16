@@ -16,20 +16,21 @@ interface ActiveCameraTrap {
 
 export class HuohuaController implements CharacterController {
   public readonly id = 'huohua' as const;
+  public readonly hasSkill1HoldAction = true;
 
   private punchline = 0;
   private sparkPoint = 0;
   /** 【好活當賞】強化普攻（聚光燈火焰光束）可用發數 */
   private bangerShotsLeft = 0;
-  /** 【紅紅火火】接下來 N 次技能無冷卻且不耗資源 */
+  /** 【紅紅火火】接下來 N 次技能免資源且超短冷卻（不可用於轉盤） */
   private freeSkillsLeft = 0;
   /** 【恍恍惚惚】歡愉護盾＋減傷霸體截止時間 */
   private dizzyShieldUntil = 0;
-  /** 必殺技結束後殘留 10 秒的【狂歡結界】截止時間 */
+  /** 必殺技結束後殘留 7 秒的【狂歡結界】截止時間 */
   private carnivalFieldUntil = 0;
   private carnivalFireworkCd = 0;
   private carnivalFloorGfx: Phaser.GameObjects.Graphics | null = null;
-  /** 長按 S1 觸發互動轉盤冷卻與防連觸 */
+  /** 長按 S1 觸發互動轉盤獨立冷卻（嚴禁被紅紅火火繞過） */
   private rouletteReadyAt = 0;
   private lastRouletteRoll: 'redhot' | 'dizzy' | null = null;
   private rouletteStreak = 0;
@@ -43,14 +44,14 @@ export class HuohuaController implements CharacterController {
   private pendingAirSlamDmg = 56;
   private pendingAirSlamTough = 20;
 
-  /** 笑點被動：越高傷害越誇張（最高 +70%） */
+  /** 笑點被動：越高傷害越誇張（最高 +35%） */
   private getPunchlineDmgMult(): number {
-    return 1 + this.punchline * 0.035;
+    return 1 + this.punchline * 0.0175;
   }
 
-  /** 笑點被動：越高火焰／煙火特效與範圍越誇張（最高 1.44×） */
+  /** 笑點被動：越高火焰／煙火特效與範圍越誇張（最高 1.22×） */
   private getPunchlineVfxScale(): number {
-    return 1 + this.punchline * 0.022;
+    return 1 + this.punchline * 0.011;
   }
 
   public init(_ctx: CharacterContext): void {}
@@ -85,7 +86,7 @@ export class HuohuaController implements CharacterController {
     const inCarnival = now < this.carnivalFieldUntil;
     return {
       active: hasShield || inCarnival,
-      damageMultiplier: hasShield ? 0.45 : 0.72,
+      damageMultiplier: hasShield ? 0.65 : 0.78,
       flashColor: hasShield ? 0x38bdf8 : 0xfb7185,
     };
   }
@@ -119,16 +120,14 @@ export class HuohuaController implements CharacterController {
     ctx.emitBanner('極限閃避・好活！笑點 +2 & 獲聚光強化彈');
   }
 
-  /** 長按 S1：觸發【互動轉盤抽獎】（抽紅紅火火／恍恍惚惚＋補笑點） */
+  /** 長按 S1（>=280ms 觸發一次）：【互動轉盤抽獎】（6s 獨立冷卻，嚴禁被紅紅火火繞過） */
   public onSkill1HoldTick(ctx: CharacterContext, now: number): boolean {
-    if (now < this.rouletteReadyAt && this.freeSkillsLeft <= 0) {
-      return false;
+    if (now < this.rouletteReadyAt) {
+      const remain = ((this.rouletteReadyAt - now) / 1000).toFixed(1);
+      ctx.emitBanner(`🎰 互動轉盤冷卻中 (${remain}s)`);
+      return true;
     }
-    if (this.freeSkillsLeft > 0) {
-      this.freeSkillsLeft -= 1;
-    } else {
-      this.rouletteReadyAt = now + 3500;
-    }
+    this.rouletteReadyAt = now + 6000;
     this.triggerRouletteWheel(ctx, now);
     return true;
   }
@@ -280,12 +279,13 @@ export class HuohuaController implements CharacterController {
    * 並獲得 2 發【好活當賞】聚光燈火焰光束強化普攻！長按 S1 觸發轉盤抽獎。
    */
   public onSkill1(ctx: CharacterContext, now: number, _onFloor: boolean): void {
+    if (now < ctx.s1ReadyAt) return;
     const usedFree = this.freeSkillsLeft > 0;
-    if (!usedFree && now < ctx.s1ReadyAt) return;
     if (usedFree) {
       this.freeSkillsLeft -= 1;
+      ctx.setS1ReadyAt(now + 650);
     } else {
-      ctx.setS1ReadyAt(now + 4200);
+      ctx.setS1ReadyAt(now + 4500);
     }
 
     ctx.autoFaceNearestEnemy();
@@ -321,8 +321,8 @@ export class HuohuaController implements CharacterController {
         ctx.playerCenterY,
         Math.max(110, Math.abs(dropX - originX) * 0.65),
         105,
-        Math.round(36 * this.getPunchlineDmgMult()),
-        12,
+        Math.round(30 * this.getPunchlineDmgMult()),
+        10,
         dir * 90,
         -60,
         28
@@ -346,7 +346,7 @@ export class HuohuaController implements CharacterController {
     });
   }
 
-  /** 長按 S1 觸發：【互動轉盤抽獎】（抽紅紅火火 / 恍恍惚惚 ＋ 補笑點 +3） */
+  /** 長按 S1 觸發：【互動轉盤抽獎】（抽紅紅火火 / 恍恍惚惚 ＋ 補笑點 +2） */
   private triggerRouletteWheel(ctx: CharacterContext, now: number): void {
     ctx.autoFaceNearestEnemy();
     ctx.setAttacking(true);
@@ -356,7 +356,7 @@ export class HuohuaController implements CharacterController {
     ctx.soundMgr.playLikeDing();
     ctx.soundMgr.playPopper();
     this.spawnConfettiBurst(ctx, ctx.playerX, ctx.playerCenterY - 40, 20);
-    this.punchline = Math.min(20, this.punchline + 3);
+    this.punchline = Math.min(20, this.punchline + 2);
 
     // 50/50 賭博轉盤（避免連續 3 次抽到同一個）
     let roll: 'redhot' | 'dizzy' = Math.random() < 0.5 ? 'redhot' : 'dizzy';
@@ -371,29 +371,29 @@ export class HuohuaController implements CharacterController {
     }
 
     if (roll === 'redhot') {
-      this.freeSkillsLeft = 3;
-      this.sparkPoint = Math.min(4, this.sparkPoint + 2);
-      ctx.addEnergy(20);
+      this.freeSkillsLeft = 2;
+      this.sparkPoint = Math.min(4, this.sparkPoint + 1);
+      ctx.addEnergy(10);
       ctx.setS1ReadyAt(now);
       ctx.setS2ReadyAt(now);
       ctx.scene.cameras.main.flash(140, 255, 210, 90);
-      ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY, 0xfacc15, 1.55);
-      this.spawnPopTag(ctx, ctx.playerX, ctx.playerCenterY - 96, '🎰 紅紅火火！3次技能0CD!', '#facc15');
-      ctx.emitBanner('🎰 轉盤大獎【紅紅火火】：能量+20 & 下 3 次技能零冷卻！');
+      ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY, 0xfacc15, 1.45);
+      this.spawnPopTag(ctx, ctx.playerX, ctx.playerCenterY - 96, '🎰 紅紅火火！2次技能連發!', '#facc15');
+      ctx.emitBanner('🎰 轉盤大獎【紅紅火火】：能量+10 & 下 2 次技能免資源短CD！');
     } else {
-      this.dizzyShieldUntil = now + 8000;
+      this.dizzyShieldUntil = now + 5000;
       this.bangerShotsLeft = Math.min(6, this.bangerShotsLeft + 2);
       ctx.scene.cameras.main.flash(140, 120, 215, 255);
-      ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY, 0x38bdf8, 1.55);
+      ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY, 0x38bdf8, 1.45);
       for (const enemy of ctx.enemies) {
         if (!enemy.isAlive()) continue;
-        if (Math.abs(enemy.sprite.x - ctx.playerX) <= 440) {
-          enemy.applyBlocked(3200);
+        if (Math.abs(enemy.sprite.x - ctx.playerX) <= 420) {
+          enemy.applyBlocked(2600);
           this.spawnBlockedBubble(ctx, enemy.sprite.x, enemy.sprite.y - 82);
         }
       }
-      this.spawnPopTag(ctx, ctx.playerX, ctx.playerCenterY - 96, '🌀 恍恍惚惚！護盾＋干擾緩速!', '#38bdf8');
-      ctx.emitBanner('🎰 轉盤【恍恍惚惚】：8s 護盾霸體 ＋ 全場敵人直播干擾緩速！');
+      this.spawnPopTag(ctx, ctx.playerX, ctx.playerCenterY - 96, '🌀 恍恍惚惚！5s 護盾＋干擾!', '#38bdf8');
+      ctx.emitBanner('🎰 轉盤【恍恍惚惚】：5s 減傷護盾霸體 ＋ 敵人直播干擾緩速！');
     }
 
     ctx.scene.time.delayedCall(280, () => {
@@ -402,15 +402,17 @@ export class HuohuaController implements CharacterController {
     });
   }
 
-  /** S2：《訊號溢出：好戲返場！》（紅紅火火期間零 CD 免費狂轟） */
+  /** S2：《訊號溢出：好戲返場！》（紅紅火火期間免資源且縮短 CD 至 0.65s） */
   public onSkill2(ctx: CharacterContext, now: number): void {
+    if (now < ctx.s2ReadyAt) return;
     const usedFree = this.freeSkillsLeft > 0;
-    if (!usedFree && this.punchline < 10 && now < ctx.s2ReadyAt) return;
+    const usedPunchlineBoost = !usedFree && this.punchline >= 10;
     ctx.autoFaceNearestEnemy();
     if (usedFree) {
       this.freeSkillsLeft -= 1;
+      ctx.setS2ReadyAt(now + 650);
     } else {
-      if (this.punchline >= 10) {
+      if (usedPunchlineBoost) {
         this.punchline -= 10;
       }
       ctx.setS2ReadyAt(now + ctx.s2CooldownMs);
@@ -418,13 +420,15 @@ export class HuohuaController implements CharacterController {
     ctx.setAttacking(true);
     ctx.setInvulnerable(true);
 
-    const dmgMult = this.getPunchlineDmgMult();
+    const dmgMult = this.getPunchlineDmgMult() * (usedPunchlineBoost ? 1.18 : 1);
     const vfxScale = this.getPunchlineVfxScale();
 
     ctx.emitBanner(
       usedFree
         ? `👑 紅紅火火免費！訊號溢出返場（餘 ${this.freeSkillsLeft} 次）`
-        : '訊號溢出：好戲返場！！'
+        : usedPunchlineBoost
+          ? '訊號溢出：滿笑點加碼返場！！'
+          : '訊號溢出：好戲返場！！'
     );
     this.spawnSignalOverloadBanner(ctx);
 
@@ -440,24 +444,25 @@ export class HuohuaController implements CharacterController {
         },
         2: () => {
           ctx.cameraZoomPunch(1.1, 120);
-          ctx.scene.cameras.main.shake(240, 0.015);
-          this.spawnConfettiBurst(ctx, ctx.playerX, ctx.playerCenterY - 30, 24);
+          ctx.scene.cameras.main.shake(220, 0.014);
+          this.spawnConfettiBurst(ctx, ctx.playerX, ctx.playerCenterY - 30, 22);
           ctx.checkMeleeHit(
-            Math.round(380 * Math.min(1.22, vfxScale)),
-            Math.round(68 * dmgMult),
-            28,
+            Math.round(350 * Math.min(1.2, vfxScale)),
+            Math.round(54 * dmgMult),
+            24,
             ctx.facing * 180,
             -240,
-            85
+            78
           );
-          this.sparkPoint = Math.min(4, this.sparkPoint + 2);
+          this.sparkPoint = Math.min(4, this.sparkPoint + 1);
           this.bangerShotsLeft = Math.min(6, this.bangerShotsLeft + 2);
 
-          for (let i = 0; i < 18; i++) {
-            ctx.scene.time.delayedCall(i * 38, () => {
+          const fireworkCount = usedPunchlineBoost ? 12 : 10;
+          for (let i = 0; i < fireworkCount; i++) {
+            ctx.scene.time.delayedCall(i * 45, () => {
               if (!ctx.scene.scene.isActive()) return;
               if (i % 3 === 0) ctx.soundMgr.playFireworkCrackle();
-              if (i % 6 === 0) this.spawnGlitchEffect(ctx);
+              if (i % 5 === 0) this.spawnGlitchEffect(ctx);
               const airTarget =
                 i % 3 === 0
                   ? ctx.enemies.find(
@@ -471,7 +476,7 @@ export class HuohuaController implements CharacterController {
                 ctx,
                 ctx.playerX + Phaser.Math.Between(-90, 90),
                 ctx.playerCenterY - Phaser.Math.Between(35, 130),
-                Math.round(22 * dmgMult),
+                Math.round(18 * dmgMult),
                 2,
                 airTarget
               );
@@ -660,23 +665,23 @@ export class HuohuaController implements CharacterController {
         });
       }
 
-      const elationMult = 1 + consumedPunchline * 0.065;
+      const elationMult = 1 + consumedPunchline * 0.035;
       ctx.checkAoeHitAt(
         tx,
         ctx.groundY - 60,
-        480,
-        260,
-        Math.round(185 * elationMult),
-        62,
+        460,
+        250,
+        Math.round(155 * elationMult),
+        54,
         ctx.facing * 260,
         -320,
-        140
+        130
       );
 
-      // 啟動 10 秒【狂歡結界】：地板持續冒小型煙火燙傷＋普攻強制轉為聚光燈火焰光束！
-      this.carnivalFieldUntil = ctx.scene.time.now + 10000;
-      this.carnivalFireworkCd = 350;
-      ctx.emitBanner(`🎪 狂歡結界展開 (10s)！消耗 ${consumedPunchline} 笑點爆發 · 普攻全強化！`);
+      // 啟動 7 秒【狂歡結界】：地板持續冒小型煙火燙傷＋普攻強制轉為聚光燈火焰光束！
+      this.carnivalFieldUntil = ctx.scene.time.now + 7000;
+      this.carnivalFireworkCd = 420;
+      ctx.emitBanner(`🎪 狂歡結界展開 (7s)！消耗 ${consumedPunchline} 笑點爆發 · 普攻全強化！`);
     });
 
     // Beat 4 (2340ms): V-sign curtain call on ground stage
@@ -702,13 +707,13 @@ export class HuohuaController implements CharacterController {
     this.spawnClapWaveVfx(ctx, ctx.playerX + ctx.facing * 72, ctx.playerCenterY, 1.3);
     this.spawnHuohuaFireworkBlast(ctx, ctx.playerX + ctx.facing * 78, ctx.playerCenterY - 12, 1.05);
     this.spawnConfettiBurst(ctx, ctx.playerX, ctx.playerCenterY - 24, 16);
-    ctx.checkMeleeHit(210, 68, 22, ctx.facing * 150, -220, 65, (enemy) => {
+    ctx.checkMeleeHit(210, 56, 20, ctx.facing * 150, -220, 60, (enemy) => {
       enemy.applyBlocked(2200);
       this.spawnBlockedBubble(ctx, enemy.sprite.x, enemy.sprite.y - 78);
     });
     this.punchline = Math.min(20, this.punchline + 2);
     this.bangerShotsLeft = Math.min(6, this.bangerShotsLeft + 1);
-    ctx.addEnergy(20);
+    ctx.addEnergy(10);
   }
 
   public onOutro(ctx: CharacterContext, _now: number): void {
@@ -716,7 +721,7 @@ export class HuohuaController implements CharacterController {
     this.spawnSpotlightExitRing(ctx, ctx.playerX, ctx.groundY - 6);
     ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY, 0xfb7185);
     this.spawnConfettiBurst(ctx, ctx.playerX, ctx.playerCenterY - 20, 14);
-    ctx.setOutroBuff(1.3, 8000, '✦ 下播通知：暴傷＋穿透 +30%');
+    ctx.setOutroBuff(1.22, 8000, '✦ 下播通知：暴傷＋穿透 +22%');
   }
 
   public buildHudSlice(ctx: CharacterContext, now: number): CharacterHudSlice {
@@ -728,13 +733,13 @@ export class HuohuaController implements CharacterController {
     const carnivalRemainSec = Math.max(0, (this.carnivalFieldUntil - now) / 1000);
     const hasShield = now < this.dizzyShieldUntil;
     const hasSpotlight = inCarnival || this.bangerShotsLeft > 0;
-    const s2Ready = this.freeSkillsLeft > 0 || this.punchline >= 10 || s2RemainMs <= 0;
+    const s2Ready = s2RemainMs <= 0;
 
     let statusVisible = false;
     let statusText = '';
     if (this.freeSkillsLeft > 0) {
       statusVisible = true;
-      statusText = `👑 紅紅火火：下 ${this.freeSkillsLeft} 次技能 0CD 免費！`;
+      statusText = `👑 紅紅火火：下 ${this.freeSkillsLeft} 次技能免資源短CD！`;
     } else if (hasShield) {
       statusVisible = true;
       statusText = `🌀 恍恍惚惚護盾 ${Math.max(0, (this.dizzyShieldUntil - now) / 1000).toFixed(1)}s · 減傷霸體`;
@@ -755,7 +760,7 @@ export class HuohuaController implements CharacterController {
         max: 20,
         color: 0xfb7185,
         strokeColor: 0xfef08a,
-        displayText: `笑點 ${this.punchline}/20 (+${Math.round(this.punchline * 3.5)}%傷)`,
+        displayText: `笑點 ${this.punchline}/20 (+${Math.round(this.punchline * 1.75)}%傷)`,
       },
       secondaryGauge: {
         label: '爆點',
@@ -771,7 +776,7 @@ export class HuohuaController implements CharacterController {
       specialBar: {
         visible: inCarnival,
         value: Math.round(carnivalRemainSec * 10),
-        max: 100,
+        max: 70,
         color: 0xfb7185,
         strokeColor: 0xfef08a,
         displayText: `🎪 狂歡結界 ${carnivalRemainSec.toFixed(1)}s  |  地板煙火＋普攻全聚光雷射！`,
@@ -797,26 +802,26 @@ export class HuohuaController implements CharacterController {
         dashIcon: 'hh_dash',
         jumpLabel: ctx.config.hud.jumpLabel,
         jumpIcon: 'hh_jump',
-        skill1Label: this.freeSkillsLeft > 0 ? '0CD設陷' : '設陷',
+        skill1Label: this.freeSkillsLeft > 0 ? '免資源' : '設陷',
         skill1SubText:
-          this.freeSkillsLeft > 0
-            ? `免×${this.freeSkillsLeft}`
-            : s1RemainMs > 0
-              ? `${(s1RemainMs / 1000).toFixed(1)}s`
+          s1RemainMs > 0
+            ? `${(s1RemainMs / 1000).toFixed(1)}s`
+            : this.freeSkillsLeft > 0
+              ? `免×${this.freeSkillsLeft}`
               : '長按轉盤',
-        skill1Highlight: this.freeSkillsLeft > 0,
+        skill1Highlight: this.freeSkillsLeft > 0 && s1RemainMs <= 0,
         skill1Icon: 'hh_skill1_live',
         skill1GlowColor: this.freeSkillsLeft > 0 ? 0xfacc15 : 0xfb7185,
         skill2Label: ctx.config.hud.skill2Label,
         skill2SubText:
-          this.freeSkillsLeft > 0
-            ? '免費!'
-            : this.punchline >= 10
-              ? '返場!'
-              : s2RemainMs > 0
-                ? `${(s2RemainMs / 1000).toFixed(1)}s`
+          s2RemainMs > 0
+            ? `${(s2RemainMs / 1000).toFixed(1)}s`
+            : this.freeSkillsLeft > 0
+              ? '免費!'
+              : this.punchline >= 10
+                ? '加碼!'
                 : '',
-        skill2Highlight: this.freeSkillsLeft > 0 || this.punchline >= 10,
+        skill2Highlight: s2RemainMs <= 0 && (this.freeSkillsLeft > 0 || this.punchline >= 10),
         skill2Ready: s2Ready,
         skill2Icon: 'hh_skill2_overload',
         skill2GlowColor: 0xfacc15,
@@ -1091,24 +1096,28 @@ export class HuohuaController implements CharacterController {
           const beamY = ctx.playerCenterY - 6;
           const endX = Phaser.Math.Clamp(startX + dir * beamLen, 60, 2340);
 
-          // 零模糊高對比紅金聚光燈火焰光束（外層粉紅光暈＋中層熾金＋白熱芯）
-          const g = ctx.scene.add.graphics().setDepth(18).setBlendMode(Phaser.BlendModes.ADD);
-          const halfH = Math.round(24 * vfxScale);
+          // 零模糊高對比紅金聚光燈火焰光束（外層飽和紅金 NORMAL 避免白晝過曝＋細白熱芯 ADD）
+          const gOuter = ctx.scene.add.graphics().setDepth(18).setBlendMode(Phaser.BlendModes.NORMAL);
+          const gCore = ctx.scene.add.graphics().setDepth(18.2).setBlendMode(Phaser.BlendModes.ADD);
+          const halfH = Math.round(22 * vfxScale);
           const minX = Math.min(startX, endX);
           const width = Math.max(40, Math.abs(endX - startX));
-          g.fillStyle(0xfb7185, 0.42);
-          g.fillRoundedRect(minX, beamY - halfH, width, halfH * 2, halfH);
-          g.fillStyle(0xfacc15, 0.72);
-          g.fillRoundedRect(minX, beamY - halfH * 0.55, width, halfH * 1.1, halfH * 0.55);
-          g.fillStyle(0xffffff, 0.94);
-          g.fillRoundedRect(minX, beamY - 5, width, 10, 5);
+          gOuter.fillStyle(0xe11d48, 0.72);
+          gOuter.fillRoundedRect(minX, beamY - halfH, width, halfH * 2, halfH);
+          gOuter.fillStyle(0xf59e0b, 0.88);
+          gOuter.fillRoundedRect(minX, beamY - halfH * 0.56, width, halfH * 1.12, halfH * 0.56);
+          gCore.fillStyle(0xfffbeb, 0.92);
+          gCore.fillRoundedRect(minX, beamY - 4, width, 8, 4);
 
           ctx.scene.tweens.add({
-            targets: g,
+            targets: [gOuter, gCore],
             alpha: 0,
             duration: 210,
             ease: 'Cubic.easeOut',
-            onComplete: () => g.destroy(),
+            onComplete: () => {
+              gOuter.destroy();
+              gCore.destroy();
+            },
           });
 
           // 直線光束貫穿傷害
@@ -1117,16 +1126,15 @@ export class HuohuaController implements CharacterController {
             midX,
             beamY,
             width * 0.52,
-            78,
-            Math.round((inCarnival ? 66 : 56) * dmgMult),
-            18,
+            76,
+            Math.round((inCarnival ? 38 : 34) * dmgMult),
+            14,
             dir * 130,
             -95,
-            45
+            40
           );
           if (hit) {
             this.punchline = Math.min(20, this.punchline + 1);
-            ctx.addEnergy(5);
           }
 
           // 光束中段＆末端兩側小範圍火焰爆炸（清雜兵極爽）
@@ -1135,18 +1143,18 @@ export class HuohuaController implements CharacterController {
           for (const [idx, bx] of [midBlastX, endBlastX].entries()) {
             ctx.scene.time.delayedCall(idx * 55, () => {
               if (!ctx.scene.scene.isActive()) return;
-              this.spawnHuohuaFireworkBlast(ctx, bx, beamY + (idx === 0 ? -10 : 8), 0.92 * vfxScale);
+              this.spawnHuohuaFireworkBlast(ctx, bx, beamY + (idx === 0 ? -10 : 8), 0.88 * vfxScale);
               this.spawnConfettiBurst(ctx, bx, beamY, 8);
               ctx.checkAoeHitAt(
                 bx,
                 beamY,
-                Math.round(115 * Math.min(1.25, vfxScale)),
-                105,
-                Math.round(28 * dmgMult),
-                8,
+                Math.round(108 * Math.min(1.22, vfxScale)),
+                100,
+                Math.round(16 * dmgMult),
+                6,
                 dir * 80,
                 -70,
-                16
+                14
               );
             });
           }
@@ -1223,25 +1231,25 @@ export class HuohuaController implements CharacterController {
         const dmgMult = this.getPunchlineDmgMult();
         ctx.soundMgr.playPopper();
         ctx.soundMgr.playFireworkCrackle();
-        ctx.scene.cameras.main.shake(145, 0.01);
-        this.spawnHuohuaFireworkBlast(ctx, trap.x, trap.y - 54, 1.38 * vfxScale);
-        this.spawnConfettiBurst(ctx, trap.x, trap.y - 60, 20);
-        ctx.spawnRingVfx(trap.x, trap.y - 34, 0xfacc15, 1.35 * vfxScale);
+        ctx.scene.cameras.main.shake(135, 0.009);
+        this.spawnHuohuaFireworkBlast(ctx, trap.x, trap.y - 54, 1.32 * vfxScale);
+        this.spawnConfettiBurst(ctx, trap.x, trap.y - 60, 18);
+        ctx.spawnRingVfx(trap.x, trap.y - 34, 0xfacc15, 1.28 * vfxScale);
 
         const hit = ctx.checkAoeHitAt(
           trap.x,
           trap.y - 52,
-          Math.round(185 * Math.min(1.28, vfxScale)),
-          145,
-          Math.round(88 * dmgMult),
-          28,
+          Math.round(175 * Math.min(1.22, vfxScale)),
+          140,
+          Math.round(72 * dmgMult),
+          22,
           trap.facing * 150,
           -190,
-          65
+          55
         );
         if (hit) {
           this.punchline = Math.min(20, this.punchline + 2);
-          ctx.addEnergy(10);
+          ctx.addEnergy(4);
         }
       }
     }

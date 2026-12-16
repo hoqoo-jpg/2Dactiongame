@@ -9,6 +9,8 @@ export interface SuperArmorConfig {
 
 export interface CharacterController {
   readonly id: CharacterId;
+  /** When true, S1 tap fires on release (<280ms) while S1 hold (>=280ms) triggers onSkill1HoldTick once per hold. */
+  readonly hasSkill1HoldAction?: boolean;
 
   init(ctx: CharacterContext): void;
   onEnterActive(ctx: CharacterContext, now: number): void;

@@ -17,7 +17,7 @@ interface ActiveVortex {
   qinCap: number;
 }
 
-const TIAN_XIN_DURATION_MS = 12000;
+const TIAN_XIN_DURATION_MS = 8000;
 
 export class QingxiaoController implements CharacterController {
   public readonly id = 'qingxiao' as const;
@@ -26,7 +26,7 @@ export class QingxiaoController implements CharacterController {
   private swordSoul = 0;
   private heartSwordIntent = 0;
   private spiritActiveUntil = 0;
-  /** 「天心空明」雙能量條獲取速度 ×2 結束時間 */
+  /** 「天心空明」雙能量條獲取速度 ×1.5 結束時間 */
   private tianXinUntil = 0;
 
   private attackComboStep = 0;
@@ -162,7 +162,7 @@ export class QingxiaoController implements CharacterController {
   public getSuperArmorConfig(now: number): SuperArmorConfig {
     return {
       active: now < this.spiritActiveUntil,
-      damageMultiplier: 0.4,
+      damageMultiplier: 0.65,
       flashColor: 0x5eead4,
     };
   }
@@ -249,13 +249,13 @@ export class QingxiaoController implements CharacterController {
   }
 
   private addQinHeart(baseAmount: number, now: number): void {
-    const mult = now < this.tianXinUntil ? 2 : 1;
-    this.qinHeart = Math.min(100, this.qinHeart + baseAmount * mult);
+    const mult = now < this.tianXinUntil ? 1.5 : 1;
+    this.qinHeart = Math.min(100, this.qinHeart + Math.round(baseAmount * mult));
   }
 
   private addSwordSoul(baseAmount: number, now: number): void {
-    const mult = now < this.tianXinUntil ? 2 : 1;
-    this.swordSoul = Math.min(100, this.swordSoul + baseAmount * mult);
+    const mult = now < this.tianXinUntil ? 1.5 : 1;
+    this.swordSoul = Math.min(100, this.swordSoul + Math.round(baseAmount * mult));
   }
 
   public onNormalAttack(ctx: CharacterContext, now: number, onFloor: boolean): void {
@@ -700,7 +700,7 @@ export class QingxiaoController implements CharacterController {
             ctx.setHeroStaticFrame('ult', 0);
             ctx.soundMgr.playDash();
             ctx.soundMgr.playSwordSummon();
-            ctx.emitBanner('天心空明！雙能量獲取 ×2 (12s)');
+            ctx.emitBanner('天心空明！雙能量獲取 ×1.5 (8s)');
             this.spawnGuqinStringsVfx(ctx, ctx.playerX, ctx.playerCenterY - 8);
             ctx.spawnRingVfx(ctx.playerX, ctx.groundY - 12, 0x5eead4);
             ctx.spawnHitSpark(ctx.playerX, ctx.playerCenterY + 24, ctx.facing, false, {
@@ -987,9 +987,9 @@ export class QingxiaoController implements CharacterController {
     ctx.soundMgr.playSwordSummon();
     ctx.emitBanner('變奏・改韻易調');
     this.spawnJadeInkSlash(ctx, ctx.playerX + ctx.facing * 70, ctx.playerCenterY, 0x5eead4, 1.35, -15);
-    ctx.checkMeleeHit(190, 65, 22, ctx.facing * 160, -240, 60);
-    this.addSwordSoul(30, now);
-    ctx.addEnergy(15);
+    ctx.checkMeleeHit(190, 56, 20, ctx.facing * 160, -240, 56);
+    this.addSwordSoul(25, now);
+    ctx.addEnergy(10);
   }
 
   public onOutro(ctx: CharacterContext, _now: number): void {
@@ -1081,7 +1081,7 @@ export class QingxiaoController implements CharacterController {
       },
       statusBadge: {
         visible: now < this.tianXinUntil,
-        text: `✦ 天心空明 ${Math.max(0, (this.tianXinUntil - now) / 1000).toFixed(1)}s · 琴心／劍韻獲取 ×2`,
+        text: `✦ 天心空明 ${Math.max(0, (this.tianXinUntil - now) / 1000).toFixed(1)}s · 琴心／劍韻獲取 ×1.5`,
         color: '#7dd3fc',
         backgroundColor: '#0c233a',
       },
@@ -1170,7 +1170,7 @@ export class QingxiaoController implements CharacterController {
 
     const animKey = `atk${step}` as HeroAnimKey;
     const baseDmg = step === 1 ? 34 : step === 2 ? 38 : step === 3 ? 42 : 58;
-    const dmg = inImmortal ? Math.round(baseDmg * 1.35) : baseDmg;
+    const dmg = inImmortal ? Math.round(baseDmg * 1.2) : baseDmg;
     const toughDmg = isFinisher ? 24 : 11;
 
     ctx.playHeroAnim(
@@ -1197,8 +1197,8 @@ export class QingxiaoController implements CharacterController {
               ctx.playerX + ctx.facing * 42,
               ctx.playerCenterY - 6,
               ctx.facing * 720,
-              28,
-              8,
+              20,
+              7,
               0x5eead4,
               inImmortal ? 1.25 : 0.96
             );
@@ -1216,8 +1216,8 @@ export class QingxiaoController implements CharacterController {
                 ctx.playerX + ctx.facing * 48,
                 ctx.playerCenterY - 8,
                 Math.cos(a) * ctx.facing * 760,
-                34,
-                10,
+                22,
+                8,
                 a === 0 ? 0xfef08a : 0xffffff,
                 inImmortal ? 1.28 : 1.02,
                 Math.sin(a) * 320
@@ -1287,10 +1287,10 @@ export class QingxiaoController implements CharacterController {
               ctx.playerX + ctx.facing * 56,
               ctx.playerCenterY - 4,
               ctx.facing * 740,
-              36,
-              10,
+              24,
+              8,
               0x5eead4,
-              1.2
+              1.15
             );
           }
         },
@@ -1325,7 +1325,7 @@ export class QingxiaoController implements CharacterController {
     // 空中 1–3 段皆為執劍式揮斬：第 1 段改播 atk2（揮劍）而非 atk1（撥弦）
     const animKey: HeroAnimKey = step === 1 ? 'atk2' : step === 2 ? 'atk3' : 'atk2';
     const baseDmg = step === 1 ? 36 : step === 2 ? 42 : 54;
-    const dmg = inImmortal ? Math.round(baseDmg * 1.35) : baseDmg;
+    const dmg = inImmortal ? Math.round(baseDmg * 1.2) : baseDmg;
     const tough = step === 1 ? 10 : step === 2 ? 12 : 16;
 
     ctx.playHeroAnim(
@@ -1361,10 +1361,10 @@ export class QingxiaoController implements CharacterController {
               ctx.playerX + ctx.facing * 52,
               ctx.playerCenterY,
               ctx.facing * 700,
-              34,
-              9,
+              22,
+              7,
               0x5eead4,
-              1.1
+              1.08
             );
           }
         },
@@ -1569,10 +1569,9 @@ export class QingxiaoController implements CharacterController {
 
         const lockTarget = ctx.getPrimaryTarget();
         const amplified = Math.round(
-          190 * (lockTarget ? lockTarget.getMindLockMultiplier() : 1)
+          135 * (lockTarget ? lockTarget.getMindLockMultiplier() : 1)
         );
-        ctx.checkAoeHitAt(eruptX, ctx.groundY - 130, 210, 240, amplified, 58, ctx.facing * 90, -440, 120);
-        ctx.addEnergy(25);
+        ctx.checkAoeHitAt(eruptX, ctx.groundY - 130, 210, 240, amplified, 50, ctx.facing * 90, -440, 110);
       });
     });
 
@@ -1627,10 +1626,10 @@ export class QingxiaoController implements CharacterController {
       vx: facing * 335,
       remainingMs: 1350,
       tickCd: 40,
-      dmgPerTick: introBoost ? 34 : 26,
+      dmgPerTick: introBoost ? 26 : 20,
       inImmortal,
       qinGained: 0,
-      qinCap: introBoost ? 60 : 50,
+      qinCap: introBoost ? 45 : 35,
     });
   }
 

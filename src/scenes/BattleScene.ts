@@ -129,6 +129,8 @@ export class BattleScene extends Phaser.Scene {
   private dashReadyAt = 0;
   private dashCharges = 2;
   private dashRechargeElapsed = 0;
+  private lastHitEnergyAt = 0;
+  private lastMultiHitEnergyAt = 0;
 
   private hitstopUntil = 0;
   /** True while sprite anims / tweens / timers / particles are frozen for a hitstop. */
@@ -1083,14 +1085,27 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
-    if (this.inputManager.consumeAction('skill1', now)) {
-      this.activeController.onSkill1(this.charContext, now, onFloor);
-      return;
-    }
-
-    if (this.inputManager.isSkill1Held()) {
-      if (this.activeController.onSkill1HoldTick(this.charContext, now)) {
+    if (this.activeController.hasSkill1HoldAction) {
+      // Drain immediate press buffer so short tap fires once on release while hold (>=280ms) fires once on hold.
+      this.inputManager.consumeAction('skill1', now);
+      if (this.inputManager.isSkill1HoldTriggered()) {
+        if (this.activeController.onSkill1HoldTick(this.charContext, now)) {
+          return;
+        }
+      }
+      if (this.inputManager.consumeSkill1TapRelease(now)) {
+        this.activeController.onSkill1(this.charContext, now, onFloor);
         return;
+      }
+    } else {
+      if (this.inputManager.consumeAction('skill1', now)) {
+        this.activeController.onSkill1(this.charContext, now, onFloor);
+        return;
+      }
+      if (this.inputManager.isSkill1Held()) {
+        if (this.activeController.onSkill1HoldTick(this.charContext, now)) {
+          return;
+        }
       }
     }
 
@@ -1149,7 +1164,7 @@ export class BattleScene extends Phaser.Scene {
 
     this.playHeroAnim('dash', 0);
     this.soundMgr.playDash();
-    this.playerBody.setVelocity(this.facing * 540, 0);
+    this.playerBody.setVelocity(this.facing * 700, 0);
     if (this.playerBody.blocked.down || this.playerBody.touching.down) {
       this.spawnGroundDust(this.playerX, this.GROUND_Y, 6, 56);
     }
@@ -1183,10 +1198,10 @@ export class BattleScene extends Phaser.Scene {
     };
 
     if (triggeredEnemy) {
-      // Bullet-time runs at 0.35x; 34ms scene time brakes in ~97ms real time so player stays right in counter range
-      this.dashEndTimer = this.time.delayedCall(34, endDash);
+      // Bullet-time runs at 0.35x; 50ms scene time brakes in ~140ms real time so player stays right in counter range
+      this.dashEndTimer = this.time.delayedCall(50, endDash);
     } else {
-      this.dashEndTimer = this.time.delayedCall(165, endDash);
+      this.dashEndTimer = this.time.delayedCall(215, endDash);
     }
   }
 
@@ -1252,7 +1267,7 @@ export class BattleScene extends Phaser.Scene {
   private triggerPerfectDodge(now: number, threatEnemy?: EnemyUnit): void {
     this.perfectDodgeCount += 1;
     const extraEnergy = gameState.activeRelayBuff?.perfectDodgeEnergyBonus ?? 0;
-    this.energy = Math.min(this.maxEnergy, this.energy + 15 + extraEnergy);
+    this.energy = Math.min(this.maxEnergy, this.energy + 10 + extraEnergy);
     if (this.dashCharges < this.DASH_MAX_CHARGES) {
       this.dashCharges = Math.min(this.DASH_MAX_CHARGES, this.dashCharges + 1);
       if (this.dashCharges >= this.DASH_MAX_CHARGES) {
@@ -1407,7 +1422,26 @@ export class BattleScene extends Phaser.Scene {
     this.maxComboReached = Math.max(this.maxComboReached, this.combo);
     if (isParry) this.parryCount += 1;
     if (result.broke) this.breakCount += 1;
-    this.energy = Math.min(this.maxEnergy, this.energy + (isParry ? 25 : 7));
+    const hitNow = this.time.now;
+    let energyGain = 0;
+    if (isParry) {
+      energyGain = 14;
+    } else if (allowParry) {
+      if (hitNow - this.lastHitEnergyAt >= 180) {
+        energyGain = 3.5;
+        this.lastHitEnergyAt = hitNow;
+      } else {
+        energyGain = 0.6;
+      }
+    } else {
+      if (hitNow - this.lastMultiHitEnergyAt >= 180) {
+        energyGain = 1.8;
+        this.lastMultiHitEnergyAt = hitNow;
+      } else {
+        energyGain = 0.3;
+      }
+    }
+    this.energy = Math.min(this.maxEnergy, this.energy + energyGain);
 
     const hitDir = Math.sign(kbX || this.facing) || 1;
     const isHeavy = isParry || result.broke || hitstopMs >= 65;
