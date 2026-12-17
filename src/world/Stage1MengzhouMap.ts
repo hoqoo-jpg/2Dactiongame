@@ -51,7 +51,8 @@ export class Stage1MengzhouMap {
   private medallionGfx!: Phaser.GameObjects.Graphics;
   private readonly pillars: UpdraftPillar[] = [];
 
-  private playerShadow!: Phaser.GameObjects.Ellipse;
+  private playerShadow!: Phaser.GameObjects.Image;
+  private playerBounceGlow!: Phaser.GameObjects.Image;
 
   private bambooLeft: Phaser.GameObjects.Image | null = null;
   private bambooRight: Phaser.GameObjects.Image | null = null;
@@ -387,8 +388,56 @@ export class Stage1MengzhouMap {
   }
 
   private buildShadows(): void {
+    const aoKey = 'stage_soft_contact_ao_v1';
+    if (!this.scene.textures.exists(aoKey)) {
+      const tex = this.scene.textures.createCanvas(aoKey, 160, 48);
+      if (tex) {
+        const ctx = tex.getContext();
+        ctx.save();
+        ctx.scale(1, 48 / 160);
+        const grad = ctx.createRadialGradient(80, 80, 6, 80, 80, 76);
+        grad.addColorStop(0, 'rgba(2, 6, 18, 0.78)');
+        grad.addColorStop(0.45, 'rgba(4, 10, 24, 0.44)');
+        grad.addColorStop(1, 'rgba(4, 10, 24, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(80, 80, 78, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        tex.refresh();
+      }
+    }
+
+    const glowKey = 'stage_ground_bounce_glow_v1';
+    if (!this.scene.textures.exists(glowKey)) {
+      const tex = this.scene.textures.createCanvas(glowKey, 192, 56);
+      if (tex) {
+        const ctx = tex.getContext();
+        ctx.save();
+        ctx.scale(1, 56 / 192);
+        const grad = ctx.createRadialGradient(96, 96, 4, 96, 96, 92);
+        grad.addColorStop(0, 'rgba(255, 255, 255, 0.55)');
+        grad.addColorStop(0.5, 'rgba(255, 255, 255, 0.2)');
+        grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(96, 96, 94, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        tex.refresh();
+      }
+    }
+
     this.playerShadow = this.track(
-      this.scene.add.ellipse(420, this.groundY + 4, 74, 18, 0x030812, 0.48).setDepth(2)
+      this.scene.add.image(420, this.groundY + 5, aoKey).setDepth(2)
+    );
+    this.playerBounceGlow = this.track(
+      this.scene.add
+        .image(420, this.groundY + 4, glowKey)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setTint(0x38f2d1)
+        .setAlpha(0.24)
+        .setDepth(2.1)
     );
   }
 
@@ -593,7 +642,9 @@ export class Stage1MengzhouMap {
     playerX: number,
     playerBottomY: number,
     playerBody: Phaser.Physics.Arcade.Body,
-    onFloor: boolean
+    onFloor: boolean,
+    heroThemeColor = 0x38f2d1,
+    auraBoost = false
   ): void {
     const dt = delta / 1000;
     const cam = this.scene.cameras.main;
@@ -657,11 +708,24 @@ export class Stage1MengzhouMap {
       }
     }
 
-    // 6. Update dynamic L2 player ground contact shadow
+    // 6. Update dynamic L2 soft AO contact shadow + elemental ground bounce light
     const playerAlt = Math.max(0, this.groundY - playerBottomY);
-    const pScale = Phaser.Math.Clamp(1 - playerAlt / 340, 0.45, 1);
-    const pAlpha = Phaser.Math.Clamp(0.48 - playerAlt / 450, 0.16, 0.48);
-    this.playerShadow.setPosition(playerX, this.groundY + 4).setScale(pScale).setAlpha(pAlpha);
+    const pScale = Phaser.Math.Clamp(1 - playerAlt / 340, 0.42, 1.04);
+    const pAlpha = Phaser.Math.Clamp(0.88 - playerAlt / 380, 0.2, 0.88);
+    this.playerShadow
+      .setPosition(playerX, this.groundY + 5)
+      .setScale(pScale, pScale * 0.92)
+      .setAlpha(pAlpha);
+
+    const bouncePulse = 0.86 + 0.14 * Math.sin(now * 0.005);
+    const baseBounceAlpha = auraBoost ? 0.42 : 0.2;
+    const bounceAlpha =
+      Phaser.Math.Clamp(baseBounceAlpha - playerAlt / 520, 0.05, baseBounceAlpha) * bouncePulse;
+    this.playerBounceGlow
+      .setPosition(playerX, this.groundY + 4)
+      .setTint(heroThemeColor)
+      .setScale(pScale * (auraBoost ? 1.28 : 1.0), pScale * 0.95)
+      .setAlpha(bounceAlpha);
 
     // 7. Gentle foreground bamboo parallax drift & wind sway
     const scrollNorm = Phaser.Math.Clamp(cam.scrollX / Math.max(1, this.worldWidth - viewW), 0, 1);

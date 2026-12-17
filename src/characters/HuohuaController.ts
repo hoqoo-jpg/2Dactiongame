@@ -226,7 +226,7 @@ export class HuohuaController implements CharacterController {
       .image(dropX, dropY, 'vfx_huohua_gift_box')
       .setOrigin(0.5, 0.85)
       .setScale(0.24)
-      .setBlendMode(Phaser.BlendModes.ADD)
+      .setBlendMode(Phaser.BlendModes.NORMAL)
       .setDepth(17);
 
     ctx.scene.tweens.add({
@@ -1489,7 +1489,7 @@ export class HuohuaController implements CharacterController {
 
     const bomb = ctx.scene.add
       .image(startX, startY, 'vfx_huohua_projectile')
-      .setBlendMode(Phaser.BlendModes.ADD)
+      .setBlendMode(Phaser.BlendModes.NORMAL)
       .setScale(0.22)
       .setDepth(17);
 
@@ -1538,7 +1538,7 @@ export class HuohuaController implements CharacterController {
       .image(targetX, -40, 'vfx_huohua_gift_box')
       .setOrigin(0.5, 0.85)
       .setScale(0.56)
-      .setBlendMode(Phaser.BlendModes.ADD)
+      .setBlendMode(Phaser.BlendModes.NORMAL)
       .setDepth(18);
 
     ctx.scene.tweens.add({

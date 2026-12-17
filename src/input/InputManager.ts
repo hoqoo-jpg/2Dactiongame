@@ -227,6 +227,21 @@ export class InputManager {
     return false;
   }
 
+  /** 0..1 progress while holding Skill 1 toward its 280ms hold threshold */
+  public getSkill1HoldProgress(): number {
+    if (!this.isSkill1Held() || !this.skill1WasHeld || this.skill1HoldTriggered) return 0;
+    const elapsed = performance.now() - this.skill1HoldStartMs;
+    return elapsed <= 35 ? 0 : Phaser.Math.Clamp(elapsed / 280, 0, 1);
+  }
+
+  /** 0..1 progress while holding Attack toward its 300ms heavy-attack threshold */
+  public getAttackHoldProgress(): number {
+    const isHeld = this.attackHeldVirtual || this.keys.attack.some((k) => k.isDown);
+    if (!isHeld || !this.attackWasHeld || this.attackHoldTriggered) return 0;
+    const elapsed = performance.now() - this.attackHoldStartMs;
+    return elapsed <= 45 ? 0 : Phaser.Math.Clamp(elapsed / 300, 0, 1);
+  }
+
   public consumeAction(action: ActionName, now: number): boolean {
     const idx = this.buffer.findIndex(
       (b) => b.action === action && b.expiresAt >= now

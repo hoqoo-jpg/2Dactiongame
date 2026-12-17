@@ -32,6 +32,8 @@ import { getStageEntry } from '../data/rosterCatalog';
 import { Stage1MengzhouMap } from '../world/Stage1MengzhouMap';
 import { Stage1Interactables } from '../world/Stage1Interactables';
 import { RouteGate } from '../world/RouteGate';
+import { normalizeLoadedVfxTextures } from '../fx/VfxAlphaNormalizer';
+import { BATTLE_POSTFX_KEY, BattlePostFXPipeline } from '../fx/BattlePostFXPipeline';
 import rawCharactersData from '../data/characters.json';
 
 const charactersData = rawCharactersData as unknown as CharactersRegistry;
@@ -63,6 +65,8 @@ export class BattleScene extends Phaser.Scene {
   private impactVfx!: ImpactVfxSystem;
   private waveManager!: WaveManager;
   private bossIntro: BossIntroCinematic | null = null;
+  private battlePostFx: BattlePostFXPipeline | null = null;
+  private outgoingAssistSprite: Phaser.GameObjects.Sprite | null = null;
 
   private controllers!: Record<CharacterId, CharacterController>;
   private charContext!: CharacterContext;
@@ -327,7 +331,35 @@ export class BattleScene extends Phaser.Scene {
     this.physicsRateCheckMs = 0;
     this.syncPhysicsRateToDisplay();
 
-    this.input.on('pointerdown', () => this.soundMgr.unlock());
+    normalizeLoadedVfxTextures(this);
+
+    if (this.game.renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer) {
+      const pipelines = this.game.renderer.pipelines;
+      if (!pipelines.has(BATTLE_POSTFX_KEY)) {
+        pipelines.addPostPipeline(BATTLE_POSTFX_KEY, BattlePostFXPipeline);
+      }
+      this.cameras.main.resetPostPipeline();
+      this.cameras.main.setPostPipeline(BattlePostFXPipeline);
+      const activePipe = this.cameras.main.getPostPipeline(BattlePostFXPipeline) as BattlePostFXPipeline | BattlePostFXPipeline[] | undefined;
+      this.battlePostFx = Array.isArray(activePipe)
+        ? (activePipe[0] ?? null)
+        : (activePipe ?? null);
+    } else {
+      this.battlePostFx = null;
+    }
+
+    this.input.on('pointerdown', () => {
+      this.soundMgr.unlock();
+      if (this.scene.isActive() && !this.battleEnded) {
+        this.soundMgr.setBgmMood(
+          Boolean(this.waveManager?.getHudWaveState().boss)
+            ? 'boss_climax'
+            : this.waveManager?.getRoute() === 'B'
+              ? 'mengzhou_dusk'
+              : 'mengzhou_calm'
+        );
+      }
+    });
     this.input.keyboard?.on('keydown', () => this.soundMgr.unlock());
 
     this.stageMap = new Stage1MengzhouMap(this, this.GROUND_Y, 2400);
@@ -403,7 +435,12 @@ export class BattleScene extends Phaser.Scene {
         if (waveIndex > 1) {
           this.wavesClearedCount = Math.max(this.wavesClearedCount, waveIndex - 1);
         }
-        this.stageMap?.setDuskMode(def.skyMood === 'dusk');
+        const isDusk = def.skyMood === 'dusk';
+        this.stageMap?.setDuskMode(isDusk);
+        this.battlePostFx?.setDuskMood(isDusk);
+        this.soundMgr.setBgmMood(
+          def.isBossWave ? 'boss_climax' : isDusk ? 'mengzhou_dusk' : 'mengzhou_calm'
+        );
         if (!def.isBossWave) {
           this.soundMgr.playWaveStart();
           this.game.events.emit('hud:waveCard', {
@@ -579,10 +616,17 @@ export class BattleScene extends Phaser.Scene {
         this.releaseHitstopFreeze();
         if (this.time) this.time.timeScale = 1;
         if (this.physics?.world) this.physics.world.timeScale = 1;
+        this.soundMgr.setBgmMood('none');
+        if (this.outgoingAssistSprite) {
+          this.outgoingAssistSprite.destroy();
+          this.outgoingAssistSprite = null;
+        }
         if (this.cameras?.main) {
           this.tweens?.killTweensOf(this.cameras.main);
           this.cameras.main.setZoom(1);
+          this.cameras.main.resetPostPipeline();
         }
+        this.battlePostFx = null;
         this.destroyCinematicLetterbox();
         this.bossIntro?.destroy();
         this.bossIntro = null;
@@ -688,6 +732,8 @@ export class BattleScene extends Phaser.Scene {
       if (route === 'B') {
         this.cameras.main.flash(120, 255, 170, 110);
         this.stageMap?.setDuskMode(true, 800);
+        this.battlePostFx?.setDuskMood(true);
+        this.soundMgr.setBgmMood('mengzhou_dusk');
         this.soundMgr.playStageIntro();
         this.game.events.emit('hud:stageIntro', {
           title: '夢樞天羅 · 異變裂隙',
@@ -757,6 +803,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.physics?.world) {
       this.physics.world.timeScale = 1;
     }
+    this.soundMgr.setBgmMood('none');
     this.soundMgr.unlock();
 
     const waveState = this.waveManager.getHudWaveState();
@@ -818,6 +865,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.physics?.world) {
       this.physics.world.timeScale = 1;
     }
+    this.soundMgr.setBgmMood('none');
     const gameRef = this.game;
     window.setTimeout(() => {
       try {
@@ -871,6 +919,7 @@ export class BattleScene extends Phaser.Scene {
       this.bulletTimeUntil = 0;
       this.time.timeScale = 1;
       this.physics.world.timeScale = 1;
+      this.battlePostFx?.setBulletTimeActive(false);
     }
 
     // Safety floor guard
@@ -932,6 +981,13 @@ export class BattleScene extends Phaser.Scene {
       this.isHurt = false;
     }
 
+    const heroThemeNum = hexToNumber(this.charCfg.hud.themeColor);
+    const auraBoost =
+      this.activeHeroForm === 'alt' ||
+      now < this.ultHoverUntil ||
+      this.activeController.getSuperArmorConfig(now).active;
+    this.battlePostFx?.step(delta);
+
     if (this.bossIntro?.isActive()) {
       this.playerBody.setVelocityX(0);
       this.playerSprite.setPosition(this.playerBody.center.x, this.playerBody.bottom);
@@ -941,7 +997,9 @@ export class BattleScene extends Phaser.Scene {
         this.playerX,
         this.playerBody.bottom,
         this.playerBody,
-        onFloor
+        onFloor,
+        heroThemeNum,
+        auraBoost
       );
       this.emitHudSnapshot();
       return;
@@ -980,7 +1038,9 @@ export class BattleScene extends Phaser.Scene {
       this.playerX,
       this.playerBody.bottom,
       this.playerBody,
-      onFloor
+      onFloor,
+      heroThemeNum,
+      auraBoost
     );
     this.emitHudSnapshot();
   }
@@ -1222,11 +1282,65 @@ export class BattleScene extends Phaser.Scene {
       s2ReadyAt: this.s2ReadyAt,
     };
 
+    // P1: Spawn lingering on-field Outgoing Assist Phantom so outgoing hero finishes their Outro attack alongside incoming hero!
+    const outX = this.playerSprite.x;
+    const outY = this.playerSprite.y;
+    const outFlip = this.playerSprite.flipX;
+    const outTex = this.playerSprite.texture.key;
+    const outTheme = hexToNumber(charactersData[outgoingId].hud.themeColor);
+    const outAnimKey = this.anims.exists(`${outgoingId}_skill2`)
+      ? `${outgoingId}_skill2`
+      : `${outgoingId}_atk4`;
+
+    if (this.outgoingAssistSprite) {
+      this.outgoingAssistSprite.destroy();
+      this.outgoingAssistSprite = null;
+    }
+    const assist = this.add
+      .sprite(outX, outY, outTex)
+      .setOrigin(0.5, this.FEET_ORIGIN_Y)
+      .setScale(this.BASE_SCALE * 1.03)
+      .setFlipX(outFlip)
+      .setAlpha(0.92)
+      .setDepth(9.6);
+    this.outgoingAssistSprite = assist;
+    if (this.anims.exists(outAnimKey)) {
+      assist.play(outAnimKey);
+    }
+    this.tweens.add({
+      targets: assist,
+      x: outX - this.facing * 46,
+      duration: 280,
+      ease: 'Cubic.easeOut',
+    });
+    this.time.delayedCall(460, () => {
+      if (!assist.scene) return;
+      assist.setTint(outTheme);
+      this.impactVfx.playHollowShockwave(assist.x, assist.y - 44, outTheme, 1.8, {
+        durationMs: 240,
+        shards: 5,
+      });
+      this.tweens.add({
+        targets: assist,
+        alpha: 0,
+        scaleX: this.BASE_SCALE * 1.18,
+        scaleY: this.BASE_SCALE * 0.86,
+        duration: 210,
+        ease: 'Cubic.easeIn',
+        onComplete: () => {
+          if (this.outgoingAssistSprite === assist) {
+            this.outgoingAssistSprite = null;
+          }
+          if (assist.scene) assist.destroy();
+        },
+      });
+    });
+
     // 2) Fire Outgoing Outro & clean up active visuals
     this.controllers[outgoingId].onOutro(this.charContext, now);
     this.controllers[outgoingId].onExitActive(this.charContext, now);
 
-    // 3) Swap active character
+    // 3) Swap active character + brief 48px tactical rift lunge toward target
     this.activeCharId = incomingId;
     this.activeHeroForm = 'base';
     const next = this.party[incomingId];
@@ -1241,7 +1355,7 @@ export class BattleScene extends Phaser.Scene {
     this.isDashing = false;
     this.isHurt = false;
     this.hurtStunUntil = 0;
-    this.timedInvulUntil = 0;
+    this.timedInvulUntil = now + 480;
     this.ultHoverUntil = 0;
     this.hoverTargetHeight = 195;
     this.hoverBobAmp = 0;
@@ -1249,18 +1363,41 @@ export class BattleScene extends Phaser.Scene {
     this.trailCooldown = 0;
     this.lowGravityUntil = 0;
     this.setCinematicLetterbox(false, 120);
-    this.cameraZoomTo(1, 160);
-    this.tweens.killTweensOf(this.playerSprite);
-    this.playerSprite.setAlpha(1).clearTint().setTexture(`hero_${incomingId}`);
 
-    // 4) Enter active + Fire Intro
+    const target = this.getPrimaryTarget(520);
+    if (target) {
+      this.facing = target.sprite.x >= this.playerX ? 1 : -1;
+    }
+    const entryX = Phaser.Math.Clamp(this.playerX + this.facing * 52, 72, 2328);
+    this.playerCollider.x = entryX;
+    this.playerBody.reset(entryX, Math.min(this.playerCollider.y, this.GROUND_Y - 78));
+    this.playerBody.setVelocity(this.facing * 240, 140);
+
+    this.tweens.killTweensOf(this.playerSprite);
+    this.playerSprite
+      .setPosition(entryX, this.playerBody.bottom)
+      .setFlipX(this.facing < 0)
+      .setAlpha(1)
+      .clearTint()
+      .setTexture(`hero_${incomingId}`);
+
+    // 4) Enter active + Dual-World Concerto Rift + Voice Callout + Camera Punch
     this.controllers[incomingId].onEnterActive(this.charContext, now);
-    this.spawnGroundDust(this.playerX, this.GROUND_Y, 8, 70);
+    this.soundMgr.playTagSwitch();
+    this.soundMgr.speakBattleLine(
+      incomingId === 'huohua' ? '火花登場，鏡頭看這邊！' : '琴劍同鳴，交給我吧！',
+      incomingId
+    );
     const themeNum = hexToNumber(this.charCfg.hud.themeColor);
+    this.impactVfx.playSpawnRift(entryX, this.GROUND_Y, themeNum, false);
+    this.spawnGroundDust(entryX, this.GROUND_Y, 9, 82);
+    this.triggerHitstop(52);
+    this.cameraZoomPunch(1.065, 110);
+    this.battlePostFx?.pulseImpact(0.0055, 0.3, 190);
     const r = (themeNum >> 16) & 0xff;
     const g = (themeNum >> 8) & 0xff;
     const b = themeNum & 0xff;
-    this.cameras.main.flash(140, Math.min(255, r + 60), Math.min(255, g + 60), Math.min(255, b + 60));
+    this.cameras.main.flash(130, Math.min(255, r + 60), Math.min(255, g + 60), Math.min(255, b + 60));
     this.controllers[incomingId].onIntro(this.charContext, now);
   }
 
@@ -1277,6 +1414,9 @@ export class BattleScene extends Phaser.Scene {
     this.bulletTimeUntil = now + 1500;
     this.time.timeScale = 0.35;
     this.physics.world.timeScale = 0.35;
+    this.soundMgr.playPerfectDodge();
+    this.battlePostFx?.setBulletTimeActive(true);
+    this.battlePostFx?.pulseImpact(0.0068, 0.34, 220);
 
     if (threatEnemy && threatEnemy.isAlive()) {
       const tx = threatEnemy.sprite.x;
@@ -1457,6 +1597,7 @@ export class BattleScene extends Phaser.Scene {
     if (isParry) {
       this.impactVfx.playParryOrBreakBurst(target.body.center.x, target.body.center.y - 14, 'parry');
       this.soundMgr.playParry();
+      this.battlePostFx?.pulseImpact(0.0085, 0.42, 210);
       this.triggerHitstop(130);
       this.cameras.main.shake(190, 0.015);
       this.cameraZoomPunch(1.12, 130);
@@ -1464,6 +1605,7 @@ export class BattleScene extends Phaser.Scene {
     } else if (result.broke) {
       this.impactVfx.playParryOrBreakBurst(target.body.center.x, target.body.center.y - 14, 'break');
       this.soundMgr.playBreak();
+      this.battlePostFx?.pulseImpact(0.0092, 0.46, 230);
       this.triggerHitstop(135);
       this.cameras.main.shake(210, 0.016);
       this.cameraZoomPunch(1.12, 135);
@@ -1477,6 +1619,7 @@ export class BattleScene extends Phaser.Scene {
         result.guarded ? 0.0025 : heavyHit ? 0.0095 : 0.0055
       );
       if (heavyHit) {
+        this.battlePostFx?.pulseImpact(0.0046, 0.24, 140);
         this.cameraZoomPunch(1.065, 100);
       } else if (!result.guarded && hitstopMs >= 45) {
         this.cameraZoomPunch(1.022, 65);
@@ -2129,6 +2272,29 @@ export class BattleScene extends Phaser.Scene {
 
     this.playerSprite.play({ key: resolved, repeat });
 
+    // P2: Subtle Vanillaware elastic squash-and-stretch impulse on combat actions
+    if (
+      key === 'atk1' ||
+      key === 'atk2' ||
+      key === 'atk3' ||
+      key === 'atk4' ||
+      key === 'skill1' ||
+      key === 'skill2' ||
+      key === 'dash'
+    ) {
+      this.tweens.killTweensOf(this.playerSprite);
+      const sx = key === 'dash' ? 1.12 : 1.07;
+      const sy = key === 'dash' ? 0.9 : 0.94;
+      this.playerSprite.setScale(this.BASE_SCALE * sx, this.BASE_SCALE * sy);
+      this.tweens.add({
+        targets: this.playerSprite,
+        scaleX: this.BASE_SCALE,
+        scaleY: this.BASE_SCALE,
+        duration: 135,
+        ease: 'Back.easeOut',
+      });
+    }
+
     if (frameHooks && frameHooks[0] && !fired.has(0)) {
       fired.add(0);
       frameHooks[0]();
@@ -2358,6 +2524,10 @@ export class BattleScene extends Phaser.Scene {
         this.bulletTimeUntil > now
           ? Phaser.Math.Clamp((this.bulletTimeUntil - now) / 1500, 0, 1)
           : 0,
+      skill1ChargeRatio: this.activeController.hasSkill1HoldAction
+        ? this.inputManager.getSkill1HoldProgress()
+        : 0,
+      attackChargeRatio: this.inputManager.getAttackHoldProgress(),
       dashCharges: this.dashCharges,
       dashMaxCharges: this.DASH_MAX_CHARGES,
       dashRechargeRatio:

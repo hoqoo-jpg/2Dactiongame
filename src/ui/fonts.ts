@@ -17,7 +17,9 @@ const FONT_WARM_FACES = [
 export function getCrispTextResolution(): number {
   // The WebGL canvas itself renders at ~720p game pixels (Scale.EXPAND), so 2x text
   // backing canvases already supersample; 3x only multiplied memory & GPU uploads.
-  return 2;
+  if (typeof window === 'undefined') return 2;
+  const dpr = window.devicePixelRatio || 2;
+  return Math.min(3, Math.max(2, Math.ceil(dpr)));
 }
 
 let crispTextInstalled = false;

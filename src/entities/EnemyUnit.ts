@@ -1471,13 +1471,31 @@ export class EnemyUnit {
       }
     }
 
-    // Unconditional hard floor clamp: neither ground mobs nor diving Boss can EVER sink below groundY
+    // P2 Wall-bounce & ground-bounce physics during broken / launched states
+    if (
+      !this.introActive &&
+      (this.state === 'broken' || this.state === 'hurt') &&
+      (this.body.blocked.left || this.body.blocked.right) &&
+      Math.abs(this.body.velocity.x) > 130
+    ) {
+      this.body.setVelocityX(-this.body.velocity.x * 0.58);
+      this.body.setVelocityY(Math.min(this.body.velocity.y, -190));
+      this.triggerSquash(0.16);
+    }
+
+    // Unconditional hard floor clamp + heavy launch ground-bounce
     if (!this.introActive && this.body.bottom > this.groundY) {
       const penetration = this.body.bottom - this.groundY;
       this.collider.y -= penetration;
       this.body.y -= penetration;
       if (this.body.velocity.y > 0) {
-        this.body.setVelocityY(0);
+        if ((this.state === 'broken' || this.state === 'hurt') && this.body.velocity.y > 260) {
+          this.body.setVelocityY(-this.body.velocity.y * 0.42);
+          this.body.setVelocityX(this.body.velocity.x * 0.78);
+          this.triggerSquash(-0.16);
+        } else {
+          this.body.setVelocityY(0);
+        }
       }
     }
 

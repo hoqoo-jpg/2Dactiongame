@@ -267,6 +267,8 @@ export interface HudSnapshot extends CharacterHudSlice {
   outroBuffRemainMs: number;
   combo: number;
   counterWindowRatio: number;
+  skill1ChargeRatio?: number;
+  attackChargeRatio?: number;
   dashCharges: number;
   dashMaxCharges: number;
   dashRechargeRatio: number;

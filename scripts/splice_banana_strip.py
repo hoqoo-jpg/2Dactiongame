@@ -866,10 +866,29 @@ def splice_strip(
             )
         )
 
-    # Use a single uniform scale factor across all frames (even across combined --strips) so
-    # relative heights stay natural while matching target_height!
-    median_h = sorted(p.height for p in poses)[len(poses) // 2]
-    base_scale = target_height / max(1, median_h)
+    # P2 Torso-locked height normalization: exclude thin overhead raised weapon tips when measuring character height
+    def estimate_pose_body_height(pose_img: Image.Image) -> int:
+        pw, ph = pose_img.size
+        if pw <= 1 or ph <= 1:
+            return ph
+        ppx = pose_img.load()
+        assert ppx is not None
+        row_counts = [sum(1 for x in range(pw) if ppx[x, y][3] > 24) for y in range(ph)]
+        non_zero = sorted(c for c in row_counts if c > 0)
+        if not non_zero:
+            return ph
+        p65 = non_zero[min(len(non_zero) - 1, int(len(non_zero) * 0.65))]
+        head_thresh = max(18, int(p65 * 0.34))
+        for y in range(ph):
+            win = row_counts[y : min(ph, y + 4)]
+            if win and (sum(win) / len(win)) >= head_thresh:
+                return max(1, ph - y)
+        return ph
+
+    body_heights = sorted(estimate_pose_body_height(p) for p in poses)
+    median_body_h = body_heights[len(body_heights) // 2]
+    target_body_h = round(target_height * 0.91)
+    base_scale = target_body_h / max(1, median_body_h)
 
     n = min(num_frames, dst_max_count)
     for k in range(n):

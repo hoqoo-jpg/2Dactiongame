@@ -5,6 +5,7 @@ import { ProjectileSpec, ProjectileTrailSpec } from '../characters/types';
 interface ActiveProjectile {
   spec: ProjectileSpec;
   gfx: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
+  shadowGfx: Phaser.GameObjects.Ellipse | null;
   trailGfx: Phaser.GameObjects.Graphics | null;
   trailPoints: Array<{ x: number; y: number }>;
   vx: number;
@@ -37,10 +38,25 @@ export class ProjectileSystem {
     } else {
       gfx = this.scene.add.image(spec.x, spec.y, spec.textureKey);
     }
+    const isSolidProp =
+      spec.textureKey === 'vfx_huohua_gift_box' ||
+      spec.textureKey === 'vfx_huohua_poker_card' ||
+      spec.textureKey === 'vfx_huohua_projectile' ||
+      spec.textureKey === 'vfx_qingxiao_sword';
+
     gfx
-      .setBlendMode(spec.blendMode ?? Phaser.BlendModes.ADD)
+      .setBlendMode(
+        spec.blendMode ?? (isSolidProp ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD)
+      )
       .setDepth(spec.depth ?? 16)
       .setScale(spec.scale ?? 0.3);
+
+    const shadowGfx =
+      spec.behavior === 'parabolic_bounce' || isSolidProp
+        ? this.scene.add
+            .ellipse(spec.x, this.groundY + 3, 42, 11, 0x020617, 0.36)
+            .setDepth(2.2)
+        : null;
 
     if (spec.spinDegPerSec == null) {
       gfx.setRotation(Math.atan2(spec.vy, spec.vx));
@@ -66,6 +82,7 @@ export class ProjectileSystem {
     this.items.push({
       spec,
       gfx,
+      shadowGfx,
       trailGfx,
       trailPoints,
       vx: spec.vx,
@@ -139,6 +156,15 @@ export class ProjectileSystem {
 
       p.gfx.x += p.vx * dt;
       p.gfx.y += p.vy * dt;
+
+      if (p.shadowGfx) {
+        const alt = Math.max(0, this.groundY - p.gfx.y);
+        const shScale = Phaser.Math.Clamp(1 - alt / 360, 0.35, 1);
+        p.shadowGfx
+          .setPosition(p.gfx.x, this.groundY + 3)
+          .setScale(shScale)
+          .setAlpha(0.38 * shScale);
+      }
 
       if (spec.spinDegPerSec != null) {
         p.gfx.angle += spec.spinDegPerSec * dt;
@@ -244,6 +270,7 @@ export class ProjectileSystem {
           spec.onExpire(p.gfx.x, p.gfx.y);
         }
         p.gfx.destroy();
+        p.shadowGfx?.destroy();
         if (p.trailGfx) {
           const trail = p.trailGfx;
           this.lingeringTrails.add(trail);
@@ -345,6 +372,7 @@ export class ProjectileSystem {
   public clear(): void {
     for (const p of this.items) {
       p.gfx.destroy();
+      p.shadowGfx?.destroy();
       p.trailGfx?.destroy();
     }
     this.items = [];

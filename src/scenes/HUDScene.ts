@@ -145,6 +145,9 @@ export class HUDScene extends Phaser.Scene {
   private activeCeremonyCleanup: (() => void) | null = null;
   private counterArcGfx!: Phaser.GameObjects.Graphics;
   private dashArcGfx!: Phaser.GameObjects.Graphics;
+  private chargeArcGfx!: Phaser.GameObjects.Graphics;
+  private avatarSecretTapCount = 0;
+  private avatarSecretTapResetAt = 0;
   private customGaugeGfx!: Phaser.GameObjects.Graphics;
   private resAnchorX = 96;
   private resAnchorY = 98;
@@ -169,9 +172,26 @@ export class HUDScene extends Phaser.Scene {
     this.customGaugeGfx = this.add.graphics().setDepth(2);
     this.counterArcGfx = this.add.graphics().setDepth(15);
     this.dashArcGfx = this.add.graphics().setDepth(15);
+    this.chargeArcGfx = this.add.graphics().setDepth(16);
 
     // Top-Left Circular Portrait (68px diameter, matching stage1_battle_design_v2)
-    this.avatarBg = this.add.circle(64, 54, 34, 0x0a1324, 0.88);
+    this.avatarBg = this.add
+      .circle(64, 54, 34, 0x0a1324, 0.88)
+      .setInteractive({ useHandCursor: true });
+    this.avatarBg.on('pointerdown', () => {
+      if (this.manualModal.isOpen()) return;
+      const nowMs = performance.now();
+      if (nowMs > this.avatarSecretTapResetAt) {
+        this.avatarSecretTapCount = 0;
+      }
+      this.avatarSecretTapCount += 1;
+      this.avatarSecretTapResetAt = nowMs + 950;
+      if (this.avatarSecretTapCount >= 3) {
+        this.avatarSecretTapCount = 0;
+        this.forceResetJoystick();
+        this.testDrawer.toggle();
+      }
+    });
     this.avatarImg = this.add.image(64, 54, 'portrait_qingxiao').setDisplaySize(72, 72);
     this.avatarMaskGfx = this.make.graphics({});
     this.avatarMaskGfx.fillStyle(0xffffff);
@@ -471,6 +491,8 @@ export class HUDScene extends Phaser.Scene {
         color: '#e2e8f0',
       })
       .setOrigin(0.5);
+    this.testBtnBg.setVisible(false);
+    this.testBtnLabel.setVisible(false);
     this.testBtnBg.on('pointerdown', () => {
       if (this.manualModal.isOpen()) return;
       this.forceResetJoystick();
@@ -660,7 +682,10 @@ export class HUDScene extends Phaser.Scene {
     this.testBtnBg.setPosition(testX, barY);
     this.testBtnLabel.setPosition(testX, barY);
 
-    const pillX = width - safe.right - 252;
+    const showDevPill = this.lastTestHasCheat;
+    this.testBtnBg.setVisible(showDevPill);
+    this.testBtnLabel.setVisible(showDevPill);
+    const pillX = width - safe.right - (showDevPill ? 252 : 172);
     this.wavePillBg.setPosition(pillX, barY);
     this.wavePillTitle.setPosition(pillX, barY - 9);
     this.wavePillSub.setPosition(pillX, barY + 10);
@@ -746,19 +771,16 @@ export class HUDScene extends Phaser.Scene {
     const width = this.cachedW;
     const barY = safe.top + 34;
 
-    // 1. Top-right wave pill (translucent rounded glass capsule)
-    const pillX = width - safe.right - 252;
-    g.fillStyle(0x071224, 0.64);
-    g.fillRoundedRect(pillX - 112, barY - 23, 224, 46, 23);
-    g.lineStyle(1.3, 0xe2f1ff, 0.45);
-    g.strokeRoundedRect(pillX - 112, barY - 23, 224, 46, 23);
+    const showDevPill = this.lastTestHasCheat;
+    // 1. Top-right chamfered tactical wave capsule
+    const pillX = width - safe.right - (showDevPill ? 252 : 172);
+    drawChamferedRect(g, pillX, barY, 224, 46, 12, 0x071224, 0.72, 0x5eead4, 0.52, 1.4);
 
-    // 2. Subtle test toggle pill (harmonized glass, emerald rim when cheat active)
-    const testX = width - safe.right - 92;
-    g.fillStyle(0x071224, 0.62);
-    g.fillRoundedRect(testX - 37, barY - 23, 74, 46, 12);
-    g.lineStyle(1.3, this.lastTestHasCheat ? 0x5eead4 : 0xe2f1ff, this.lastTestHasCheat ? 0.85 : 0.42);
-    g.strokeRoundedRect(testX - 37, barY - 23, 74, 46, 12);
+    // 2. Dev cheat badge only drawn when a test modifier is active
+    if (showDevPill) {
+      const testX = width - safe.right - 92;
+      drawChamferedRect(g, testX, barY, 74, 46, 10, 0x071224, 0.72, 0x5eead4, 0.88, 1.4);
+    }
 
     // 3. Rounded square pause button (matching stage1_battle_design_v2)
     const pauseX = width - safe.right - 23;
@@ -941,11 +963,21 @@ export class HUDScene extends Phaser.Scene {
       circle.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
         if (this.testDrawer.isOpen() || this.manualModal.isOpen() || ref.pointerId !== null) return;
         ref.pointerId = pointer.id;
+        try {
+          if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+            navigator.vibrate(isUlt ? [16, 12, 24] : 7);
+          }
+        } catch {
+          // ignore
+        }
         if (frameImg) {
           frameImg.setTint(isUlt ? 0xfff6cc : 0xbaf2ff);
         } else {
           circle.setFillStyle(isUlt ? 0xf3e4bc : 0x38bdf8, 0.42);
         }
+        this.tweens.killTweensOf([iconImg, label]);
+        iconImg.setScale(iconImg.scaleX * 0.88);
+        label.setScale(0.9);
         this.game.events.emit('hud:action', spec.action);
       });
 
@@ -960,6 +992,19 @@ export class HUDScene extends Phaser.Scene {
           b.frameImg.clearTint();
         } else {
           b.circle.setFillStyle(0x081326, 0.52);
+        }
+        this.tweens.add({
+          targets: b.label,
+          scale: 1,
+          duration: 140,
+          ease: 'Back.easeOut',
+        });
+        if (b.iconImg.visible) {
+          const useAtlas =
+            this.textures.exists('skill_icons_atlas') &&
+            this.textures.get('skill_icons_atlas').has(b.lastIconId);
+          const iconSize = Math.round(b.radius * (useAtlas ? 1.18 : 1.12));
+          b.iconImg.setDisplaySize(iconSize, iconSize);
         }
         if (b.action === 'attack') {
           this.game.events.emit('hud:attackRelease');
@@ -1228,7 +1273,47 @@ export class HUDScene extends Phaser.Scene {
     }
     this.lastCombo = snap.combo;
 
+    this.chargeArcGfx.clear();
     for (const b of this.buttons) {
+      if (b.action === 'attack' && (snap.attackChargeRatio ?? 0) > 0) {
+        const ratio = snap.attackChargeRatio ?? 0;
+        this.chargeArcGfx.lineStyle(4.5, 0xfef08a, 0.96);
+        this.chargeArcGfx.beginPath();
+        this.chargeArcGfx.arc(
+          b.circle.x,
+          b.circle.y,
+          b.radius + 8,
+          -Math.PI / 2,
+          -Math.PI / 2 + Math.PI * 2 * ratio,
+          false
+        );
+        this.chargeArcGfx.strokePath();
+      } else if (b.action === 'skill1' && (snap.skill1ChargeRatio ?? 0) > 0) {
+        const ratio = snap.skill1ChargeRatio ?? 0;
+        this.chargeArcGfx.lineStyle(5, 0xfb7185, 0.95);
+        this.chargeArcGfx.beginPath();
+        this.chargeArcGfx.arc(
+          b.circle.x,
+          b.circle.y,
+          b.radius + 8,
+          -Math.PI / 2,
+          -Math.PI / 2 + Math.PI * 2 * ratio,
+          false
+        );
+        this.chargeArcGfx.strokePath();
+        this.chargeArcGfx.lineStyle(2, 0xfef08a, 0.98);
+        this.chargeArcGfx.beginPath();
+        this.chargeArcGfx.arc(
+          b.circle.x,
+          b.circle.y,
+          b.radius + 11,
+          -Math.PI / 2,
+          -Math.PI / 2 + Math.PI * 2 * ratio,
+          false
+        );
+        this.chargeArcGfx.strokePath();
+      }
+
       if (b.action === 'attack') {
         this.syncButtonVisual(
           b,
@@ -1638,13 +1723,35 @@ export class HUDScene extends Phaser.Scene {
     const bandContainer = this.add.container(-w, 0).setDepth(50);
     const overflowContainer = this.add.container(0, 0).setDepth(52).setAlpha(0);
 
-    const bg = this.add.rectangle(w / 2, cy, w + 80, bandH, bgNum, 0.94);
-    const bandItems: Phaser.GameObjects.GameObject[] = [bg];
+    // Fullscreen dark dramatic backdrop + initial high-contrast impact flash
+    const fullDim = this.add.rectangle(w / 2, h / 2, w + 120, h + 120, 0x020617, 0.62);
+    const impactFlash = this.add
+      .rectangle(w / 2, h / 2, w + 120, h + 120, 0xffffff, 0.78)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({
+      targets: impactFlash,
+      alpha: 0,
+      duration: 135,
+      ease: 'Cubic.easeOut',
+    });
+
+    const slantY = 26;
+    const bg = this.add.rectangle(w / 2, cy, w + 140, bandH + 64, bgNum, 0.96);
+    const bandItems: Phaser.GameObjects.GameObject[] = [fullDim, bg, impactFlash];
 
     let maskGfx: Phaser.GameObjects.Graphics | null = this.make.graphics({});
     maskGfx.fillStyle(0xffffff);
-    maskGfx.fillRect(0, cy - bandH / 2, w, bandH);
+    maskGfx.fillPoints(
+      [
+        new Phaser.Geom.Point(-40, cy - bandH / 2 + slantY),
+        new Phaser.Geom.Point(w + 40, cy - bandH / 2 - slantY),
+        new Phaser.Geom.Point(w + 40, cy + bandH / 2 - slantY),
+        new Phaser.Geom.Point(-40, cy + bandH / 2 + slantY),
+      ],
+      true
+    );
     const bandMask = maskGfx.createGeometryMask();
+    bg.setMask(bandMask);
 
     const isLeftText = theme.textSide === 'left';
     const heightScale = bandH / 360;
@@ -1687,9 +1794,26 @@ export class HUDScene extends Phaser.Scene {
     const scrim = this.add.image(w / 2, cy, gradKey).setDisplaySize(w + 80, bandH);
     bandItems.push(scrim);
 
-    const lineThick = isLeftText ? 6 : 4;
-    const topLine = this.add.rectangle(w / 2, cy - bandH / 2, w + 80, lineThick, topNum, 1).setScale(0.15, 1);
-    const botLine = this.add.rectangle(w / 2, cy + bandH / 2, w + 80, lineThick, botNum, 1).setScale(0.15, 1);
+    const slantRad = Math.atan2(-slantY * 2, w + 80);
+    const lineThick = isLeftText ? 6 : 4.5;
+    const topLine = this.add
+      .rectangle(w / 2, cy - bandH / 2, w + 120, lineThick, topNum, 1)
+      .setRotation(slantRad)
+      .setScale(0.15, 1);
+    const botLine = this.add
+      .rectangle(w / 2, cy + bandH / 2, w + 120, lineThick, botNum, 1)
+      .setRotation(slantRad)
+      .setScale(0.15, 1);
+    // Secondary parallax speed-lines Layer inside cut-in band
+    const speedLinesGfx = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD).setMask(bandMask);
+    for (let s = 0; s < 9; s++) {
+      const ly = cy - bandH * 0.42 + (s / 8) * bandH * 0.84;
+      const lx = isLeftText ? w * (0.04 + (s % 3) * 0.08) : w * (0.54 + (s % 3) * 0.08);
+      const lw = 140 + (s % 4) * 75;
+      speedLinesGfx.lineStyle(s % 2 === 0 ? 2.2 : 1.2, s % 2 === 0 ? topNum : botNum, 0.34);
+      speedLinesGfx.lineBetween(lx, ly, lx + lw, ly + Math.tan(slantRad) * lw);
+    }
+    bandItems.push(speedLinesGfx);
     bandItems.push(topLine, botLine);
 
     const titleText = this.add
