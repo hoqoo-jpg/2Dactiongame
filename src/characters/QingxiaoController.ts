@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { SkillTimelineHandle, runSkillTimeline } from '../combat/SkillTimeline';
 import type { EnemyUnit } from '../entities/EnemyUnit';
 import { CharacterContext } from './CharacterContext';
-import { CharacterController, SuperArmorConfig } from './CharacterController';
+import { CharacterController, SuperArmorConfig, SwingTrailMode } from './CharacterController';
 import { CharacterHudSlice, HeroAnimKey, hexToNumber } from './types';
 
 interface ActiveVortex {
@@ -193,6 +193,16 @@ export class QingxiaoController implements CharacterController {
 
   public getDashTint(): number {
     return 0x5eead4;
+  }
+
+  public getSwingTrailMode(
+    animKey: HeroAnimKey,
+    _now: number
+  ): { mode: SwingTrailMode; textureKey?: string } {
+    if (animKey === 'atk1' || animKey === 'atk4') {
+      return { mode: 'none' };
+    }
+    return { mode: 'textured_blade', textureKey: 'vfx_qingxiao_slash' };
   }
 
   public onLand(ctx: CharacterContext, now: number): void {
@@ -389,8 +399,8 @@ export class QingxiaoController implements CharacterController {
     ctx.soundMgr.playParry();
     ctx.emitBanner('閃避反擊・弦劍！');
 
-    ctx.playerBody.setVelocityX(ctx.facing * 520);
-    ctx.spawnGhostAfterimage(this.getDashTint());
+    ctx.performDashImpulse(ctx.facing);
+    ctx.startAfterimageTrail(215, 42, this.getDashTint(), 0.45);
     this.spawnJadeInkSlash(ctx, ctx.playerX + ctx.facing * 75, ctx.playerCenterY, 0xfef08a, 1.45, 0);
     ctx.spawnRingVfx(ctx.playerX + ctx.facing * 65, ctx.playerCenterY, 0x5eead4);
 
@@ -404,7 +414,7 @@ export class QingxiaoController implements CharacterController {
       }
     }
 
-    ctx.scene.time.delayedCall(240, () => {
+    ctx.scene.time.delayedCall(225, () => {
       ctx.setAttacking(false);
       ctx.setInvulnerable(false);
       ctx.playerBody.setVelocityX(0);
@@ -2507,12 +2517,20 @@ export class QingxiaoController implements CharacterController {
     scale: number,
     angleDeg = 0
   ): void {
+    ctx.spawnHybridSlashArc(x - ctx.facing * 26, y, {
+      angleDeg,
+      scale,
+      primaryColor: color,
+      secondaryColor: color === 0xfef08a ? 0x5eead4 : 0xfef08a,
+      sweepDir: angleDeg > 10 ? -1 : 1,
+      textureKey: 'vfx_qingxiao_slash',
+    });
     ctx.spawnSpriteVfx('vfx_qingxiao_slash', 'vfx_qingxiao_slash_anim', x, y, {
-      scale: 0.95 * scale,
+      scale: 0.96 * scale,
       angleDeg: ctx.facing * angleDeg,
       flipX: ctx.facing < 0,
       tint: color === 0xfef08a ? 0xfff3b0 : undefined,
-      depth: 16,
+      depth: 16.1,
       blendMode: Phaser.BlendModes.NORMAL,
     });
   }

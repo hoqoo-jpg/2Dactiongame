@@ -49,6 +49,8 @@ export interface CharacterContext {
   setUltHoverUntil(time: number): void;
   setHover(durationMs: number, heightFromGround?: number, bobAmp?: number): void;
   grantInvul(durationMs: number): void;
+  performDashImpulse(dirX: 1 | -1, durationMs?: number, speedPxPerSec?: number, jumpVy?: number): void;
+  spawnHybridSlashArc(x: number, y: number, opts: { angleDeg?: number; scale?: number; primaryColor?: number; secondaryColor?: number; sweepDir?: 1 | -1; textureKey?: string }): void;
   startAfterimageTrail(durationMs: number, intervalMs?: number, tint?: number, alpha?: number): void;
   resetGhostTimer(): void;
 

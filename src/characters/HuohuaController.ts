@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { CharacterContext } from './CharacterContext';
-import { CharacterController, SuperArmorConfig } from './CharacterController';
+import { CharacterController, SuperArmorConfig, SwingTrailMode } from './CharacterController';
 import { CharacterHudSlice, HeroAnimKey, hexToNumber } from './types';
 import { FONT_DISPLAY, FONT_UI } from '../ui/fonts';
 import { getScreenSpaceViewport } from '../core/DisplayScale';
@@ -31,6 +31,12 @@ export class HuohuaController implements CharacterController {
   private carnivalFieldUntil = 0;
   private carnivalFireworkCd = 0;
   private carnivalFloorGfx: Phaser.GameObjects.Graphics | null = null;
+  private holdRouletteContainer: Phaser.GameObjects.Container | null = null;
+  private holdRouletteGfx: Phaser.GameObjects.Graphics | null = null;
+  private holdRouletteTitle: Phaser.GameObjects.Text | null = null;
+  private holdRouletteLeftSlot: Phaser.GameObjects.Text | null = null;
+  private holdRouletteRightSlot: Phaser.GameObjects.Text | null = null;
+  private currentSwingMode: SwingTrailMode = 'none';
   /** 長按 S1 觸發互動轉盤獨立冷卻（嚴禁被紅紅火火繞過） */
   private rouletteReadyAt = 0;
   private lastRouletteRoll: 'redhot' | 'dizzy' | null = null;
@@ -65,6 +71,8 @@ export class HuohuaController implements CharacterController {
 
   public onExitActive(_ctx: CharacterContext, _now: number): void {
     this.pendingAirSlam = false;
+    this.currentSwingMode = 'none';
+    this.destroyHoldRoulettePreview();
     this.cleanupCameraTraps();
     if (this.carnivalFloorGfx) {
       this.carnivalFloorGfx.destroy();
@@ -75,6 +83,7 @@ export class HuohuaController implements CharacterController {
   public update(ctx: CharacterContext, now: number, delta: number, _onFloor: boolean): void {
     this.updateCameraTraps(ctx, delta);
     this.updateCarnivalField(ctx, now, delta);
+    this.updateHoldRoulettePreview(ctx, now);
   }
 
   public getGravityScale(ctx: CharacterContext, _now: number, onFloor: boolean): number {
@@ -98,6 +107,13 @@ export class HuohuaController implements CharacterController {
 
   public getDashTint(): number {
     return 0xfb7185;
+  }
+
+  public getSwingTrailMode(
+    _animKey: HeroAnimKey,
+    _now: number
+  ): { mode: SwingTrailMode; textureKey?: string } {
+    return { mode: this.currentSwingMode };
   }
 
   public onLand(ctx: CharacterContext, _now: number): void {
@@ -219,9 +235,8 @@ export class HuohuaController implements CharacterController {
     ctx.emitBanner('反轉劇本・替身禮盒！');
     ctx.playHeroAnim(ctx.hasHeroAnim('dash') ? 'dash' : 'attack', 0);
 
-    // Leap backward safely while leaving decoy gift box
-    ctx.playerBody.setVelocity(-ctx.facing * 420, -120);
-    ctx.spawnGhostAfterimage(this.getDashTint());
+    ctx.performDashImpulse((-ctx.facing) as 1 | -1, 215, 700, -110);
+    ctx.startAfterimageTrail(215, 42, this.getDashTint(), 0.45);
 
     const decoy = ctx.scene.add
       .image(dropX, dropY, 'vfx_huohua_gift_box')
@@ -347,19 +362,18 @@ export class HuohuaController implements CharacterController {
     });
   }
 
-  /** 長按 S1 觸發：【互動轉盤抽獎】（抽紅紅火火 / 恍恍惚惚 ＋ 補笑點 +2） */
-  private triggerRouletteWheel(ctx: CharacterContext, now: number): void {
+  /** 長按 S1 觸發：【互動轉盤抽獎】（頭頂霓虹雙格轉盤動態跳格鎖定大獎 ＋ 補笑點 +2） */
+  private triggerRouletteWheel(ctx: CharacterContext, _now: number): void {
+    this.destroyHoldRoulettePreview();
+    this.currentSwingMode = 'none';
     ctx.autoFaceNearestEnemy();
     ctx.setAttacking(true);
-    ctx.grantInvul(220);
+    ctx.grantInvul(340);
     ctx.playerBody.setVelocityX(0);
     ctx.playHeroAnim('skill1', 0);
     ctx.soundMgr.playLikeDing();
-    ctx.soundMgr.playPopper();
-    this.spawnConfettiBurst(ctx, ctx.playerX, ctx.playerCenterY - 40, 20);
     this.punchline = Math.min(20, this.punchline + 2);
 
-    // 50/50 賭博轉盤（避免連續 3 次抽到同一個）
     let roll: 'redhot' | 'dizzy' = Math.random() < 0.5 ? 'redhot' : 'dizzy';
     if (roll === this.lastRouletteRoll && this.rouletteStreak >= 2) {
       roll = roll === 'redhot' ? 'dizzy' : 'redhot';
@@ -371,33 +385,38 @@ export class HuohuaController implements CharacterController {
       this.rouletteStreak = 1;
     }
 
-    if (roll === 'redhot') {
-      this.freeSkillsLeft = 2;
-      this.sparkPoint = Math.min(4, this.sparkPoint + 1);
-      ctx.addEnergy(10);
-      ctx.setS1ReadyAt(now);
-      ctx.setS2ReadyAt(now);
-      ctx.scene.cameras.main.flash(140, 255, 210, 90);
-      ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY, 0xfacc15, 1.45);
-      this.spawnPopTag(ctx, ctx.playerX, ctx.playerCenterY - 96, '🎰 紅紅火火！2次技能連發!', '#facc15');
-      ctx.emitBanner('🎰 轉盤大獎【紅紅火火】：能量+10 & 下 2 次技能免資源短CD！');
-    } else {
-      this.dizzyShieldUntil = now + 5000;
-      this.bangerShotsLeft = Math.min(6, this.bangerShotsLeft + 2);
-      ctx.scene.cameras.main.flash(140, 120, 215, 255);
-      ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY, 0x38bdf8, 1.45);
-      for (const enemy of ctx.enemies) {
-        if (!enemy.isAlive()) continue;
-        if (Math.abs(enemy.sprite.x - ctx.playerX) <= 420) {
-          enemy.applyBlocked(2600);
-          this.spawnBlockedBubble(ctx, enemy.sprite.x, enemy.sprite.y - 82);
-        }
-      }
-      this.spawnPopTag(ctx, ctx.playerX, ctx.playerCenterY - 96, '🌀 恍恍惚惚！5s 護盾＋干擾!', '#38bdf8');
-      ctx.emitBanner('🎰 轉盤【恍恍惚惚】：5s 減傷護盾霸體 ＋ 敵人直播干擾緩速！');
-    }
+    this.spawnOverheadRouletteShowdown(ctx, roll, () => {
+      if (!ctx.scene.scene.isActive()) return;
+      const hitNow = ctx.scene.time.now;
+      ctx.soundMgr.playPopper();
+      this.spawnConfettiBurst(ctx, ctx.playerX, ctx.playerCenterY - 48, 24);
 
-    ctx.scene.time.delayedCall(280, () => {
+      if (roll === 'redhot') {
+        this.freeSkillsLeft = 2;
+        this.sparkPoint = Math.min(4, this.sparkPoint + 1);
+        ctx.addEnergy(10);
+        ctx.setS1ReadyAt(hitNow);
+        ctx.setS2ReadyAt(hitNow);
+        ctx.scene.cameras.main.flash(130, 255, 215, 95);
+        ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY, 0xfacc15, 1.5);
+        ctx.emitBanner('🎰 轉盤鎖定【🔥紅紅火火】：能量+10 & 下 2 次技能免CD連發！');
+      } else {
+        this.dizzyShieldUntil = hitNow + 5000;
+        this.bangerShotsLeft = Math.min(6, this.bangerShotsLeft + 2);
+        ctx.scene.cameras.main.flash(130, 120, 220, 255);
+        ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY, 0x38bdf8, 1.5);
+        for (const enemy of ctx.enemies) {
+          if (!enemy.isAlive()) continue;
+          if (Math.abs(enemy.sprite.x - ctx.playerX) <= 420) {
+            enemy.applyBlocked(2600);
+            this.spawnBlockedBubble(ctx, enemy.sprite.x, enemy.sprite.y - 82);
+          }
+        }
+        ctx.emitBanner('🎰 轉盤鎖定【🌀恍恍惚惚】：5s 護盾霸體 ＋ 聚光彈×2 ＋ 敵緩速！');
+      }
+    });
+
+    ctx.scene.time.delayedCall(310, () => {
       if (!ctx.scene.scene.isActive()) return;
       ctx.setAttacking(false);
     });
@@ -1083,38 +1102,75 @@ export class HuohuaController implements CharacterController {
     const vfxScale = this.getPunchlineVfxScale();
     const beamLen = Math.round(470 * Math.min(1.22, vfxScale));
 
+    this.currentSwingMode = 'beam';
     ctx.playHeroAnim(
       'atk4',
       0,
       {
         1: () => {
           ctx.soundMgr.playPopper();
-          this.spawnConfettiBurst(ctx, ctx.playerX + dir * 24, ctx.playerCenterY - 18, 10);
+          const chargeX = ctx.playerX + dir * 40;
+          const chargeY = ctx.playerCenterY - 6;
+          const lensG = ctx.scene.add.graphics({ x: chargeX, y: chargeY }).setDepth(18.1);
+          lensG.lineStyle(2.6, 0xfacc15, 0.95);
+          lensG.strokeCircle(0, 0, 26);
+          lensG.lineStyle(1.8, 0xfb7185, 0.9);
+          lensG.lineBetween(-32, 0, 32, 0);
+          lensG.lineBetween(0, -24, 0, 24);
+          lensG.setScale(1.25);
+          ctx.scene.tweens.add({
+            targets: lensG,
+            scale: 0.25,
+            alpha: 0.2,
+            duration: 70,
+            ease: 'Quad.easeIn',
+            onComplete: () => lensG.destroy(),
+          });
+          this.spawnConfettiBurst(ctx, ctx.playerX + dir * 24, ctx.playerCenterY - 18, 8);
         },
         2: () => {
           ctx.soundMgr.playFireworkCrackle();
-          ctx.scene.cameras.main.shake(110, 0.0085);
-          const startX = ctx.playerX + dir * 42;
+          ctx.scene.cameras.main.shake(115, 0.009);
+          const startX = ctx.playerX + dir * 44;
           const beamY = ctx.playerCenterY - 6;
           const endX = Phaser.Math.Clamp(startX + dir * beamLen, 60, 2340);
 
-          // 零模糊高對比紅金聚光燈火焰光束（外層飽和紅金 NORMAL 避免白晝過曝＋細白熱芯 ADD）
-          const gOuter = ctx.scene.add.graphics().setDepth(18).setBlendMode(Phaser.BlendModes.NORMAL);
-          const gCore = ctx.scene.add.graphics().setDepth(18.2).setBlendMode(Phaser.BlendModes.ADD);
-          const halfH = Math.round(22 * vfxScale);
+          const gOuter = ctx.scene.add.graphics({ x: 0, y: beamY }).setDepth(18).setBlendMode(Phaser.BlendModes.NORMAL);
+          const gCore = ctx.scene.add.graphics({ x: 0, y: beamY }).setDepth(18.2).setBlendMode(Phaser.BlendModes.ADD);
+          const halfH = Math.round(21 * vfxScale);
           const minX = Math.min(startX, endX);
           const width = Math.max(40, Math.abs(endX - startX));
-          gOuter.fillStyle(0xe11d48, 0.72);
-          gOuter.fillRoundedRect(minX, beamY - halfH, width, halfH * 2, halfH);
-          gOuter.fillStyle(0xf59e0b, 0.88);
-          gOuter.fillRoundedRect(minX, beamY - halfH * 0.56, width, halfH * 1.12, halfH * 0.56);
-          gCore.fillStyle(0xfffbeb, 0.92);
-          gCore.fillRoundedRect(minX, beamY - 4, width, 8, 4);
+
+          gOuter.fillStyle(0xe11d48, 0.84);
+          gOuter.fillRoundedRect(minX, -halfH, width, halfH * 2, halfH);
+          gOuter.fillStyle(0xf59e0b, 0.94);
+          gOuter.fillRoundedRect(minX, -halfH * 0.56, width, halfH * 1.12, halfH * 0.56);
+
+          gOuter.lineStyle(3.2, 0xfef08a, 0.96);
+          gOuter.strokeEllipse(startX + dir * 6, 0, 18, halfH * 2.5);
+          gOuter.lineStyle(2.2, 0xfb7185, 0.9);
+          gOuter.strokeEllipse(startX + dir * 26, 0, 14, halfH * 1.9);
+
+          gCore.fillStyle(0xfffbeb, 0.96);
+          gCore.fillRoundedRect(minX, -5, width, 10, 5);
+
+          gCore.lineStyle(2.4, 0xfef08a, 0.92);
+          gCore.beginPath();
+          const waveSteps = 22;
+          for (let s = 0; s <= waveSteps; s++) {
+            const u = s / waveSteps;
+            const wx = startX + dir * width * u;
+            const wy = Math.sin(u * Math.PI * 5.5) * (halfH * 0.78);
+            if (s === 0) gCore.moveTo(wx, wy);
+            else gCore.lineTo(wx, wy);
+          }
+          gCore.strokePath();
 
           ctx.scene.tweens.add({
             targets: [gOuter, gCore],
+            scaleY: 0.25,
             alpha: 0,
-            duration: 210,
+            duration: 225,
             ease: 'Cubic.easeOut',
             onComplete: () => {
               gOuter.destroy();
@@ -1166,10 +1222,236 @@ export class HuohuaController implements CharacterController {
         },
       },
       () => {
+        this.currentSwingMode = 'none';
         ctx.playerBody.setVelocityX(0);
         ctx.setAttacking(false);
       }
     );
+    this.currentSwingMode = 'none';
+  }
+
+  private updateHoldRoulettePreview(ctx: CharacterContext, now: number): void {
+    const progress = ctx.inputManager.getSkill1HoldProgress();
+    if (progress <= 0) {
+      this.destroyHoldRoulettePreview();
+      return;
+    }
+
+    const hx = ctx.playerX;
+    const hy = ctx.playerCenterY - 102;
+    const onCd = now < this.rouletteReadyAt;
+
+    if (!this.holdRouletteContainer || !this.holdRouletteContainer.scene) {
+      this.holdRouletteContainer = ctx.scene.add.container(hx, hy).setDepth(26);
+      this.holdRouletteGfx = ctx.scene.add.graphics();
+      this.holdRouletteTitle = ctx.scene.add
+        .text(0, -25, '🎰 歡愉轉盤蓄力中...', {
+          fontFamily: FONT_UI,
+          fontSize: '12px',
+          fontStyle: 'bold',
+          color: '#fef08a',
+          stroke: '#090d16',
+          strokeThickness: 3,
+        })
+        .setOrigin(0.5);
+      this.holdRouletteLeftSlot = ctx.scene.add
+        .text(-54, 3, '🔥紅紅火火', {
+          fontFamily: FONT_UI,
+          fontSize: '13px',
+          fontStyle: 'bold',
+          color: '#fef08a',
+          stroke: '#090d16',
+          strokeThickness: 3,
+        })
+        .setOrigin(0.5);
+      this.holdRouletteRightSlot = ctx.scene.add
+        .text(54, 3, '🌀恍恍惚惚', {
+          fontFamily: FONT_UI,
+          fontSize: '13px',
+          fontStyle: 'bold',
+          color: '#7dd3fc',
+          stroke: '#090d16',
+          strokeThickness: 3,
+        })
+        .setOrigin(0.5);
+
+      this.holdRouletteContainer.add([
+        this.holdRouletteGfx,
+        this.holdRouletteTitle,
+        this.holdRouletteLeftSlot,
+        this.holdRouletteRightSlot,
+      ]);
+    }
+
+    this.holdRouletteContainer.setPosition(hx, hy);
+    const g = this.holdRouletteGfx!;
+    g.clear();
+
+    g.fillStyle(0x16071c, 0.92);
+    g.fillRoundedRect(-110, -16, 220, 38, 10);
+    g.lineStyle(2, onCd ? 0x64748b : 0xfb7185, 0.95);
+    g.strokeRoundedRect(-110, -16, 220, 38, 10);
+
+    if (onCd) {
+      const rem = ((this.rouletteReadyAt - now) / 1000).toFixed(1);
+      this.holdRouletteTitle!.setText(`⏳ 轉盤冷卻中 (${rem}s)`).setColor('#cbd5e1');
+      this.holdRouletteLeftSlot!.setAlpha(0.38);
+      this.holdRouletteRightSlot!.setAlpha(0.38);
+      return;
+    }
+
+    this.holdRouletteTitle!
+      .setText(`🎰 轉盤抽獎蓄力 ${Math.round(progress * 100)}%`)
+      .setColor('#fef08a');
+
+    const highlightLeft = Math.floor(now / 55) % 2 === 0;
+    g.fillStyle(highlightLeft ? 0xd97706 : 0x0284c7, 0.85);
+    g.fillRoundedRect(highlightLeft ? -105 : 3, -12, 102, 30, 7);
+    g.lineStyle(1.8, 0xfef08a, 0.98);
+    g.strokeRoundedRect(highlightLeft ? -105 : 3, -12, 102, 30, 7);
+
+    this.holdRouletteLeftSlot!.setAlpha(highlightLeft ? 1 : 0.48).setScale(highlightLeft ? 1.06 : 0.96);
+    this.holdRouletteRightSlot!.setAlpha(!highlightLeft ? 1 : 0.48).setScale(!highlightLeft ? 1.06 : 0.96);
+
+    g.fillStyle(0x090d16, 0.9);
+    g.fillRoundedRect(-96, 25, 192, 6, 3);
+    g.fillStyle(0xfacc15, 1);
+    g.fillRoundedRect(-96, 25, Math.max(8, 192 * progress), 6, 3);
+  }
+
+  private destroyHoldRoulettePreview(): void {
+    if (this.holdRouletteContainer) {
+      if (this.holdRouletteContainer.scene) {
+        this.holdRouletteContainer.destroy(true);
+      }
+      this.holdRouletteContainer = null;
+      this.holdRouletteGfx = null;
+      this.holdRouletteTitle = null;
+      this.holdRouletteLeftSlot = null;
+      this.holdRouletteRightSlot = null;
+    }
+  }
+
+  private spawnOverheadRouletteShowdown(
+    ctx: CharacterContext,
+    winner: 'redhot' | 'dizzy',
+    onLocked: () => void
+  ): void {
+    const box = ctx.scene.add
+      .container(ctx.playerX, ctx.playerCenterY - 104)
+      .setDepth(27);
+    const g = ctx.scene.add.graphics();
+    const header = ctx.scene.add
+      .text(0, -26, '🎰 LUCKY ROULETTE · 開獎！', {
+        fontFamily: FONT_DISPLAY,
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#fef08a',
+        stroke: '#090d16',
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5);
+    const leftTxt = ctx.scene.add
+      .text(-56, 2, '🔥 紅紅火火', {
+        fontFamily: FONT_UI,
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#fef08a',
+        stroke: '#090d16',
+        strokeThickness: 3.5,
+      })
+      .setOrigin(0.5);
+    const rightTxt = ctx.scene.add
+      .text(56, 2, '🌀 恍恍惚惚', {
+        fontFamily: FONT_UI,
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#bae6fd',
+        stroke: '#090d16',
+        strokeThickness: 3.5,
+      })
+      .setOrigin(0.5);
+    const subDesc = ctx.scene.add
+      .text(0, 29, '', {
+        fontFamily: FONT_UI,
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+        backgroundColor: '#be123c',
+        padding: { x: 8, y: 2 },
+      })
+      .setOrigin(0.5)
+      .setVisible(false);
+
+    box.add([g, header, leftTxt, rightTxt, subDesc]);
+
+    const drawSlotState = (activeSide: 'left' | 'right', locked: boolean) => {
+      if (!g.scene) return;
+      g.clear();
+      g.fillStyle(0x14061b, 0.95);
+      g.fillRoundedRect(-116, -17, 232, 40, 11);
+      g.lineStyle(locked ? 2.8 : 2, locked ? 0xfef08a : 0xfb7185, 1);
+      g.strokeRoundedRect(-116, -17, 232, 40, 11);
+
+      const isL = activeSide === 'left';
+      const fillCol = isL ? 0xd97706 : 0x0284c7;
+      g.fillStyle(fillCol, locked ? 0.98 : 0.82);
+      g.fillRoundedRect(isL ? -111 : 3, -13, 108, 32, 8);
+      g.lineStyle(locked ? 2.5 : 1.6, 0xffffff, 0.96);
+      g.strokeRoundedRect(isL ? -111 : 3, -13, 108, 32, 8);
+
+      leftTxt.setAlpha(isL ? 1 : 0.32).setScale(isL && locked ? 1.12 : 1);
+      rightTxt.setAlpha(!isL ? 1 : 0.32).setScale(!isL && locked ? 1.12 : 1);
+    };
+
+    const winSide: 'left' | 'right' = winner === 'redhot' ? 'left' : 'right';
+    const oppSide: 'left' | 'right' = winSide === 'left' ? 'right' : 'left';
+    const sequence: Array<{ at: number; side: 'left' | 'right'; lock: boolean }> = [
+      { at: 0, side: oppSide, lock: false },
+      { at: 55, side: winSide, lock: false },
+      { at: 115, side: oppSide, lock: false },
+      { at: 185, side: winSide, lock: true },
+    ];
+
+    for (const step of sequence) {
+      ctx.scene.time.delayedCall(step.at, () => {
+        if (!box.scene) return;
+        box.setPosition(ctx.playerX, ctx.playerCenterY - 104);
+        drawSlotState(step.side, step.lock);
+        if (!step.lock) {
+          ctx.soundMgr.playUiTap();
+        } else {
+          header.setText(winner === 'redhot' ? '✦ JACKPOT · 紅紅火火 ✦' : '✦ JACKPOT · 恍恍惚惚 ✦');
+          subDesc
+            .setText(
+              winner === 'redhot'
+                ? '下 2 次戰技免資源 & 0.65s 極速連發！'
+                : '5s 減傷護盾霸體 ＋ 獲 2 發聚光光線炮！'
+            )
+            .setBackgroundColor(winner === 'redhot' ? '#b45309' : '#0369a1')
+            .setVisible(true);
+          ctx.scene.tweens.add({
+            targets: box,
+            scale: 1.08,
+            yoyo: true,
+            duration: 110,
+            ease: 'Back.easeOut',
+          });
+          onLocked();
+          ctx.scene.tweens.add({
+            targets: box,
+            y: box.y - 22,
+            alpha: 0,
+            delay: 980,
+            duration: 280,
+            ease: 'Cubic.easeIn',
+            onComplete: () => {
+              if (box.scene) box.destroy(true);
+            },
+          });
+        }
+      });
+    }
   }
 
   /** 在前方留下 1.5s 後自爆的【全息直播鏡頭／幻影】 */
@@ -1179,8 +1461,10 @@ export class HuohuaController implements CharacterController {
     groundY: number,
     facing: 1 | -1
   ): void {
+    const s1Anim = ctx.scene.anims.get('huohua_skill1');
+    const trapFrame = s1Anim?.frames?.[1]?.textureFrame ?? '33';
     const sprite = ctx.scene.add
-      .sprite(x, groundY, 'hero_huohua', 33)
+      .sprite(x, groundY, 'hero_huohua', trapFrame)
       .setOrigin(0.5, ctx.feetOriginY)
       .setScale(ctx.baseScale * 0.96)
       .setFlipX(facing < 0)

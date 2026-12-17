@@ -13,20 +13,15 @@ interface JadeStone {
   respawnsLeft: number;
   respawnInMs: number;
   flashMs: number;
-  gfx: Phaser.GameObjects.Graphics;
+  sprite: Phaser.GameObjects.Image | null;
+  crackGfx: Phaser.GameObjects.Graphics;
   shadow: Phaser.GameObjects.Ellipse;
 }
 
 export interface Stage1InteractableCallbacks {
-  /** Stone shattered: BattleScene applies the 180px blast + party energy refill */
   onJadeStoneShattered: (x: number, y: number) => void;
 }
 
-/**
- * Stage 1 收尾地形與場景機關（docs/stage1_finale_spec.md §4）：
- * - 玄方浮空石階：3 組單向平台（僅由上方落下時碰撞，「下＋跳」可穿落）；地面系敵人不上平台。
- * - 天工部青玉機關陣石：可擊碎（3 次普攻或 1 次重擊／戰技），爆波傷敵＋全隊充能，20 秒後重生 1 次。
- */
 export class Stage1Interactables {
   public readonly platforms: Phaser.Physics.Arcade.StaticGroup;
 
@@ -64,43 +59,30 @@ export class Stage1Interactables {
   private buildPlatform(spec: PlatformSpec): void {
     const topY = this.groundY - spec.heightAboveGround;
     const w = spec.width;
-    const half = w / 2;
 
-    // Ground contact shadow
     this.visuals.push(
       this.scene.add
-        .ellipse(spec.x, this.groundY - 2, w * 0.8, 18, 0x020617, 0.28)
+        .ellipse(spec.x, this.groundY - 2, w * 0.78, 16, 0x020617, 0.24)
         .setDepth(1)
     );
 
-    // 青玉白瓷石階 slab with dark-gold cloud trim (drawn once, zero runtime cost)
-    const g = this.scene.add.graphics().setDepth(4);
-    const thick = 22;
-    g.fillStyle(0x6f8f8a, 1);
-    g.fillRect(spec.x - half + 6, topY + thick - 2, w - 12, 10);
-    g.fillStyle(0xa9c6c0, 1);
-    g.fillRect(spec.x - half, topY + 6, w, thick - 6);
-    g.fillStyle(0xe7f4f0, 1);
-    g.fillRect(spec.x - half, topY, w, 7);
-    g.lineStyle(2, 0xc9a35a, 0.95);
-    g.strokeRect(spec.x - half, topY, w, thick);
-    g.lineStyle(1, 0xffffff, 0.7);
-    g.lineBetween(spec.x - half + 4, topY + 2, spec.x + half - 4, topY + 2);
-    // Cloud-scroll motifs on the front face
-    g.lineStyle(1.6, 0xc9a35a, 0.85);
-    for (let cx = spec.x - half + 26; cx < spec.x + half - 16; cx += 44) {
-      g.beginPath();
-      g.arc(cx, topY + 15, 5, Math.PI, Math.PI * 2.4, false);
-      g.strokePath();
-      g.lineBetween(cx + 5, topY + 15, cx + 14, topY + 15);
+    if (this.scene.textures.exists('stage1_floating_platform')) {
+      const img = this.scene.add
+        .image(spec.x, topY - 5, 'stage1_floating_platform')
+        .setOrigin(0.5, 0)
+        .setDisplaySize(w + 18, 54)
+        .setDepth(4);
+      this.visuals.push(img);
+    } else {
+      const half = w / 2;
+      const g = this.scene.add.graphics().setDepth(4);
+      g.fillStyle(0x6f8f8a, 1);
+      g.fillRoundedRect(spec.x - half, topY, w, 22, 5);
+      g.lineStyle(2, 0xc9a35a, 0.95);
+      g.strokeRoundedRect(spec.x - half, topY, w, 22, 5);
+      this.visuals.push(g);
     }
-    // Floating jade under-glow ticks (resonance anchors)
-    g.fillStyle(0x38f2d1, 0.75);
-    g.fillCircle(spec.x - half + 18, topY + thick + 10, 3);
-    g.fillCircle(spec.x + half - 18, topY + thick + 10, 3);
-    this.visuals.push(g);
 
-    // One-way static body: only the top face collides
     const body = this.scene.add.rectangle(spec.x, topY + 7, w, 14, 0x000000, 0);
     this.scene.physics.add.existing(body, true);
     const sb = body.body as Phaser.Physics.Arcade.StaticBody;
@@ -113,9 +95,18 @@ export class Stage1Interactables {
 
   private buildStone(x: number): void {
     const shadow = this.scene.add
-      .ellipse(x, this.groundY - 2, 74, 14, 0x020617, 0.4)
+      .ellipse(x, this.groundY - 1, 76, 15, 0x020617, 0.42)
       .setDepth(1);
-    const gfx = this.scene.add.graphics().setDepth(5).setPosition(x, this.groundY);
+
+    const sprite = this.scene.textures.exists('stage1_jade_obelisk')
+      ? this.scene.add
+          .image(x, this.groundY + 3, 'stage1_jade_obelisk')
+          .setOrigin(0.5, 1)
+          .setScale(0.76)
+          .setDepth(5)
+      : null;
+
+    const crackGfx = this.scene.add.graphics().setDepth(5.2).setPosition(x, this.groundY);
     const stone: JadeStone = {
       x,
       hits: this.STONE_HITS,
@@ -123,66 +114,68 @@ export class Stage1Interactables {
       respawnsLeft: 1,
       respawnInMs: 0,
       flashMs: 0,
-      gfx,
+      sprite,
+      crackGfx,
       shadow,
     };
     this.stones.push(stone);
-    this.visuals.push(shadow, gfx);
+    if (sprite) this.visuals.push(sprite);
+    this.visuals.push(shadow, crackGfx);
     this.drawStone(stone);
   }
 
   private drawStone(stone: JadeStone): void {
-    const g = stone.gfx;
+    const g = stone.crackGfx;
     g.clear();
     if (stone.broken) {
-      // Shattered stump (hint of where it will regrow)
-      g.fillStyle(0x6f8f8a, 0.8);
-      g.fillTriangle(-20, 0, -6, -16, 4, 0);
-      g.fillTriangle(2, 0, 12, -12, 22, 0);
+      stone.sprite?.setVisible(false);
+      g.fillStyle(0x475e62, 0.88);
+      g.fillTriangle(-20, 0, -6, -15, 4, 0);
+      g.fillTriangle(2, 0, 12, -11, 22, 0);
+      g.lineStyle(1.2, 0xc9a35a, 0.75);
+      g.lineBetween(-22, -1, 22, -1);
       return;
     }
+
     const t = this.clock * 0.001;
-    const bob = Math.sin(t * 2 + stone.x) * 2;
+    const bob = Math.sin(t * 2.1 + stone.x) * 2.2;
     const flash = stone.flashMs > 0;
     const crack = this.STONE_HITS - stone.hits;
-    // Bronze plinth
-    g.fillStyle(0x3a2d1a, 1);
-    g.fillRect(-26, -12, 52, 12);
-    g.lineStyle(1.4, 0xe8c77b, 0.9);
-    g.strokeRect(-26, -12, 52, 12);
-    // Jade obelisk with 天工部 rune groove
-    const top = -86 + bob;
-    g.fillStyle(flash ? 0xffffff : 0x2aa999, 1);
-    g.fillTriangle(-20, -12, 0, top, 0, -12);
-    g.fillStyle(flash ? 0xf1f5f9 : 0x7ee8d6, 1);
-    g.fillTriangle(0, top, 20, -12, 0, -12);
-    g.lineStyle(1.8, 0xe8c77b, 0.95);
-    g.strokeTriangle(-20, -12, 0, top, 20, -12);
-    g.lineStyle(1.4, 0xfef3c7, 0.85);
-    g.strokeCircle(0, -42 + bob * 0.5, 7);
-    g.lineBetween(0, -49 + bob * 0.5, 0, -35 + bob * 0.5);
-    // Crack lines as it takes hits
+
+    if (stone.sprite) {
+      stone.sprite.setVisible(true).setY(this.groundY + 3 + bob * 0.35);
+      if (flash) {
+        stone.sprite.setTintFill(0xffffff);
+      } else {
+        stone.sprite.clearTint();
+      }
+    } else {
+      g.fillStyle(flash ? 0xffffff : 0x2aa999, 1);
+      g.fillTriangle(-20, -12, 0, -86 + bob, 20, -12);
+    }
+
     if (crack >= 1) {
-      g.lineStyle(1.6, 0x0b1c24, 0.9);
-      g.lineBetween(-8, -20, 4, -40);
-      g.lineBetween(4, -40, -2, -58);
+      g.lineStyle(1.8, 0x06151c, 0.92);
+      g.lineBetween(-9, -26, 4, -48);
+      g.lineBetween(4, -48, -3, -68);
+      g.lineStyle(1, 0x99f6e4, 0.85);
+      g.lineBetween(-8, -26, 5, -48);
     }
     if (crack >= 2) {
-      g.lineBetween(10, -18, 2, -32);
-      g.lineBetween(-4, -50, 6, -66);
+      g.lineStyle(1.8, 0x06151c, 0.92);
+      g.lineBetween(11, -24, 1, -40);
+      g.lineBetween(-5, -56, 7, -76);
+      g.lineStyle(1, 0xfef08a, 0.9);
+      g.lineBetween(-4, -56, 8, -76);
     }
-    // Resonance motes
+
     for (let i = 0; i < 3; i++) {
-      const k = (t * 0.7 + i / 3) % 1;
-      g.fillStyle(0x99f6e4, 0.8 * Math.sin(k * Math.PI));
-      g.fillCircle(-12 + i * 12, -20 - k * 70, 2);
+      const k = (t * 0.65 + i / 3) % 1;
+      g.fillStyle(0x99f6e4, 0.75 * Math.sin(k * Math.PI));
+      g.fillCircle(-13 + i * 13, -22 - k * 74, 2);
     }
   }
 
-  /**
-   * Player attack overlap test for breakable stones.
-   * Heavy hits (damage >= 110) shatter instantly; normal hits take 3.
-   */
   public hitBreakablesInBox(
     cx: number,
     cy: number,
@@ -193,17 +186,22 @@ export class Stage1Interactables {
     let any = false;
     for (const stone of this.stones) {
       if (stone.broken) continue;
-      const stoneCy = this.groundY - 46;
-      if (Math.abs(stone.x - cx) > radiusX + 24 || Math.abs(stoneCy - cy) > radiusY + 40) continue;
+      const stoneCy = this.groundY - 48;
+      if (Math.abs(stone.x - cx) > radiusX + 24 || Math.abs(stoneCy - cy) > radiusY + 42) continue;
       any = true;
       stone.hits -= damage >= 110 ? this.STONE_HITS : 1;
       stone.flashMs = 90;
+      const shakeTargets: Phaser.GameObjects.GameObject[] = [stone.crackGfx];
+      if (stone.sprite) shakeTargets.push(stone.sprite);
       this.scene.tweens.add({
-        targets: stone.gfx,
+        targets: shakeTargets,
         x: stone.x + Phaser.Math.Between(-3, 3),
         duration: 40,
         yoyo: true,
-        onComplete: () => stone.gfx.setX(stone.x),
+        onComplete: () => {
+          stone.crackGfx.setX(stone.x);
+          stone.sprite?.setX(stone.x);
+        },
       });
       if (stone.hits <= 0) {
         stone.broken = true;
@@ -252,14 +250,16 @@ export class Stage1Interactables {
           stone.respawnsLeft -= 1;
           stone.broken = false;
           stone.hits = this.STONE_HITS;
-          stone.gfx.setScale(0.3).setAlpha(0);
-          this.scene.tweens.add({
-            targets: stone.gfx,
-            scale: 1,
-            alpha: 1,
-            duration: 380,
-            ease: 'Back.easeOut',
-          });
+          if (stone.sprite) {
+            stone.sprite.setVisible(true).setScale(0.25).setAlpha(0);
+            this.scene.tweens.add({
+              targets: stone.sprite,
+              scale: 0.76,
+              alpha: 1,
+              duration: 380,
+              ease: 'Back.easeOut',
+            });
+          }
           needsRedraw = true;
         }
       }
@@ -273,7 +273,8 @@ export class Stage1Interactables {
 
   public destroy(): void {
     for (const stone of this.stones) {
-      this.scene.tweens.killTweensOf(stone.gfx);
+      this.scene.tweens.killTweensOf(stone.crackGfx);
+      if (stone.sprite) this.scene.tweens.killTweensOf(stone.sprite);
     }
     for (const obj of this.visuals) {
       if (obj && obj.scene) obj.destroy();

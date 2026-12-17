@@ -61,6 +61,10 @@ export class BattleScene extends Phaser.Scene {
   private readonly DASH_MAX_CHARGES = 2;
   private readonly DASH_RECHARGE_MS = 1100;
   private readonly DASH_CHAIN_GAP_MS = 240;
+  private readonly DASH_SPEED = 700;
+  private readonly DASH_DURATION_MS = 215;
+  private dashImpulseUntil = 0;
+  private dashImpulseTimer: Phaser.Time.TimerEvent | null = null;
 
   private inputManager!: InputManager;
   private soundMgr = new SoundManager();
@@ -322,6 +326,8 @@ export class BattleScene extends Phaser.Scene {
       ['stage1_terrace_floor', 'assets/parallax/stage1/terrace_floor.png'],
       ['stage1_fg_bamboo_left', 'assets/parallax/stage1/fg_bamboo_left.png'],
       ['stage1_fg_bamboo_right', 'assets/parallax/stage1/fg_bamboo_right.png'],
+      ['stage1_floating_platform', 'assets/parallax/stage1/floating_platform.png'],
+      ['stage1_jade_obelisk', 'assets/parallax/stage1/jade_obelisk.png'],
     ];
     for (const [key, path] of stage1Textures) {
       if (!this.textures.exists(key)) {
@@ -1042,7 +1048,7 @@ export class BattleScene extends Phaser.Scene {
     this.handleMovement(onFloor);
 
     // Smooth horizontal friction during attacks so step impulses don't ice-skate across the stage
-    if (this.isAttacking && !this.isDashing && now >= this.ultHoverUntil) {
+    if (this.isAttacking && !this.isDashing && now >= this.dashImpulseUntil && now >= this.ultHoverUntil) {
       const vx = this.playerBody.velocity.x;
       if (Math.abs(vx) > 0) {
         const decay = Math.exp(-delta * 0.011);
@@ -1229,6 +1235,7 @@ export class BattleScene extends Phaser.Scene {
         this.bulletTimeUntil = 0;
         this.time.timeScale = 1;
         this.physics.world.timeScale = 1;
+        this.battlePostFx?.setBulletTimeActive(false);
         this.activeController.onDodgeCounter(this.charContext, now);
       } else {
         this.activeController.onNormalAttack(this.charContext, now, onFloor);
@@ -1237,6 +1244,11 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private cancelActiveDash(stopX = false): void {
+    this.dashImpulseUntil = 0;
+    if (this.dashImpulseTimer) {
+      this.dashImpulseTimer.remove(false);
+      this.dashImpulseTimer = null;
+    }
     if (this.dashEndTimer) {
       this.dashEndTimer.remove(false);
       this.dashEndTimer = null;
@@ -1268,7 +1280,7 @@ export class BattleScene extends Phaser.Scene {
 
     this.playHeroAnim('dash', 0);
     this.soundMgr.playDash();
-    this.playerBody.setVelocity(this.facing * 700, 0);
+    this.playerBody.setVelocity(this.facing * this.DASH_SPEED, 0);
     if (this.playerBody.blocked.down || this.playerBody.touching.down) {
       this.spawnGroundDust(this.playerX, this.GROUND_Y, 6, 56);
     }
@@ -1301,12 +1313,10 @@ export class BattleScene extends Phaser.Scene {
       }
     };
 
-    if (triggeredEnemy) {
-      // Bullet-time runs at 0.35x; 50ms scene time brakes in ~140ms real time so player stays right in counter range
-      this.dashEndTimer = this.time.delayedCall(50, endDash);
-    } else {
-      this.dashEndTimer = this.time.delayedCall(215, endDash);
-    }
+    const sceneDurationMs = triggeredEnemy
+      ? Math.round(this.DASH_DURATION_MS * this.time.timeScale)
+      : this.DASH_DURATION_MS;
+    this.dashEndTimer = this.time.delayedCall(sceneDurationMs, endDash);
   }
 
   private performTagSwitch(now: number): void {
@@ -2316,6 +2326,10 @@ export class BattleScene extends Phaser.Scene {
     let prevTexKey = this.playerSprite.texture.key;
     let prevFrameName: string | number = this.playerSprite.frame?.name ?? 0;
 
+    const trailSpec = isCombatSwing
+      ? (this.activeController.getSwingTrailMode?.(key, this.time.now) ?? { mode: 'ribbon' as const })
+      : { mode: 'none' as const };
+
     const fired = new Set<number>();
     let ribbonFired = false;
     this.playerSprite.on(
@@ -2324,7 +2338,6 @@ export class BattleScene extends Phaser.Scene {
         if (anim.key !== resolved && anim.key !== expectedBase && anim.key !== expectedAlt) return;
         const idx = anim.frames.indexOf(frame);
 
-        // P2-A: Cross-frame smear ghost interpolation across key-pose jumps
         if (isCombatSwing && (idx === 1 || idx === 2)) {
           const sparkCols = this.activeController.getHitSparkColors();
           this.slashRibbon?.spawnCrossFrameSmear(
@@ -2342,8 +2355,22 @@ export class BattleScene extends Phaser.Scene {
           }
         }
 
-        // P2-B: Procedural sweeping polygon slash ribbon bridging anticipation -> impact pose
-        if (isCombatSwing && idx === 1 && !ribbonFired) {
+        if (trailSpec.mode === 'beam' && idx === 2 && !ribbonFired) {
+          ribbonFired = true;
+          const sparkCols = this.activeController.getHitSparkColors();
+          this.slashRibbon?.playBeamMuzzleBurst(
+            this.playerX,
+            this.playerCenterY,
+            this.facing,
+            sparkCols.secondary,
+            sparkCols.primary,
+            1.08
+          );
+        } else if (
+          (trailSpec.mode === 'textured_blade' || trailSpec.mode === 'ribbon') &&
+          idx === 1 &&
+          !ribbonFired
+        ) {
           ribbonFired = true;
           const sparkCols = this.activeController.getHitSparkColors();
           this.slashRibbon?.playPresetForAnim(
@@ -2353,7 +2380,8 @@ export class BattleScene extends Phaser.Scene {
             this.facing,
             sparkCols.secondary,
             sparkCols.primary,
-            this.activeHeroForm === 'alt'
+            this.activeHeroForm === 'alt',
+            trailSpec.textureKey
           );
         }
 
@@ -2511,6 +2539,47 @@ export class BattleScene extends Phaser.Scene {
       },
       grantInvul(durationMs: number) {
         self.timedInvulUntil = Math.max(self.timedInvulUntil, self.time.now + durationMs);
+      },
+      performDashImpulse(
+        dirX: 1 | -1,
+        durationMs = self.DASH_DURATION_MS,
+        speedPxPerSec = self.DASH_SPEED,
+        jumpVy?: number
+      ) {
+        if (self.dashImpulseTimer) {
+          self.dashImpulseTimer.remove(false);
+          self.dashImpulseTimer = null;
+        }
+        self.dashImpulseUntil = self.time.now + durationMs;
+        self.playerBody.setVelocityX(dirX * speedPxPerSec);
+        if (jumpVy !== undefined) {
+          self.playerBody.setVelocityY(jumpVy);
+        }
+        self.dashImpulseTimer = self.time.delayedCall(durationMs, () => {
+          self.dashImpulseTimer = null;
+          self.dashImpulseUntil = 0;
+          if (self.playerBody) {
+            self.playerBody.setVelocityX(0);
+          }
+        });
+      },
+      spawnHybridSlashArc(x, y, opts) {
+        const sparkCols = self.activeController.getHitSparkColors();
+        const sc = opts.scale ?? 1.0;
+        self.slashRibbon?.playMeleeRibbon({
+          x,
+          y,
+          facing: self.facing,
+          primaryColor: opts.primaryColor ?? sparkCols.secondary,
+          secondaryColor: opts.secondaryColor ?? sparkCols.primary,
+          radiusX: 102 * sc,
+          radiusY: 66 * sc,
+          tiltDeg: opts.angleDeg ?? -14,
+          thickness: 27 * sc,
+          sweepDir: opts.sweepDir ?? 1,
+          durationMs: 160,
+          textureKey: opts.textureKey,
+        });
       },
       startAfterimageTrail(
         durationMs: number,

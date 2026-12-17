@@ -33,7 +33,7 @@ export class CombatManualModal {
   private readonly bodyContainer: Phaser.GameObjects.Container;
 
   private readonly CARD_W = 820;
-  private readonly CARD_H = 520;
+  private readonly CARD_H = 566;
 
   private activeTab: ManualTab = 'basics';
   private tabButtons: Array<{ id: ManualTab; handle: FusionButtonHandle }> = [];
@@ -161,13 +161,13 @@ export class CombatManualModal {
     ]);
 
     if (this.opts.mode === 'battle_pause') {
-      const resumeBtn = createFusionButton(this.scene, -242, 214, 214, 48, '▶ 繼續戰鬥', {
+      const resumeBtn = createFusionButton(this.scene, -242, 240, 214, 46, '▶ 繼續戰鬥', {
         fillColor: 0x0f2a2a,
         strokeColor: FUSION_COLORS.cyan,
         fontSize: '16px',
         onClick: () => this.close(),
       });
-      const finishBtn = createFusionButton(this.scene, 0, 214, 232, 48, '🏁 立即結算戰役', {
+      const finishBtn = createFusionButton(this.scene, 0, 240, 232, 46, '🏁 立即結算戰役', {
         fillColor: 0x2b1d14,
         strokeColor: FUSION_COLORS.gold,
         fontSize: '16px',
@@ -176,7 +176,7 @@ export class CombatManualModal {
           this.opts.onFinishBattle?.();
         },
       });
-      const hubBtn = createFusionButton(this.scene, 242, 214, 214, 48, '⌂ 返回據點大廳', {
+      const hubBtn = createFusionButton(this.scene, 242, 240, 214, 46, '⌂ 返回據點大廳', {
         fillColor: 0x241320,
         strokeColor: FUSION_COLORS.rose,
         fontSize: '16px',
@@ -279,8 +279,8 @@ export class CombatManualModal {
       { id: subId, tag: '2P 副手', cx: 192 },
     ];
 
-    const panelH = this.opts.mode === 'battle_pause' ? 256 : 292;
-    const panelCy = this.opts.mode === 'battle_pause' ? 42 : 58;
+    const panelH = this.opts.mode === 'battle_pause' ? 296 : 312;
+    const panelCy = this.opts.mode === 'battle_pause' ? 48 : 58;
 
     for (const c of cards) {
       const entry = getRosterEntry(c.id);
@@ -311,13 +311,14 @@ export class CombatManualModal {
       this.bodyContainer.add(head);
 
       const bullets = entry.mechanicsGuide.map((line) => `• ${line}`).join('\n');
+      const isPause = this.opts.mode === 'battle_pause';
       const body = this.scene.add
-        .text(c.cx - 166, panelCy - panelH / 2 + 44, bullets, {
+        .text(c.cx - 166, panelCy - panelH / 2 + 38, bullets, {
           fontFamily: FONT_UI,
-          fontSize: '14px',
+          fontSize: isPause ? '12.5px' : '13px',
           color: '#e2e8f0',
-          wordWrap: { width: 334, useAdvancedWrap: true },
-          lineSpacing: 5,
+          wordWrap: { width: 336, useAdvancedWrap: true },
+          lineSpacing: isPause ? 3.5 : 4.5,
         })
         .setOrigin(0, 0);
       this.bodyContainer.add(body);

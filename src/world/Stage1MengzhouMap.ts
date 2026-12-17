@@ -174,8 +174,8 @@ export class Stage1MengzhouMap {
   }
 
   private buildArmillaryAndClouds(): void {
-    this.armillaryBaseY = this.groundY - 366;
-    const armX = 760;
+    this.armillaryBaseY = this.groundY - 392;
+    const armX = 1045;
 
     this.armillaryHalo = this.track(
       this.scene.add
@@ -193,9 +193,9 @@ export class Stage1MengzhouMap {
       this.armillary = this.track(
         this.scene.add
           .image(armX, this.armillaryBaseY, 'stage1_armillary')
-          .setScrollFactor(0.2)
-          .setScale(0.76)
-          .setAlpha(0.92)
+          .setScrollFactor(0.18)
+          .setScale(0.66)
+          .setAlpha(0.78)
           .setDepth(-24)
       );
       this.duskTintTargets.push({ obj: this.armillary, duskTint: 0xffc9a0 });
@@ -227,26 +227,66 @@ export class Stage1MengzhouMap {
   }
 
   private buildXuanfangHorizon(): void {
-    const horizonBottomY = this.groundY - 72;
+    const horizonBottomY = this.groundY - 28;
     if (this.scene.textures.exists('stage1_xuanfang_city')) {
+      const cityFarBg = this.track(
+        this.scene.add
+          .image(960, horizonBottomY - 38, 'stage1_xuanfang_city')
+          .setOrigin(0.5, 1)
+          .setScale(0.68)
+          .setTint(0xdbeafe)
+          .setAlpha(0.58)
+          .setScrollFactor(0.18)
+          .setDepth(-19.5)
+      );
       const cityL = this.track(
         this.scene.add
-          .image(490, horizonBottomY, 'stage1_xuanfang_city')
+          .image(390, horizonBottomY + 6, 'stage1_xuanfang_city')
           .setOrigin(0.5, 1)
-          .setScale(0.84)
+          .setScale(0.88)
           .setScrollFactor(0.28)
           .setDepth(-18)
       );
       const cityR = this.track(
         this.scene.add
-          .image(1280, horizonBottomY + 4, 'stage1_xuanfang_city')
+          .image(1390, horizonBottomY + 24, 'stage1_xuanfang_city')
           .setOrigin(0.5, 1)
-          .setScale(0.82)
+          .setScale(0.76)
           .setFlipX(true)
-          .setScrollFactor(0.28)
-          .setDepth(-18)
+          .setAlpha(0.92)
+          .setScrollFactor(0.25)
+          .setDepth(-18.4)
       );
-      this.duskTintTargets.push({ obj: cityL, duskTint: 0xd99a82 }, { obj: cityR, duskTint: 0xd99a82 });
+      this.duskTintTargets.push(
+        { obj: cityFarBg, duskTint: 0xc28574 },
+        { obj: cityL, duskTint: 0xd99a82 },
+        { obj: cityR, duskTint: 0xd99a82 }
+      );
+    }
+
+    const mistKey = 'stage1_horizon_mist_v1';
+    if (!this.scene.textures.exists(mistKey)) {
+      const mTex = this.scene.textures.createCanvas(mistKey, 64, 160);
+      if (mTex) {
+        const mCtx = mTex.getContext();
+        const grad = mCtx.createLinearGradient(0, 0, 0, 160);
+        grad.addColorStop(0, 'rgba(246, 234, 206, 0)');
+        grad.addColorStop(0.46, 'rgba(246, 232, 202, 0.54)');
+        grad.addColorStop(0.76, 'rgba(235, 224, 198, 0.72)');
+        grad.addColorStop(1, 'rgba(218, 214, 198, 0)');
+        mCtx.fillStyle = grad;
+        mCtx.fillRect(0, 0, 64, 160);
+        mTex.refresh();
+      }
+    }
+    if (this.scene.textures.exists(mistKey)) {
+      const mistBand = this.track(
+        this.scene.add
+          .tileSprite(this.worldWidth / 2, this.groundY - 92, this.worldWidth + 400, 170, mistKey)
+          .setScrollFactor(0.34)
+          .setDepth(-16.8)
+      );
+      this.duskTintTargets.push({ obj: mistBand, duskTint: 0xffab76 });
     }
 
     // Swaying warm sky lanterns floating over Xuanfang mist valley
@@ -269,10 +309,11 @@ export class Stage1MengzhouMap {
       );
       const halo = this.scene.add.circle(0, 0, 16, 0xfb923c, 0.2).setBlendMode(Phaser.BlendModes.ADD);
       if (usePaintedLantern) {
+        const depthScale = 0.14 + (idx % 3) * 0.045;
         const img = this.scene.add
           .image(0, 0, 'stage1_sky_lantern')
-          .setScale(0.22 + (idx % 3) * 0.03)
-          .setAlpha(0.92);
+          .setScale(depthScale)
+          .setAlpha(0.68 + (idx % 3) * 0.08);
         container.add([halo, img]);
       } else {
         const body = this.scene.add.graphics();

@@ -1,5 +1,7 @@
 import { CharacterContext } from './CharacterContext';
-import { CharacterHudSlice, CharacterId } from './types';
+import { CharacterHudSlice, CharacterId, HeroAnimKey } from './types';
+
+export type SwingTrailMode = 'textured_blade' | 'ribbon' | 'beam' | 'none';
 
 export interface SuperArmorConfig {
   active: boolean;
@@ -21,6 +23,7 @@ export interface CharacterController {
   getSuperArmorConfig(now: number): SuperArmorConfig;
   getHitSparkColors(): { primary: number; secondary: number };
   getDashTint(): number;
+  getSwingTrailMode?(animKey: HeroAnimKey, now: number): { mode: SwingTrailMode; textureKey?: string };
 
   onNormalAttack(ctx: CharacterContext, now: number, onFloor: boolean): void;
   onHeavyAttack(ctx: CharacterContext, now: number, onFloor: boolean): void;

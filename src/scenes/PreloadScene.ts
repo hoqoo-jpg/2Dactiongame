@@ -105,6 +105,8 @@ export class PreloadScene extends Phaser.Scene {
     this.load.image('stage1_bagua_medallion', 'assets/parallax/stage1/bagua_medallion.png');
     this.load.image('stage1_fg_sakura_left', 'assets/parallax/stage1/fg_sakura_left.png');
     this.load.image('stage1_sky_lantern', 'assets/parallax/stage1/sky_lantern.png');
+    this.load.image('stage1_floating_platform', 'assets/parallax/stage1/floating_platform.png');
+    this.load.image('stage1_jade_obelisk', 'assets/parallax/stage1/jade_obelisk.png');
 
     // Load Stage 1 Mengzhou automaton enemy & Boss sprites (static fallback + 4-frame animated sheets)
     this.load.image('enemy_stage1_swarm', 'assets/enemies/stage1/swarm.png');
