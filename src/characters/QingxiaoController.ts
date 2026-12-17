@@ -812,13 +812,14 @@ export class QingxiaoController implements CharacterController {
     let lockedImpactX = Phaser.Math.Clamp(getEnemyTargetX(), 90, 2310);
     const arrayedSwords: Array<{
       obj: Phaser.GameObjects.Image;
+      glow?: Phaser.GameObjects.Image;
       x: number;
       y: number;
       gold: boolean;
       scale: number;
     }> = [];
     let inkVeil: Phaser.GameObjects.Rectangle | null = null;
-    let inkBrushGfx: Phaser.GameObjects.Graphics | null = null;
+    let immortalArrayHalo: Phaser.GameObjects.Image | null = null;
 
     this.activeUltTimeline = runSkillTimeline(
       ctx.scene,
@@ -885,30 +886,29 @@ export class QingxiaoController implements CharacterController {
             ctx.triggerHitstop(520);
             ctx.scene.cameras.main.flash(220, 215, 245, 248);
 
-            // 背景水墨化暗幕（置中且加大 +80 防螢幕邊緣露縫）
+            // 背景水墨化暗幕（置中且加大 +80 防螢幕邊緣露縫，已移除舊版斜線）
             const sw = ctx.scene.scale.width;
             const sh = ctx.scene.scale.height;
             inkVeil = ctx.scene.add
-              .rectangle(sw / 2, sh / 2, sw + 80, sh + 80, 0x09131c, 0.68)
+              .rectangle(
+                sw / 2,
+                sh / 2,
+                sw + 80,
+                sh + 80,
+                startedInImmortal ? 0x06101b : 0x09131c,
+                startedInImmortal ? 0.72 : 0.66
+              )
               .setDepth(5)
               .setScrollFactor(0);
-            inkBrushGfx = ctx.scene.add.graphics().setDepth(5.2).setScrollFactor(0);
-            inkBrushGfx.lineStyle(3, 0x5eead4, 0.32);
-            for (let b = 0; b < 5; b++) {
-              const bx = sw * (0.12 + b * 0.2);
-              inkBrushGfx.lineBetween(bx - 120, -20, bx + 220, sh + 20);
-            }
 
             ctx.scene.tweens.add({
-              targets: [inkVeil, inkBrushGfx],
+              targets: inkVeil,
               alpha: 0,
               delay: 2260,
               duration: 420,
               onComplete: () => {
                 inkVeil?.destroy();
                 inkVeil = null;
-                inkBrushGfx?.destroy();
-                inkBrushGfx = null;
               },
             });
           },
@@ -933,6 +933,38 @@ export class QingxiaoController implements CharacterController {
 
             ctx.soundMgr.playSwordSummon();
             this.spawnGoldenRuneCircle(ctx, originX, originY + 26, 1.05, false, 1300, 7, 0.78);
+
+            // 仙身施放：疊加金色逆轉外層仙環，讓列陣拍就一眼分出青金仙身大招
+            if (startedInImmortal && ctx.scene.textures.exists('vfx_qingxiao_rune_ring')) {
+              immortalArrayHalo = ctx.scene.add
+                .image(originX, originY + 26, 'vfx_qingxiao_rune_ring')
+                .setBlendMode(Phaser.BlendModes.ADD)
+                .setTint(0xfef08a)
+                .setAlpha(0)
+                .setScale(0.35)
+                .setDepth(7.15);
+              ctx.scene.tweens.add({
+                targets: immortalArrayHalo,
+                alpha: 0.44,
+                scale: 1.04,
+                angle: -140,
+                duration: 1320,
+                ease: 'Cubic.easeOut',
+                onComplete: () => {
+                  if (!immortalArrayHalo?.scene) return;
+                  ctx.scene.tweens.add({
+                    targets: immortalArrayHalo,
+                    alpha: 0,
+                    scale: 1.18,
+                    duration: 360,
+                    onComplete: () => {
+                      immortalArrayHalo?.destroy();
+                      immortalArrayHalo = null;
+                    },
+                  });
+                },
+              });
+            }
 
             // 斜上方 18 柄氣動飛劍陣列（萬劍垂霄・分波暴雨斜貫全屏）
             const starPattern: Array<{ dx: number; dy: number; gold: boolean; s: number }> = [
@@ -974,9 +1006,9 @@ export class QingxiaoController implements CharacterController {
                 if (orderStep % 4 === 0) {
                   ctx.soundMgr.playSwordSummon();
                 }
-                ctx.spawnHitSpark(sx, sy, ctx.facing, slot.gold, {
-                  primary: 0x5eead4,
-                  secondary: 0xfef08a,
+                ctx.spawnHitSpark(sx, sy, ctx.facing, slot.gold || startedInImmortal, {
+                  primary: startedInImmortal ? 0xfef08a : 0x5eead4,
+                  secondary: startedInImmortal ? 0x5eead4 : 0xfef08a,
                 });
 
                 const previewScale = slot.s * 0.9;
@@ -988,6 +1020,27 @@ export class QingxiaoController implements CharacterController {
                   .setScale(previewScale * 0.35)
                   .setRotation(aimAngle);
 
+                let glow: Phaser.GameObjects.Image | undefined;
+                if (startedInImmortal) {
+                  glow = ctx.scene.add
+                    .image(sx - pullBackX * 1.15, sy - pullBackY * 1.15, 'vfx_qingxiao_sword')
+                    .setBlendMode(Phaser.BlendModes.ADD)
+                    .setTint(slot.gold ? 0xfef08a : 0x5eead4)
+                    .setDepth(7.9)
+                    .setAlpha(0)
+                    .setScale(previewScale * 0.42)
+                    .setRotation(aimAngle);
+                  ctx.scene.tweens.add({
+                    targets: glow,
+                    alpha: slot.gold ? 0.56 : 0.36,
+                    scale: previewScale * 1.14,
+                    x: sx - Math.cos(aimAngle) * 7,
+                    y: sy - Math.sin(aimAngle) * 7,
+                    duration: 165,
+                    ease: 'Back.easeOut',
+                  });
+                }
+
                 ctx.scene.tweens.add({
                   targets: preview,
                   alpha: 1,
@@ -997,7 +1050,14 @@ export class QingxiaoController implements CharacterController {
                   duration: 150,
                   ease: 'Back.easeOut',
                 });
-                arrayedSwords.push({ obj: preview, x: sx, y: sy, gold: slot.gold, scale: slot.s });
+                arrayedSwords.push({
+                  obj: preview,
+                  glow,
+                  x: sx,
+                  y: sy,
+                  gold: slot.gold,
+                  scale: slot.s,
+                });
               });
               this.activeUltTimeline?.addTimer(t);
             });
@@ -1017,6 +1077,7 @@ export class QingxiaoController implements CharacterController {
               }
               const t = ctx.scene.time.delayedCall(fireDelay, () => {
                 if (entry.obj.scene) entry.obj.destroy();
+                if (entry.glow?.scene) entry.glow.destroy();
                 if (!ctx.scene.scene.isActive() || this.activeUltTimeline?.isCanceled) return;
                 if (idx % 3 === 0) ctx.soundMgr.playSlash(3);
                 // Fan diagonal spread across full arena width while focusing primary target
@@ -1127,12 +1188,13 @@ export class QingxiaoController implements CharacterController {
         }
         for (const entry of arrayedSwords) {
           if (entry.obj.scene) entry.obj.destroy();
+          if (entry.glow?.scene) entry.glow.destroy();
         }
         arrayedSwords.length = 0;
         inkVeil?.destroy();
         inkVeil = null;
-        inkBrushGfx?.destroy();
-        inkBrushGfx = null;
+        immortalArrayHalo?.destroy();
+        immortalArrayHalo = null;
         ctx.setCinematicLetterbox(false, 120);
         ctx.cameraZoomTo(1.0, 160);
         ctx.setAttacking(false);
@@ -1303,7 +1365,7 @@ export class QingxiaoController implements CharacterController {
           ? 'qx_heavy2_eruption'
           : dualReady
             ? 'qx_forte_immortal'
-            : 'qx_skill1_base',
+            : 'qx_tune_strings',
         skill2GlowColor: 0x2dd4bf,
         ultLabel: ctx.config.hud.ultLabel,
         ultIcon: 'qx_ult_swords',

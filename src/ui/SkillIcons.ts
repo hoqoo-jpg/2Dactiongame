@@ -4,6 +4,7 @@ export type SkillIconId =
   | 'qx_basic'
   | 'qx_skill1_base'
   | 'qx_skill1_judgement'
+  | 'qx_tune_strings'
   | 'qx_forte_immortal'
   | 'qx_heavy2_eruption'
   | 'qx_ult_swords'
@@ -157,6 +158,44 @@ export function ensureSkillIconTexture(scene: Phaser.Scene, iconId: SkillIconId)
       c.beginPath();
       c.ellipse(62, 60, 34, 11, -0.18, Math.PI * 0.9, Math.PI * 1.95);
       c.stroke();
+      break;
+    }
+
+    case 'qx_tune_strings': {
+      // 《調律・易弦》：雙向共鳴音環＋三道斜向古琴弦＋星芒撥點，與行罰清楚區隔
+      // Outer twin equilibrium arcs with arrowheads
+      c.lineWidth = 5.5;
+      c.beginPath();
+      c.arc(64, 64, 42, -Math.PI * 0.78, Math.PI * 0.08);
+      c.stroke();
+      c.beginPath();
+      c.arc(64, 64, 42, Math.PI * 0.22, Math.PI * 1.08);
+      c.stroke();
+      // Arrow tips for balance/swap cue
+      c.beginPath();
+      c.moveTo(106, 68);
+      c.lineTo(95, 57);
+      c.lineTo(108, 53);
+      c.closePath();
+      c.fill();
+      c.beginPath();
+      c.moveTo(22, 60);
+      c.lineTo(33, 71);
+      c.lineTo(20, 75);
+      c.closePath();
+      c.fill();
+      // 3 diagonal guqin strings across center
+      c.lineWidth = 3.2;
+      for (const off of [-12, 0, 12]) {
+        c.beginPath();
+        c.moveTo(32 + off * 0.65, 88 + off * 0.5);
+        c.lineTo(96 + off * 0.65, 40 + off * 0.5);
+        c.stroke();
+      }
+      // Central plucked note star glint
+      drawFourPointStar(c, 64, 64, 15, 4.2);
+      drawFourPointStar(c, 45, 43, 6.5, 1.8);
+      drawFourPointStar(c, 84, 85, 6.5, 1.8);
       break;
     }
 
