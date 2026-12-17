@@ -1054,12 +1054,8 @@ export class BattleScene extends Phaser.Scene {
     let runBobY = 0;
     const curAnimKey = this.playerSprite.anims.currentAnim?.key ?? '';
     if (onFloor && !this.isAttacking && !this.isDashing && curAnimKey.endsWith('_run')) {
-      const prevPhase = this.runBobPhase;
-      this.runBobPhase += delta * 0.021;
-      runBobY = -Math.abs(Math.sin(this.runBobPhase)) * 3.2;
-      if (Math.floor(prevPhase / Math.PI) !== Math.floor(this.runBobPhase / Math.PI)) {
-        this.spawnGroundDust(this.playerBody.center.x - this.facing * 10, this.playerBody.bottom, 2, 18);
-      }
+      this.runBobPhase += delta * 0.022;
+      runBobY = -Math.abs(Math.sin(this.runBobPhase)) * 2.0;
     } else {
       this.runBobPhase = 0;
     }
@@ -2340,16 +2336,10 @@ export class BattleScene extends Phaser.Scene {
             sparkCols.secondary,
             isHeavySwing ? 'heavy' : 'light'
           );
-        } else if (key === 'run' && (idx === 1 || idx === 3 || idx === 4)) {
-          this.slashRibbon?.spawnCrossFrameSmear(
-            this.playerSprite,
-            prevTexKey,
-            prevFrameName,
-            this.facing,
-            this.FEET_ORIGIN_Y,
-            0xffffff,
-            'run'
-          );
+        } else if (key === 'run' && (idx === 0 || idx === 3)) {
+          if (this.playerBody.blocked.down || this.playerBody.touching.down) {
+            this.spawnGroundDust(this.playerBody.center.x - this.facing * 12, this.playerBody.bottom, 2, 18);
+          }
         }
 
         // P2-B: Procedural sweeping polygon slash ribbon bridging anticipation -> impact pose
