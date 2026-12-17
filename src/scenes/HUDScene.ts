@@ -6,6 +6,7 @@ import { CombatManualModal } from '../ui/CombatManualModal';
 import { FONT_DISPLAY, FONT_MONO, FONT_TITLE, FONT_UI } from '../ui/fonts';
 import { FUSION_COLORS, drawChamferedRect } from '../ui/FusionUI';
 import { SkillIconId, ensureSkillIconTexture } from '../ui/SkillIcons';
+import { RENDER_SCALE, getLogicalHudSize } from '../core/DisplayScale';
 
 interface StageIntroPayload {
   title: string;
@@ -44,6 +45,11 @@ interface ActionButtonRef {
 
 export class HUDScene extends Phaser.Scene {
   private topLeftPanelGfx!: Phaser.GameObjects.Graphics;
+  private topLeftBarsGfx!: Phaser.GameObjects.Graphics;
+  private displayedDamageHpRatio = 1;
+  private lastStatusBarCharId = '';
+  private barLeftAnchor = 106;
+  private barTopAnchor = 18;
   private hudChromeGfx!: Phaser.GameObjects.Graphics;
   private avatarRingOuter!: Phaser.GameObjects.Arc;
   private avatarRingInner!: Phaser.GameObjects.Arc;
@@ -159,7 +165,10 @@ export class HUDScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.cameras.main.setOrigin(0, 0).setZoom(RENDER_SCALE);
     this.input.addPointer(3);
+    this.displayedDamageHpRatio = 1;
+    this.lastStatusBarCharId = '';
     this.buttons = [];
     this.lastCombo = 0;
     this.lastActivePortraitKey = '';
@@ -168,6 +177,7 @@ export class HUDScene extends Phaser.Scene {
     this.joyPointerId = null;
 
     this.topLeftPanelGfx = this.add.graphics().setDepth(-1);
+    this.topLeftBarsGfx = this.add.graphics().setDepth(1.5);
     this.hudChromeGfx = this.add.graphics().setDepth(-1);
     this.customGaugeGfx = this.add.graphics().setDepth(2);
     this.counterArcGfx = this.add.graphics().setDepth(15);
@@ -209,8 +219,8 @@ export class HUDScene extends Phaser.Scene {
     }
 
     // Top-left sleek frameless HP & ULT Energy bars
-    this.hpBg = this.add.rectangle(180, 42, 248, 12, 0x07101f, 0.72);
-    this.hpFill = this.add.rectangle(32, 42, 248, 10, 0x5eead4).setOrigin(0, 0.5);
+    this.hpBg = this.add.rectangle(180, 42, 248, 12, 0x07101f, 0).setVisible(false);
+    this.hpFill = this.add.rectangle(32, 42, 248, 10, 0x5eead4).setOrigin(0, 0.5).setVisible(false);
     this.hpText = this.add
       .text(36, 16, '清宵  1000 / 1000', {
         fontFamily: FONT_TITLE,
@@ -222,8 +232,8 @@ export class HUDScene extends Phaser.Scene {
       })
       .setShadow(0, 2, '#020617', 4, false, true);
 
-    this.energyBg = this.add.rectangle(160, 62, 212, 7, 0x07101f, 0.72);
-    this.energyFill = this.add.rectangle(32, 62, 0, 5, 0xe8c77b).setOrigin(0, 0.5);
+    this.energyBg = this.add.rectangle(160, 62, 212, 7, 0x07101f, 0).setVisible(false);
+    this.energyFill = this.add.rectangle(32, 62, 0, 5, 0xe8c77b).setOrigin(0, 0.5).setVisible(false);
     this.energyText = this.add
       .text(36, 70, '共鳴 45/100', {
         fontFamily: FONT_UI,
@@ -536,11 +546,13 @@ export class HUDScene extends Phaser.Scene {
       },
     });
 
-    this.layoutHUD(this.scale.width, this.scale.height);
+    const initLogical = getLogicalHudSize(this);
+    this.layoutHUD(initLogical.width, initLogical.height);
 
     const onResize = (gameSize: Phaser.Structs.Size) => {
       if (this.scene.isActive()) {
-        this.layoutHUD(gameSize.width, gameSize.height);
+        this.cameras.main.setOrigin(0, 0).setZoom(RENDER_SCALE);
+        this.layoutHUD(gameSize.width / RENDER_SCALE, gameSize.height / RENDER_SCALE);
       }
     };
     const onHudUpdate = (snap: HudSnapshot) => {
@@ -632,10 +644,23 @@ export class HUDScene extends Phaser.Scene {
 
     const avX = safe.left + 36;
     const avY = safe.top + 42;
+    this.barLeftAnchor = safe.left + 80;
+    this.barTopAnchor = safe.top;
     this.topLeftPanelGfx.clear();
-    // Subtle translucent soft backing behind bars (no heavy boxy borders)
-    this.topLeftPanelGfx.fillStyle(0x06101f, 0.34);
-    this.topLeftPanelGfx.fillRoundedRect(safe.left + 58, safe.top + 14, 274, 62, 14);
+    // Sleek slanted obsidian glass tactical backing plate behind portrait & status bars
+    drawChamferedRect(
+      this.topLeftPanelGfx,
+      safe.left + 196,
+      safe.top + 45,
+      284,
+      66,
+      12,
+      0x050d1c,
+      0.58,
+      0xe2f1ff,
+      0.24,
+      1.2
+    );
     this.avatarBg.setPosition(avX, avY);
     this.avatarImg.setPosition(avX, avY);
     this.avatarRingOuter.setPosition(avX, avY);
@@ -764,6 +789,131 @@ export class HUDScene extends Phaser.Scene {
     this.manualModal.layout(width, height);
   }
 
+  private drawSlantedStatusBars(
+    hpRatio: number,
+    dmgTrailRatio: number,
+    enRatio: number,
+    themeColor: number,
+    accentColor: number,
+    ultReady: boolean
+  ): void {
+    const g = this.topLeftBarsGfx;
+    g.clear();
+
+    const x0 = this.barLeftAnchor;
+    const hpY = this.barTopAnchor + 35;
+    const hpW = 244;
+    const hpH = 11;
+    const slant = 7;
+
+    const fillSlantQuad = (x: number, y: number, w: number, h: number, col: number, alpha: number) => {
+      if (w <= 0.5) return;
+      g.fillStyle(col, alpha);
+      g.fillPoints(
+        [
+          new Phaser.Geom.Point(x + slant, y),
+          new Phaser.Geom.Point(x + slant + w, y),
+          new Phaser.Geom.Point(x + w, y + h),
+          new Phaser.Geom.Point(x, y + h),
+        ],
+        true
+      );
+    };
+
+    // 1) HP Track + Metallic Outer Slanted Rim + Delayed Coral Damage Trail
+    fillSlantQuad(x0, hpY, hpW, hpH, 0x060f1e, 0.86);
+    if (dmgTrailRatio > hpRatio + 0.004) {
+      fillSlantQuad(x0, hpY, hpW * dmgTrailRatio, hpH, 0xfda4af, 0.88);
+    }
+    fillSlantQuad(x0, hpY, hpW * hpRatio, hpH, themeColor, 0.96);
+    if (hpRatio > 0.02) {
+      fillSlantQuad(x0 + 1.5, hpY + 1, Math.max(2, hpW * hpRatio - 2), 3.2, 0xffffff, 0.34);
+    }
+    g.lineStyle(1, 0x040a16, 0.52);
+    for (const frac of [0.25, 0.5, 0.75]) {
+      const nx = x0 + hpW * frac;
+      g.lineBetween(nx + slant, hpY + 1, nx, hpY + hpH - 1);
+    }
+    g.lineStyle(1.4, 0xe2f1ff, 0.65);
+    g.strokePoints(
+      [
+        new Phaser.Geom.Point(x0 + slant, hpY),
+        new Phaser.Geom.Point(x0 + slant + hpW, hpY),
+        new Phaser.Geom.Point(x0 + hpW, hpY + hpH),
+        new Phaser.Geom.Point(x0, hpY + hpH),
+      ],
+      true,
+      true
+    );
+
+    // 2) Resonance Energy Slanted Bar + Full-Energy Breathing Aura
+    const enY = this.barTopAnchor + 52;
+    const enW = 210;
+    const enH = 6.5;
+    const enSlant = 5;
+
+    if (ultReady) {
+      const pulse = 0.28 + 0.18 * Math.sin(this.time.now * 0.01);
+      g.fillStyle(0xfef08a, pulse);
+      g.fillPoints(
+        [
+          new Phaser.Geom.Point(x0 + enSlant - 3, enY - 2.5),
+          new Phaser.Geom.Point(x0 + enSlant + enW + 4, enY - 2.5),
+          new Phaser.Geom.Point(x0 + enW + 3, enY + enH + 2.5),
+          new Phaser.Geom.Point(x0 - 4, enY + enH + 2.5),
+        ],
+        true
+      );
+    }
+
+    g.fillStyle(0x060f1e, 0.86);
+    g.fillPoints(
+      [
+        new Phaser.Geom.Point(x0 + enSlant, enY),
+        new Phaser.Geom.Point(x0 + enSlant + enW, enY),
+        new Phaser.Geom.Point(x0 + enW, enY + enH),
+        new Phaser.Geom.Point(x0, enY + enH),
+      ],
+      true
+    );
+
+    if (enRatio > 0.005) {
+      const fillCol = ultReady ? 0xfef08a : accentColor;
+      g.fillStyle(fillCol, 0.98);
+      g.fillPoints(
+        [
+          new Phaser.Geom.Point(x0 + enSlant, enY),
+          new Phaser.Geom.Point(x0 + enSlant + enW * enRatio, enY),
+          new Phaser.Geom.Point(x0 + enW * enRatio, enY + enH),
+          new Phaser.Geom.Point(x0, enY + enH),
+        ],
+        true
+      );
+      g.fillStyle(0xffffff, ultReady ? 0.55 : 0.3);
+      g.fillPoints(
+        [
+          new Phaser.Geom.Point(x0 + enSlant, enY + 0.6),
+          new Phaser.Geom.Point(x0 + enSlant + enW * enRatio, enY + 0.6),
+          new Phaser.Geom.Point(x0 + enSlant * 0.6 + enW * enRatio, enY + 2.4),
+          new Phaser.Geom.Point(x0 + enSlant * 0.6, enY + 2.4),
+        ],
+        true
+      );
+    }
+
+    g.lineStyle(1.2, ultReady ? 0xfef08a : 0x94a3b8, ultReady ? 0.96 : 0.55);
+    g.strokePoints(
+      [
+        new Phaser.Geom.Point(x0 + enSlant, enY),
+        new Phaser.Geom.Point(x0 + enSlant + enW, enY),
+        new Phaser.Geom.Point(x0 + enW, enY + enH),
+        new Phaser.Geom.Point(x0, enY + enH),
+      ],
+      true,
+      true
+    );
+  }
+
   private redrawHudChrome(): void {
     const g = this.hudChromeGfx;
     g.clear();
@@ -834,10 +984,13 @@ export class HUDScene extends Phaser.Scene {
     this.leftZone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (this.testDrawer.isOpen() || this.manualModal.isOpen() || this.joyPointerId !== null) return;
       this.joyPointerId = pointer.id;
-      const maxX = this.scale.width * 0.45;
-      const maxY = this.scale.height - 86;
-      this.joyOriginX = Phaser.Math.Clamp(pointer.x, 86, maxX);
-      this.joyOriginY = Phaser.Math.Clamp(pointer.y, 180, maxY);
+      const lsz = getLogicalHudSize(this);
+      const px = pointer.x / RENDER_SCALE;
+      const py = pointer.y / RENDER_SCALE;
+      const maxX = lsz.width * 0.45;
+      const maxY = lsz.height - 86;
+      this.joyOriginX = Phaser.Math.Clamp(px, 86, maxX);
+      this.joyOriginY = Phaser.Math.Clamp(py, 180, maxY);
       this.joyBase.setAlpha(0.95);
       this.joyInnerRing.setAlpha(0.95);
       this.joyThumb.setAlpha(1);
@@ -846,8 +999,8 @@ export class HUDScene extends Phaser.Scene {
 
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
       if (pointer.id !== this.joyPointerId) return;
-      const dx = pointer.x - this.joyOriginX;
-      const dy = pointer.y - this.joyOriginY;
+      const dx = pointer.x / RENDER_SCALE - this.joyOriginX;
+      const dy = pointer.y / RENDER_SCALE - this.joyOriginY;
       const dist = Math.hypot(dx, dy);
       const clamped = Math.min(dist, this.joyRadius);
       const angle = Math.atan2(dy, dx);
@@ -1040,19 +1193,31 @@ export class HUDScene extends Phaser.Scene {
     }
     this.switchAvatarRing.setStrokeStyle(1.8, snap.standbyThemeColor, 0.92);
 
-    const hpRatio = Phaser.Math.Clamp(snap.hp / snap.maxHp, 0, 1);
-    this.hpFill.setSize(248 * hpRatio, 10).setFillStyle(snap.themeColor);
-    const godSuffix = snap.testState?.godMode ? '  無敵' : '';
-    this.hpText.setText(`${snap.activeName}  ${snap.hp} / ${snap.maxHp}${godSuffix}`);
+    const hpRatio = Phaser.Math.Clamp(snap.hp / Math.max(1, snap.maxHp), 0, 1);
+    if (snap.activeCharId !== this.lastStatusBarCharId) {
+      this.lastStatusBarCharId = snap.activeCharId;
+      this.displayedDamageHpRatio = hpRatio;
+    } else if (hpRatio < this.displayedDamageHpRatio) {
+      this.displayedDamageHpRatio = Math.max(hpRatio, this.displayedDamageHpRatio - 0.012);
+    } else {
+      this.displayedDamageHpRatio = hpRatio;
+    }
 
-    const enRatio = Phaser.Math.Clamp(snap.energy / snap.maxEnergy, 0, 1);
-    this.energyFill.setSize(212 * enRatio, 5).setFillStyle(snap.accentColor);
+    const godSuffix = snap.testState?.godMode ? '  ✦無敵' : '';
+    this.hpText.setText(`${snap.activeName}   ${snap.hp} / ${snap.maxHp}${godSuffix}`);
+
+    const enRatio = Phaser.Math.Clamp(snap.energy / Math.max(1, snap.maxEnergy), 0, 1);
+    const ultReady = snap.energy >= snap.maxEnergy;
     const ultText = isTouch ? snap.ultReadyText.replace(/\s*\(O\)/g, '') : snap.ultReadyText;
-    this.energyText.setText(
-      snap.energy >= snap.maxEnergy
-        ? ultText
-        : `共鳴 ${Math.floor(snap.energy)} / ${Math.round(snap.maxEnergy)}`
-    );
+    this.energyText
+      .setColor(ultReady ? '#fef08a' : '#f3e4bc')
+      .setText(
+        ultReady
+          ? `✦ ${ultText}`
+          : `共鳴 ${Math.floor(snap.energy)} / ${Math.round(snap.maxEnergy)}`
+      );
+
+    this.drawSlantedStatusBars(hpRatio, this.displayedDamageHpRatio, enRatio, snap.themeColor, snap.accentColor, ultReady);
 
     const switchReady = snap.switchRemainMs <= 0;
     let chromeDirty = false;
@@ -1700,8 +1865,9 @@ export class HUDScene extends Phaser.Scene {
     const endScale = motion.endScale ?? 1.0;
     const panX = motion.panX ?? 0;
 
-    const w = this.scale.width;
-    const h = this.scale.height;
+    const lsz = getLogicalHudSize(this);
+    const w = lsz.width;
+    const h = lsz.height;
     const cy = Math.round(h * 0.45);
     const bandH = Math.round(Phaser.Math.Clamp(h * 0.44, 240, 320));
     const vpScale = Math.min(1, h / 640);
@@ -1757,6 +1923,27 @@ export class HUDScene extends Phaser.Scene {
     const heightScale = bandH / 360;
     const coverScale = (w + Math.abs(panX) * 2 + 16) / 1280;
 
+    // Layer 0 (Deep Counter-Parallax Faction Emblem Ring behind portrait)
+    const emblemKey = isLeftText ? 'vfx_huohua_stream_ring' : 'vfx_qingxiao_rune_ring';
+    let bgEmblem: Phaser.GameObjects.Image | null = null;
+    if (this.textures.exists(emblemKey)) {
+      const emX = isLeftText ? w * 0.26 : w * 0.74;
+      bgEmblem = this.add
+        .image(emX - panX * 0.6, cy, emblemKey)
+        .setScale((bandH / 512) * 1.38)
+        .setAlpha(0.32)
+        .setMask(bandMask);
+      bandItems.push(bgEmblem);
+      this.tweens.add({
+        targets: bgEmblem,
+        x: emX + panX * 0.45,
+        angle: isLeftText ? 55 : -45,
+        duration: Math.max(500, durationMs),
+        ease: 'Sine.easeOut',
+      });
+    }
+
+    // Layer 1 (Midground Hero Subject Layer)
     let art: Phaser.GameObjects.Image | null = null;
     let baseArtScale = 1;
     let artEndX = w / 2 + panX;
@@ -1766,9 +1953,9 @@ export class HUDScene extends Phaser.Scene {
       artEndX = isLeftText
         ? Math.max(w / 2, w - displayedEndW / 2 + Math.abs(panX) + 6)
         : Math.min(w / 2, displayedEndW / 2 - Math.abs(panX) - 6);
-      const artStartX = artEndX - panX;
+      const artStartX = artEndX - panX * 1.35;
       art = this.add.image(artStartX, cy, textureKey);
-      art.setScale(baseArtScale * startScale);
+      art.setScale(baseArtScale * Math.max(startScale, 1.11));
       art.setMask(bandMask);
       bandItems.push(art);
     }
@@ -1846,20 +2033,57 @@ export class HUDScene extends Phaser.Scene {
     bandItems.push(titleText, subText);
     bandContainer.add(bandItems);
 
+    // Layer 2 (Unmasked 3D Overflow Foreground Weapon/Card/Petal Layer + Specular Star Glint)
     const fgKey = payload.foregroundKey ?? motion.foregroundKey;
     if (fgKey && this.textures.exists(fgKey)) {
+      const baseFgScale = art ? baseArtScale : Math.max(w / 1280, bandH / 360);
+      const fgStartX = (art ? artEndX : w / 2) + (isLeftText ? 28 : -28);
+      const fgEndX = (art ? artEndX : w / 2) + (isLeftText ? -18 : 18);
       const fgImg = this.add
-        .image(art ? artEndX : w / 2, cy, fgKey)
-        .setScale((art ? baseArtScale : Math.max(w / 1280, bandH / 360)) * 1.04);
+        .image(fgStartX, cy + 4, fgKey)
+        .setScale(baseFgScale * 1.05);
       overflowContainer.add(fgImg);
       this.tweens.add({
         targets: fgImg,
-        scale: fgImg.scaleX * 1.06,
-        y: cy - 6,
-        duration: Math.max(400, durationMs - fadeOutMs),
-        ease: 'Sine.easeOut',
+        x: fgEndX,
+        y: cy - 7,
+        scale: baseFgScale * 1.13,
+        duration: Math.max(420, durationMs - fadeOutMs),
+        ease: 'Cubic.easeOut',
       });
     }
+
+    // Crisp 4-point anime eye/blade specular star flare on impact settle
+    const glintX = isLeftText ? w * 0.72 : w * 0.28;
+    const glintY = cy - bandH * 0.12;
+    const glintGfx = this.add.graphics({ x: glintX, y: glintY }).setBlendMode(Phaser.BlendModes.ADD);
+    glintGfx.fillStyle(topNum, 0.55);
+    glintGfx.fillCircle(0, 0, 18);
+    glintGfx.fillStyle(0xffffff, 0.98);
+    glintGfx.fillPoints(
+      [
+        new Phaser.Geom.Point(0, -44),
+        new Phaser.Geom.Point(5, -5),
+        new Phaser.Geom.Point(56, 0),
+        new Phaser.Geom.Point(5, 5),
+        new Phaser.Geom.Point(0, 44),
+        new Phaser.Geom.Point(-5, 5),
+        new Phaser.Geom.Point(-56, 0),
+        new Phaser.Geom.Point(-5, -5),
+      ],
+      true
+    );
+    glintGfx.setScale(0.15).setRotation(0.22);
+    overflowContainer.add(glintGfx);
+    this.tweens.add({
+      targets: glintGfx,
+      scale: 1.15,
+      rotation: 0.68,
+      alpha: 0,
+      delay: 90,
+      duration: 420,
+      ease: 'Cubic.easeOut',
+    });
 
     const phase2Key = payload.phase2TextureKey;
     const hasPhase2 = Boolean(art && phase2Key && this.textures.exists(phase2Key));
@@ -2201,8 +2425,9 @@ export class HUDScene extends Phaser.Scene {
   private showStageIntro(payload: StageIntroPayload): void {
     this.clearActiveCeremony();
 
-    const w = this.scale.width;
-    const h = this.scale.height;
+    const lsz = getLogicalHudSize(this);
+    const w = lsz.width;
+    const h = lsz.height;
     const accent = payload.accentColor ?? FUSION_COLORS.cyan;
     const accentHex = `#${accent.toString(16).padStart(6, '0')}`;
     const cx = w / 2;
@@ -2307,8 +2532,9 @@ export class HUDScene extends Phaser.Scene {
   private showWaveCard(payload: WaveCardPayload): void {
     this.clearActiveCeremony();
 
-    const w = this.scale.width;
-    const { top } = this.getSafeInsets(this.scale.height);
+    const lsz = getLogicalHudSize(this);
+    const w = lsz.width;
+    const { top } = this.getSafeInsets(lsz.height);
     const cx = Math.round(w / 2);
     const targetY = Math.round(top + 56);
     const plaqueW = Math.min(430, Math.round(w * 0.46));
@@ -2404,8 +2630,9 @@ export class HUDScene extends Phaser.Scene {
   private showWaveClear(payload: WaveClearPayload): void {
     this.clearActiveCeremony();
 
-    const w = this.scale.width;
-    const h = this.scale.height;
+    const lsz = getLogicalHudSize(this);
+    const w = lsz.width;
+    const h = lsz.height;
     const cx = Math.round(w / 2);
     const cy = Math.round(h * 0.31);
 

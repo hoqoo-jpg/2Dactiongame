@@ -3,6 +3,7 @@ import { CharacterContext } from './CharacterContext';
 import { CharacterController, SuperArmorConfig } from './CharacterController';
 import { CharacterHudSlice, HeroAnimKey, hexToNumber } from './types';
 import { FONT_DISPLAY, FONT_UI } from '../ui/fonts';
+import { getScreenSpaceViewport } from '../core/DisplayScale';
 
 interface ActiveCameraTrap {
   x: number;
@@ -538,14 +539,15 @@ export class HuohuaController implements CharacterController {
       .setDepth(5)
       .setScrollFactor(0);
 
+    const vpSpot = getScreenSpaceViewport(ctx.scene);
     const leftSpot = ctx.scene.add
-      .triangle(0, 0, 0, 0, 260, 780, -40, 780, 0xfb7185, 0.24)
+      .triangle(vpSpot.left, vpSpot.top, 0, 0, 260, 780, -40, 780, 0xfb7185, 0.24)
       .setOrigin(0, 0)
       .setScrollFactor(0)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(6);
     const rightSpot = ctx.scene.add
-      .triangle(ctx.scene.scale.width, 0, 0, 0, 40, 780, -260, 780, 0xfacc15, 0.24)
+      .triangle(vpSpot.right, vpSpot.top, 0, 0, 40, 780, -260, 780, 0xfacc15, 0.24)
       .setOrigin(0, 0)
       .setScrollFactor(0)
       .setBlendMode(Phaser.BlendModes.ADD)
@@ -1321,27 +1323,30 @@ export class HuohuaController implements CharacterController {
 
   /** 必殺技演出：全螢幕直播錄影紅框＋閃爍 ● REC */
   private spawnUltRecOverlay(ctx: CharacterContext, durationMs: number): void {
-    const sw = ctx.scene.scale.width;
-    const sh = ctx.scene.scale.height;
+    const vp = getScreenSpaceViewport(ctx.scene);
     const g = ctx.scene.add.graphics().setScrollFactor(0).setDepth(28);
     const pad = 26;
     const corner = 44;
+    const x0 = vp.left + pad;
+    const x1 = vp.right - pad;
+    const y0 = vp.top + pad;
+    const y1 = vp.bottom - pad;
     g.lineStyle(4, 0xf43f5e, 0.92);
     // Top-left
-    g.lineBetween(pad, pad, pad + corner, pad);
-    g.lineBetween(pad, pad, pad, pad + corner);
+    g.lineBetween(x0, y0, x0 + corner, y0);
+    g.lineBetween(x0, y0, x0, y0 + corner);
     // Top-right
-    g.lineBetween(sw - pad, pad, sw - pad - corner, pad);
-    g.lineBetween(sw - pad, pad, sw - pad, pad + corner);
+    g.lineBetween(x1, y0, x1 - corner, y0);
+    g.lineBetween(x1, y0, x1, y0 + corner);
     // Bottom-left
-    g.lineBetween(pad, sh - pad, pad + corner, sh - pad);
-    g.lineBetween(pad, sh - pad, pad, sh - pad - corner);
+    g.lineBetween(x0, y1, x0 + corner, y1);
+    g.lineBetween(x0, y1, x0, y1 - corner);
     // Bottom-right
-    g.lineBetween(sw - pad, sh - pad, sw - pad - corner, sh - pad);
-    g.lineBetween(sw - pad, sh - pad, sw - pad, sh - pad - corner);
+    g.lineBetween(x1, y1, x1 - corner, y1);
+    g.lineBetween(x1, y1, x1, y1 - corner);
 
     const recTxt = ctx.scene.add
-      .text(sw - pad - 14, pad + 12, '● REC  LIVE 999K+', {
+      .text(x1 - 14, y0 + 12, '● REC  LIVE 999K+', {
         fontFamily: FONT_DISPLAY,
         fontSize: '20px',
         fontStyle: 'bold',
@@ -1625,14 +1630,14 @@ export class HuohuaController implements CharacterController {
       '前方高能煙火預警！',
     ];
     const colors = ['#fef08a', '#fb7185', '#ffffff', '#facc15', '#fda4af'];
-    const w = ctx.scene.scale.width;
+    const vpDm = getScreenSpaceViewport(ctx.scene);
 
     msgs.forEach((text, i) => {
       ctx.scene.time.delayedCall(i * 95, () => {
         if (!ctx.scene.scene.isActive()) return;
-        const y = 110 + (i % 4) * 58 + Phaser.Math.Between(-12, 12);
+        const y = vpDm.top + 110 + (i % 4) * 58 + Phaser.Math.Between(-12, 12);
         const dm = ctx.scene.add
-          .text(w + 40, y, text, {
+          .text(vpDm.right + 40, y, text, {
             fontFamily: FONT_UI,
             fontSize: `${Phaser.Math.Between(20, 28)}px`,
             fontStyle: 'bold',
@@ -1646,7 +1651,7 @@ export class HuohuaController implements CharacterController {
 
         ctx.scene.tweens.add({
           targets: dm,
-          x: -260,
+          x: vpDm.left - 260,
           duration: Phaser.Math.Between(1100, 1500),
           ease: 'Linear',
           onComplete: () => dm.destroy(),
@@ -1771,8 +1776,9 @@ export class HuohuaController implements CharacterController {
   }
 
   private spawnSignalOverloadBanner(ctx: CharacterContext): void {
-    const cx = ctx.scene.scale.width / 2;
-    const cy = ctx.scene.scale.height * 0.28;
+    const vpSig = getScreenSpaceViewport(ctx.scene);
+    const cx = vpSig.centerX;
+    const cy = vpSig.top + vpSig.height * 0.28;
     const warn = ctx.scene.add
       .text(cx, cy, '⚡ SIGNAL OVERLOAD! 99999+ ⚡', {
         fontFamily: FONT_DISPLAY,

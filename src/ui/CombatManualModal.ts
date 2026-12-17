@@ -13,6 +13,7 @@ import {
   drawChamferedRect,
 } from './FusionUI';
 import { FONT_MONO, FONT_TITLE, FONT_UI } from './fonts';
+import { RENDER_SCALE, getLogicalHudSize } from '../core/DisplayScale';
 
 type ManualTab = 'basics' | 'party' | 'enemies';
 
@@ -50,9 +51,12 @@ export class CombatManualModal {
 
     this.backdrop.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (!this.opened) return;
+      const div = this.opts.mode === 'battle_pause' ? RENDER_SCALE : 1;
+      const px = pointer.x / div;
+      const py = pointer.y / div;
       const scale = this.card.scaleX || 1;
-      const outsideX = Math.abs(pointer.x - this.card.x) > (this.CARD_W * scale) * 0.5;
-      const outsideY = Math.abs(pointer.y - this.card.y) > (this.CARD_H * scale) * 0.5;
+      const outsideX = Math.abs(px - this.card.x) > (this.CARD_W * scale) * 0.5;
+      const outsideY = Math.abs(py - this.card.y) > (this.CARD_H * scale) * 0.5;
       if (outsideX || outsideY) {
         this.close();
       }
@@ -330,7 +334,12 @@ export class CombatManualModal {
     this.refreshTabState();
     this.renderBody();
     this.root.setVisible(true);
-    this.layout(this.scene.scale.width, this.scene.scale.height);
+    if (this.opts.mode === 'battle_pause') {
+      const lsz = getLogicalHudSize(this.scene);
+      this.layout(lsz.width, lsz.height);
+    } else {
+      this.layout(this.scene.scale.width, this.scene.scale.height);
+    }
   }
 
   public close(triggerCallback = true): void {
@@ -344,7 +353,10 @@ export class CombatManualModal {
 
   public layout(width: number, height: number): void {
     this.backdrop.setSize(width, height);
-    const scale = Math.min(1, (width - 28) / this.CARD_W, (height - 20) / this.CARD_H);
+    const maxScale = this.opts.mode === 'hub' ? RENDER_SCALE : 1;
+    const padX = 28 * maxScale;
+    const padY = 20 * maxScale;
+    const scale = Math.min(maxScale, (width - padX) / this.CARD_W, (height - padY) / this.CARD_H);
     this.card.setPosition(width / 2, height / 2).setScale(scale);
   }
 

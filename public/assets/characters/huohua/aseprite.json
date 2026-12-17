@@ -177,6 +177,50 @@
       "duration": 105
     },
     {
+      "filename": "run_ext_4",
+      "frame": {
+        "x": 1536,
+        "y": 256,
+        "w": 384,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 384,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 384,
+        "h": 256
+      },
+      "duration": 72
+    },
+    {
+      "filename": "run_ext_5",
+      "frame": {
+        "x": 1920,
+        "y": 256,
+        "w": 384,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 384,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 384,
+        "h": 256
+      },
+      "duration": 70
+    },
+    {
       "filename": "8",
       "frame": {
         "x": 0,
@@ -1063,7 +1107,7 @@
     "image": "sprite-sheet-alpha.png",
     "format": "RGBA8888",
     "size": {
-      "w": 1536,
+      "w": 2304,
       "h": 3072
     },
     "scale": "1",
@@ -1077,67 +1121,67 @@
       {
         "name": "run",
         "from": 4,
-        "to": 7,
+        "to": 9,
         "direction": "forward"
       },
       {
         "name": "jump",
-        "from": 8,
-        "to": 11,
+        "from": 10,
+        "to": 13,
         "direction": "forward"
       },
       {
         "name": "dash",
-        "from": 12,
-        "to": 15,
+        "from": 14,
+        "to": 17,
         "direction": "forward"
       },
       {
         "name": "atk1",
-        "from": 16,
-        "to": 19,
+        "from": 18,
+        "to": 21,
         "direction": "forward"
       },
       {
         "name": "atk2",
-        "from": 20,
-        "to": 23,
+        "from": 22,
+        "to": 25,
         "direction": "forward"
       },
       {
         "name": "atk3",
-        "from": 24,
-        "to": 27,
+        "from": 26,
+        "to": 29,
         "direction": "forward"
       },
       {
         "name": "atk4",
-        "from": 28,
-        "to": 31,
+        "from": 30,
+        "to": 33,
         "direction": "forward"
       },
       {
         "name": "skill1",
-        "from": 32,
-        "to": 35,
+        "from": 34,
+        "to": 37,
         "direction": "forward"
       },
       {
         "name": "skill2",
-        "from": 36,
-        "to": 39,
+        "from": 38,
+        "to": 41,
         "direction": "forward"
       },
       {
         "name": "ult",
-        "from": 40,
-        "to": 43,
+        "from": 42,
+        "to": 45,
         "direction": "forward"
       },
       {
         "name": "hurt",
-        "from": 44,
-        "to": 47,
+        "from": 46,
+        "to": 49,
         "direction": "forward"
       }
     ]

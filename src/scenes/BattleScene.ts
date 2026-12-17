@@ -35,6 +35,8 @@ import { RouteGate } from '../world/RouteGate';
 import { normalizeLoadedVfxTextures } from '../fx/VfxAlphaNormalizer';
 import { BATTLE_POSTFX_KEY, BattlePostFXPipeline } from '../fx/BattlePostFXPipeline';
 import { SlashRibbonSystem } from '../fx/SlashRibbonSystem';
+import { HERO_RIM_PIPELINE_KEY, HeroRimLightPipeline } from '../fx/HeroRimLightPipeline';
+import { RENDER_SCALE, getScreenSpaceViewport } from '../core/DisplayScale';
 import rawCharactersData from '../data/characters.json';
 
 const charactersData = rawCharactersData as unknown as CharactersRegistry;
@@ -67,6 +69,7 @@ export class BattleScene extends Phaser.Scene {
   private waveManager!: WaveManager;
   private bossIntro: BossIntroCinematic | null = null;
   private battlePostFx: BattlePostFXPipeline | null = null;
+  private heroRimPipeline: HeroRimLightPipeline | null = null;
   private outgoingAssistSprite: Phaser.GameObjects.Sprite | null = null;
   private slashRibbon: SlashRibbonSystem | null = null;
   private runBobPhase = 0;
@@ -350,8 +353,15 @@ export class BattleScene extends Phaser.Scene {
       this.battlePostFx = Array.isArray(activePipe)
         ? (activePipe[0] ?? null)
         : (activePipe ?? null);
+
+      if (!pipelines.has(HERO_RIM_PIPELINE_KEY)) {
+        pipelines.add(HERO_RIM_PIPELINE_KEY, new HeroRimLightPipeline(this.game));
+      }
+      this.heroRimPipeline =
+        (pipelines.get(HERO_RIM_PIPELINE_KEY) as HeroRimLightPipeline | undefined) ?? null;
     } else {
       this.battlePostFx = null;
+      this.heroRimPipeline = null;
     }
 
     this.input.on('pointerdown', () => {
@@ -401,12 +411,15 @@ export class BattleScene extends Phaser.Scene {
     this.playerBody = this.playerCollider.body as Phaser.Physics.Arcade.Body;
     this.playerBody.setCollideWorldBounds(true);
 
-    // Visual sprite anchored at exact feet line
+    // Visual sprite anchored at exact feet line + Zero-FBO Directional Rim Light Shader
     this.playerSprite = this.add
       .sprite(420, this.GROUND_Y, `hero_${this.activeCharId}`)
       .setOrigin(0.5, this.FEET_ORIGIN_Y)
       .setScale(this.BASE_SCALE)
       .setDepth(10);
+    if (this.heroRimPipeline) {
+      this.playerSprite.setPipeline(HERO_RIM_PIPELINE_KEY);
+    }
 
     this.physics.add.collider(this.playerCollider, this.ground);
     // 玄方浮空石階: one-way (top face only) + 「下＋跳」 drop-through window
@@ -481,6 +494,9 @@ export class BattleScene extends Phaser.Scene {
         this.cancelActiveDash(true);
         this.cameras.main.stopFollow();
         this.playerBody.setVelocityX(0);
+        if (this.heroRimPipeline && boss.sprite) {
+          boss.sprite.setPipeline(HERO_RIM_PIPELINE_KEY);
+        }
         this.bossIntro = new BossIntroCinematic(this, boss, {
           eyebrow: def.bossEyebrow ?? 'BOSS ENCOUNTER',
           title: def.bossTitle ?? boss.config.badgeText,
@@ -631,10 +647,11 @@ export class BattleScene extends Phaser.Scene {
         }
         if (this.cameras?.main) {
           this.tweens?.killTweensOf(this.cameras.main);
-          this.cameras.main.setZoom(1);
+          this.cameras.main.setZoom(RENDER_SCALE);
           this.cameras.main.resetPostPipeline();
         }
         this.battlePostFx = null;
+        this.heroRimPipeline = null;
         this.destroyCinematicLetterbox();
         this.bossIntro?.destroy();
         this.bossIntro = null;
@@ -666,7 +683,7 @@ export class BattleScene extends Phaser.Scene {
     const stageEntry = getStageEntry(this.stageId);
     const activeHeroColor = hexToNumber(this.charCfg.hud.themeColor);
     this.cameras.main.fadeIn(320, 4, 8, 18);
-    this.cameras.main.setZoom(1.1);
+    this.cameras.main.setZoom(1.1 * RENDER_SCALE);
     this.cameraZoomTo(1.0, 820, 'Sine.easeOut');
 
     this.impactVfx.playSpawnRift(420, this.GROUND_Y, activeHeroColor, false);
@@ -997,6 +1014,12 @@ export class BattleScene extends Phaser.Scene {
       now < this.ultHoverUntil ||
       this.activeController.getSuperArmorConfig(now).active;
     this.battlePostFx?.step(delta);
+    this.heroRimPipeline?.setState(
+      this.waveManager.getRoute() === 'B',
+      auraBoost,
+      heroThemeNum,
+      delta
+    );
 
     if (this.bossIntro?.isActive()) {
       this.playerBody.setVelocityX(0);
@@ -1328,6 +1351,9 @@ export class BattleScene extends Phaser.Scene {
       .setFlipX(outFlip)
       .setAlpha(0.92)
       .setDepth(9.6);
+    if (this.heroRimPipeline) {
+      assist.setPipeline(HERO_RIM_PIPELINE_KEY);
+    }
     this.outgoingAssistSprite = assist;
     if (this.anims.exists(outAnimKey)) {
       assist.play(outAnimKey);
@@ -1832,13 +1858,13 @@ export class BattleScene extends Phaser.Scene {
     this.tweens.killTweensOf(cam);
     this.tweens.add({
       targets: cam,
-      zoom: peakZoom,
+      zoom: peakZoom * RENDER_SCALE,
       duration: 75,
       ease: 'Cubic.easeOut',
       onComplete: () => {
         this.tweens.add({
           targets: cam,
-          zoom: 1,
+          zoom: RENDER_SCALE,
           delay: holdMs,
           duration: 240,
           ease: 'Cubic.easeInOut',
@@ -1982,7 +2008,7 @@ export class BattleScene extends Phaser.Scene {
     this.tweens.killTweensOf(cam);
     this.tweens.add({
       targets: cam,
-      zoom: targetZoom,
+      zoom: targetZoom * RENDER_SCALE,
       duration: durationMs,
       ease,
     });
@@ -1997,32 +2023,31 @@ export class BattleScene extends Phaser.Scene {
     ) {
       return;
     }
-    const w = this.scale.width;
-    const h = this.scale.height;
-    const slabW = Math.max(2400, w + 400);
-    const slabH = Math.max(96, Math.round(h * 0.14));
+    const vp = getScreenSpaceViewport(this);
+    const slabW = Math.max(2400, vp.width + 400);
+    const slabH = Math.max(96, Math.round(vp.height * 0.14));
 
     this.letterboxTop = this.add
-      .rectangle(w / 2, -16, slabW, slabH, 0x020617, 0.94)
+      .rectangle(vp.centerX, vp.top - 16, slabW, slabH, 0x020617, 0.94)
       .setOrigin(0.5, 1)
       .setScrollFactor(0)
       .setDepth(18)
       .setVisible(false);
     this.letterboxBot = this.add
-      .rectangle(w / 2, h + 16, slabW, slabH, 0x020617, 0.94)
+      .rectangle(vp.centerX, vp.bottom + 16, slabW, slabH, 0x020617, 0.94)
       .setOrigin(0.5, 0)
       .setScrollFactor(0)
       .setDepth(18)
       .setVisible(false);
 
     this.letterboxTopEdge = this.add
-      .rectangle(w / 2, -16, slabW, 2, 0x5eead4, 0.85)
+      .rectangle(vp.centerX, vp.top - 16, slabW, 2, 0x5eead4, 0.85)
       .setOrigin(0.5, 0.5)
       .setScrollFactor(0)
       .setDepth(18.1)
       .setVisible(false);
     this.letterboxBotEdge = this.add
-      .rectangle(w / 2, h + 16, slabW, 2, 0x5eead4, 0.85)
+      .rectangle(vp.centerX, vp.bottom + 16, slabW, 2, 0x5eead4, 0.85)
       .setOrigin(0.5, 0.5)
       .setScrollFactor(0)
       .setDepth(18.1)
@@ -2047,14 +2072,17 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
-    const w = this.scale.width;
-    const h = this.scale.height;
-    const visH = Math.max(40, Math.round(h * 0.068));
+    const vp = getScreenSpaceViewport(this);
+    const visH = Math.max(40, Math.round(vp.height * 0.068));
 
-    this.letterboxTop.setPosition(w / 2, this.letterboxTop.y);
-    this.letterboxBot.setPosition(w / 2, this.letterboxBot.y);
-    this.letterboxTopEdge.setFillStyle(accentColor, 0.85).setPosition(w / 2, this.letterboxTop.y);
-    this.letterboxBotEdge.setFillStyle(accentColor, 0.85).setPosition(w / 2, this.letterboxBot.y);
+    this.letterboxTop.setPosition(vp.centerX, this.letterboxTop.y);
+    this.letterboxBot.setPosition(vp.centerX, this.letterboxBot.y);
+    this.letterboxTopEdge
+      .setFillStyle(accentColor, 0.85)
+      .setPosition(vp.centerX, this.letterboxTop.y);
+    this.letterboxBotEdge
+      .setFillStyle(accentColor, 0.85)
+      .setPosition(vp.centerX, this.letterboxBot.y);
 
     this.tweens.killTweensOf([
       this.letterboxTop,
@@ -2071,20 +2099,20 @@ export class BattleScene extends Phaser.Scene {
 
       this.tweens.add({
         targets: [this.letterboxTop, this.letterboxTopEdge],
-        y: visH,
+        y: vp.top + visH,
         duration: durationMs,
         ease: 'Cubic.easeOut',
       });
       this.tweens.add({
         targets: [this.letterboxBot, this.letterboxBotEdge],
-        y: h - visH,
+        y: vp.bottom - visH,
         duration: durationMs,
         ease: 'Cubic.easeOut',
       });
     } else {
       this.tweens.add({
         targets: [this.letterboxTop, this.letterboxTopEdge],
-        y: -16,
+        y: vp.top - 16,
         duration: durationMs,
         ease: 'Cubic.easeIn',
         onComplete: () => {
@@ -2096,7 +2124,7 @@ export class BattleScene extends Phaser.Scene {
       });
       this.tweens.add({
         targets: [this.letterboxBot, this.letterboxBotEdge],
-        y: h + 16,
+        y: vp.bottom + 16,
         duration: durationMs,
         ease: 'Cubic.easeIn',
         onComplete: () => {
@@ -2118,11 +2146,17 @@ export class BattleScene extends Phaser.Scene {
     ) {
       return;
     }
-    const visH = Math.max(40, Math.round(h * 0.068));
-    this.letterboxTop.setPosition(w / 2, this.letterboxActive ? visH : -16);
-    this.letterboxTopEdge.setPosition(w / 2, this.letterboxTop.y);
-    this.letterboxBot.setPosition(w / 2, this.letterboxActive ? h - visH : h + 16);
-    this.letterboxBotEdge.setPosition(w / 2, this.letterboxBot.y);
+    void w;
+    void h;
+    const vp = getScreenSpaceViewport(this);
+    const visH = Math.max(40, Math.round(vp.height * 0.068));
+    this.letterboxTop.setPosition(vp.centerX, this.letterboxActive ? vp.top + visH : vp.top - 16);
+    this.letterboxTopEdge.setPosition(vp.centerX, this.letterboxTop.y);
+    this.letterboxBot.setPosition(
+      vp.centerX,
+      this.letterboxActive ? vp.bottom - visH : vp.bottom + 16
+    );
+    this.letterboxBotEdge.setPosition(vp.centerX, this.letterboxBot.y);
   }
 
   private destroyCinematicLetterbox(): void {
@@ -2252,7 +2286,7 @@ export class BattleScene extends Phaser.Scene {
     this.playerSprite.off(Phaser.Animations.Events.ANIMATION_UPDATE);
     this.playerSprite.off(Phaser.Animations.Events.ANIMATION_COMPLETE);
     this.playerSprite.anims.stop();
-    this.playerSprite.setScale(this.BASE_SCALE);
+    this.playerSprite.setAlpha(1).setScale(this.BASE_SCALE);
     const animKey = this.resolveHeroAnimKey(key);
     const anim = this.anims.get(animKey);
     if (!anim || anim.frames.length === 0) return;
@@ -2361,6 +2395,8 @@ export class BattleScene extends Phaser.Scene {
       key === 'skill2' ||
       key === 'dash'
     ) {
+      // Kill active scale/alpha tweens and explicitly restore alpha=1 so interrupting
+      // the opening fade-in (280ms) or hurt-blink (alpha 0.45) can never freeze hero semi-transparent!
       this.tweens.killTweensOf(this.playerSprite);
       this.playerSprite.setAlpha(1);
       const sx = key === 'dash' ? 1.12 : 1.07;

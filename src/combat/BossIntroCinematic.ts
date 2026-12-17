@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { RENDER_SCALE, getScreenSpaceViewport } from '../core/DisplayScale';
 import { EnemyUnit } from '../entities/EnemyUnit';
 import { FONT_DISPLAY, FONT_TITLE, FONT_UI } from '../ui/fonts';
 
@@ -55,14 +56,13 @@ export class BossIntroCinematic {
 
   private start(): void {
     const cam = this.scene.cameras.main;
-    const w = this.scene.scale.width;
-    const h = this.scene.scale.height;
-    const barH = Math.max(44, Math.round(h * 0.078));
+    const vp = getScreenSpaceViewport(this.scene);
+    const barH = Math.max(44, Math.round(vp.height * 0.078));
     const accent = this.opts.accentColor ?? 0x5eead4;
 
     // 1. Subtle dim veil (behind boss/hero depth 10-11, centered with +80 margin)
     this.veil = this.scene.add
-      .rectangle(w / 2, h / 2, w + 80, h + 80, 0x020617, 0)
+      .rectangle(vp.centerX, vp.centerY, vp.width + 120, vp.height + 120, 0x020617, 0)
       .setScrollFactor(0)
       .setDepth(8);
     this.uiObjects.push(this.veil);
@@ -75,53 +75,53 @@ export class BossIntroCinematic {
 
     // 2. Top & bottom 7.5% letterbox bars with 2px faction/gold trim
     this.topBar = this.scene.add
-      .rectangle(w / 2, -barH / 2, w + 80, barH, 0x020617, 0.96)
+      .rectangle(vp.centerX, vp.top - barH / 2, vp.width + 120, barH, 0x020617, 0.96)
       .setScrollFactor(0)
       .setDepth(90);
     this.bottomBar = this.scene.add
-      .rectangle(w / 2, h + barH / 2, w + 80, barH, 0x020617, 0.96)
+      .rectangle(vp.centerX, vp.bottom + barH / 2, vp.width + 120, barH, 0x020617, 0.96)
       .setScrollFactor(0)
       .setDepth(90);
     this.topTrim = this.scene.add
-      .rectangle(w / 2, 0, w + 80, 2, 0xfacc15, 0.85)
+      .rectangle(vp.centerX, vp.top, vp.width + 120, 2, 0xfacc15, 0.85)
       .setScrollFactor(0)
       .setDepth(91);
     this.bottomTrim = this.scene.add
-      .rectangle(w / 2, h, w + 80, 2, 0xfacc15, 0.85)
+      .rectangle(vp.centerX, vp.bottom, vp.width + 120, 2, 0xfacc15, 0.85)
       .setScrollFactor(0)
       .setDepth(91);
     this.uiObjects.push(this.topBar, this.bottomBar, this.topTrim, this.bottomTrim);
 
     this.scene.tweens.add({
       targets: this.topBar,
-      y: barH / 2,
+      y: vp.top + barH / 2,
       duration: 240,
       ease: 'Cubic.easeOut',
     });
     this.scene.tweens.add({
       targets: this.topTrim,
-      y: barH,
+      y: vp.top + barH,
       duration: 240,
       ease: 'Cubic.easeOut',
     });
     this.scene.tweens.add({
       targets: this.bottomBar,
-      y: h - barH / 2,
+      y: vp.bottom - barH / 2,
       duration: 240,
       ease: 'Cubic.easeOut',
     });
     this.scene.tweens.add({
       targets: this.bottomTrim,
-      y: h - barH,
+      y: vp.bottom - barH,
       duration: 240,
       ease: 'Cubic.easeOut',
     });
 
     // 3. Bottom tactical Boss nameplate card (hidden until landing beat)
-    const cardW = Math.min(540, w - 72);
+    const cardW = Math.min(540, vp.width - 72);
     const cardH = 92;
     this.cardContainer = this.scene.add
-      .container(w / 2, h - barH - cardH / 2 - 18)
+      .container(vp.centerX, vp.bottom - barH - cardH / 2 - 18)
       .setScrollFactor(0)
       .setDepth(92)
       .setAlpha(0);
@@ -169,7 +169,7 @@ export class BossIntroCinematic {
 
     // 4. Persistent bottom-right skip prompt
     this.skipText = this.scene.add
-      .text(w - 22, h - Math.round(barH / 2), '點擊任意處跳過 ▸', {
+      .text(vp.right - 22, vp.bottom - Math.round(barH / 2), '點擊任意處跳過 ▸', {
         fontFamily: FONT_UI,
         fontSize: '13px',
         fontStyle: 'bold',
@@ -195,7 +195,7 @@ export class BossIntroCinematic {
     this.boss.setIntroState(true, this.dropProxy.offsetY, this.dropProxy.alpha);
 
     cam.pan(this.boss.sprite.x, this.targetY - 40, 760, 'Sine.easeInOut', true);
-    cam.zoomTo(1.18, 760, 'Sine.easeInOut', true);
+    cam.zoomTo(1.18 * RENDER_SCALE, 760, 'Sine.easeInOut', true);
 
     this.scene.tweens.add({
       targets: this.dropProxy,
@@ -233,7 +233,7 @@ export class BossIntroCinematic {
     this.timers.push(
       this.scene.time.delayedCall(1860, () => {
         if (!this.active) return;
-        cam.zoomTo(1.0, 380, 'Cubic.easeOut', true);
+        cam.zoomTo(RENDER_SCALE, 380, 'Cubic.easeOut', true);
         this.scene.tweens.add({
           targets: [this.cardContainer, this.veil],
           alpha: 0,
@@ -301,7 +301,7 @@ export class BossIntroCinematic {
 
     const cam = this.scene.cameras.main;
     if (skipped) {
-      cam.zoomTo(1.0, 180, 'Quad.easeOut', true);
+      cam.zoomTo(RENDER_SCALE, 180, 'Quad.easeOut', true);
     }
 
     for (const obj of this.uiObjects) {

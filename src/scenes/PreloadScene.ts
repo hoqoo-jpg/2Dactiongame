@@ -3,6 +3,7 @@ import { CharactersRegistry, VfxAssetSpec } from '../characters/types';
 import rawCharactersData from '../data/characters.json';
 import { FONT_TITLE, FONT_UI, ensureFontsLoaded } from '../ui/fonts';
 import { drawCosmicBackdrop } from '../ui/FusionUI';
+import { RENDER_SCALE } from '../core/DisplayScale';
 
 const charactersData = rawCharactersData as unknown as CharactersRegistry;
 
@@ -18,17 +19,18 @@ export class PreloadScene extends Phaser.Scene {
     const bgGfx = this.add.graphics();
     drawCosmicBackdrop(bgGfx, w, h);
 
+    const cardRoot = this.add.container(w / 2, h / 2).setScale(RENDER_SCALE);
     const frameGfx = this.add.graphics();
-    frameGfx.fillStyle(0x071224, 0.72);
-    const boxW = Math.min(560, w - 60);
-    frameGfx.fillRoundedRect(w / 2 - boxW / 2, h / 2 - 78, boxW, 156, 16);
-    frameGfx.lineStyle(1.3, 0xe2f1ff, 0.42);
-    frameGfx.strokeRoundedRect(w / 2 - boxW / 2, h / 2 - 78, boxW, 156, 16);
-    frameGfx.lineStyle(1.2, 0x5eead4, 0.55);
-    frameGfx.lineBetween(w / 2 - 170, h / 2 - 12, w / 2 + 170, h / 2 - 12);
+    frameGfx.fillStyle(0x071224, 0.76);
+    const boxW = Math.min(560, w / RENDER_SCALE - 60);
+    frameGfx.fillRoundedRect(-boxW / 2, -78, boxW, 156, 16);
+    frameGfx.lineStyle(1.4, 0xe2f1ff, 0.46);
+    frameGfx.strokeRoundedRect(-boxW / 2, -78, boxW, 156, 16);
+    frameGfx.lineStyle(1.2, 0x5eead4, 0.6);
+    frameGfx.lineBetween(-170, -12, 170, -12);
 
-    this.add
-      .text(w / 2, h / 2 - 38, '星潮共鳴 ✦ 雙界戰記', {
+    const titleText = this.add
+      .text(0, -38, '星潮共鳴 ✦ 雙界戰記', {
         fontFamily: FONT_TITLE,
         fontSize: '30px',
         fontStyle: 'bold',
@@ -40,7 +42,7 @@ export class PreloadScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const statusText = this.add
-      .text(w / 2, h / 2 + 44, '載入雙界共鳴資源與字體中... 0%', {
+      .text(0, 44, '載入雙界共鳴資源與字體中... 0%', {
         fontFamily: FONT_UI,
         fontSize: '15px',
         fontStyle: 'bold',
@@ -48,10 +50,13 @@ export class PreloadScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    const barW = Math.min(420, w - 120);
-    const barLeft = w / 2 - barW / 2;
-    this.add.rectangle(w / 2, h / 2 + 12, barW, 8, 0x091324, 0.92).setStrokeStyle(1, 0x64748b, 0.7);
-    const fill = this.add.rectangle(barLeft + 1, h / 2 + 12, 0, 6, 0x5eead4).setOrigin(0, 0.5);
+    const barW = Math.min(420, w / RENDER_SCALE - 120);
+    const barLeft = -barW / 2;
+    const barBg = this.add
+      .rectangle(0, 12, barW, 8, 0x091324, 0.92)
+      .setStrokeStyle(1, 0x64748b, 0.7);
+    const fill = this.add.rectangle(barLeft + 1, 12, 0, 6, 0x5eead4).setOrigin(0, 0.5);
+    cardRoot.add([frameGfx, titleText, statusText, barBg, fill]);
 
     this.load.on('progress', (val: number) => {
       fill.setSize(Math.max(4, (barW - 2) * val), 6);

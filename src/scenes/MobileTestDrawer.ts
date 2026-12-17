@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { HudSnapshot } from '../characters/types';
 import { EnemyArchetype, TestActionPayload } from '../entities/EnemyTypes';
 import { FONT_MONO, FONT_TITLE, FONT_UI } from '../ui/fonts';
+import { RENDER_SCALE, getLogicalHudSize } from '../core/DisplayScale';
 
 interface DrawerButton {
   bg: Phaser.GameObjects.Rectangle;
@@ -46,8 +47,10 @@ export class MobileTestDrawer {
       const scale = this.card.scaleX || 1;
       const halfW = (this.CARD_W * scale) * 0.5;
       const halfH = (this.CARD_H * scale) * 0.5;
-      const outsideX = Math.abs(pointer.x - this.card.x) > halfW;
-      const outsideY = Math.abs(pointer.y - this.card.y) > halfH;
+      const px = pointer.x / RENDER_SCALE;
+      const py = pointer.y / RENDER_SCALE;
+      const outsideX = Math.abs(px - this.card.x) > halfW;
+      const outsideY = Math.abs(py - this.card.y) > halfH;
       if (outsideX || outsideY) {
         this.close();
       }
@@ -402,7 +405,8 @@ export class MobileTestDrawer {
   public open(): void {
     this.opened = true;
     this.root.setVisible(true);
-    const targetScale = this.computeCardScale(this.scene.scale.width, this.scene.scale.height);
+    const lsz = getLogicalHudSize(this.scene);
+    const targetScale = this.computeCardScale(lsz.width, lsz.height);
     this.card.setScale(targetScale * 0.94);
     this.scene.tweens.killTweensOf(this.card);
     this.scene.tweens.add({

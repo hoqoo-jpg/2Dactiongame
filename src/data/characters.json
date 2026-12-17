@@ -78,7 +78,8 @@
           "frameHeight": 256,
           "frameRate": 15
         }
-      }
+      },
+      "cutinForeground": "assets/cutins/qingxiao_ult_fg.png"
     },
     "hud": {
       "themeColor": "#06d6a0",
@@ -248,7 +249,8 @@
           "path": "assets/vfx/huohua_stream_ring.png",
           "type": "image"
         }
-      }
+      },
+      "cutinForeground": "assets/cutins/huohua_ult_fg.png"
     },
     "hud": {
       "themeColor": "#fb7185",
@@ -277,9 +279,11 @@
         250
       ],
       "run": [
-        84,
+        76,
+        70,
         72,
-        84,
+        76,
+        70,
         72
       ],
       "jump": [

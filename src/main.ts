@@ -6,14 +6,15 @@ import { BattleScene } from './scenes/BattleScene';
 import { HUDScene } from './scenes/HUDScene';
 import { ResultScene } from './scenes/ResultScene';
 import { installCrispTextDefaults } from './ui/fonts';
+import { BASE_GAME_H, BASE_GAME_W } from './core/DisplayScale';
 
 installCrispTextDefaults();
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   parent: 'app',
-  width: 1280,
-  height: 720,
+  width: BASE_GAME_W,
+  height: BASE_GAME_H,
   backgroundColor: '#0b0d1b',
   render: {
     antialias: true,

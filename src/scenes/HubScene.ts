@@ -497,8 +497,8 @@ export class HubScene extends Phaser.Scene {
     // ------------------------------------------------------------------
     if (this.textures.exists('ui_dual_pedestal')) {
       const pedestalImg = this.add
-        .image(-358, 174, 'ui_dual_pedestal')
-        .setDisplaySize(506, 198)
+        .image(-376, 174, 'ui_dual_pedestal')
+        .setDisplaySize(496, 196)
         .setAlpha(0.95);
       this.tweens.add({
         targets: pedestalImg,
@@ -511,13 +511,13 @@ export class HubScene extends Phaser.Scene {
       this.bodyLayer.add(pedestalImg);
     } else {
       const stageGfx = this.add.graphics();
-      drawSharedDualPedestal(stageGfx, -358, 168, 226, leadEntry.themeColor, subEntry.themeColor);
+      drawSharedDualPedestal(stageGfx, -376, 168, 222, leadEntry.themeColor, subEntry.themeColor);
       this.bodyLayer.add(stageGfx);
     }
 
     const showcaseDefs = [
-      { entry: leadEntry, x: -458, isLead: true },
-      { entry: subEntry, x: -258, isLead: false },
+      { entry: leadEntry, x: -474, isLead: true },
+      { entry: subEntry, x: -278, isLead: false },
     ];
     for (const def of showcaseDefs) {
       const idleAnim = this.ensureHubIdleAnim(def.entry.id);
@@ -538,16 +538,16 @@ export class HubScene extends Phaser.Scene {
       }
     }
 
-    // Winged 1P / 2P role plaques flanking circular swap medallion
+    // Winged 1P / 2P role plaques flanking circular swap medallion (spaced cleanly away from right summary bar)
     const badges = [
-      { cx: -478, title: `1P 主手 · ${leadEntry.name}`, tint: 0xffffff, color: leadEntry.themeColor },
-      { cx: -238, title: `2P 副手 · ${subEntry.name}`, tint: 0xffa8ba, color: subEntry.themeColor },
+      { cx: -492, title: `1P 主手 · ${leadEntry.name}`, tint: 0xffffff, color: leadEntry.themeColor },
+      { cx: -260, title: `2P 副手 · ${subEntry.name}`, tint: 0xffa8ba, color: subEntry.themeColor },
     ];
     for (const b of badges) {
       if (this.textures.exists('ui_frame_plaque')) {
         const plaqueImg = this.add
           .image(b.cx, 218, 'ui_frame_plaque')
-          .setDisplaySize(196, 48)
+          .setDisplaySize(186, 46)
           .setTint(b.tint);
         const txt = this.add
           .text(b.cx, 218, b.title, {
@@ -577,15 +577,15 @@ export class HubScene extends Phaser.Scene {
 
     const swapBg = this.textures.exists('ui_frame_skill_btn')
       ? this.add
-          .image(-358, 218, 'ui_frame_skill_btn')
-          .setDisplaySize(50, 50)
+          .image(-376, 218, 'ui_frame_skill_btn')
+          .setDisplaySize(48, 48)
           .setInteractive({ useHandCursor: true })
       : this.add
-          .circle(-358, 218, 21, 0x102033, 0.96)
+          .circle(-376, 218, 21, 0x102033, 0.96)
           .setStrokeStyle(2.2, FUSION_COLORS.cyan, 0.95)
           .setInteractive({ useHandCursor: true });
     const swapLabel = this.add
-      .text(-358, 218, '⇄', {
+      .text(-376, 218, '⇄', {
         fontFamily: FONT_DISPLAY,
         fontSize: '19px',
         fontStyle: 'bold',
@@ -616,22 +616,22 @@ export class HubScene extends Phaser.Scene {
     const synergyBg = this.add.graphics();
     drawChamferedRect(
       synergyBg,
-      -358,
+      -376,
       274,
-      464,
-      40,
+      456,
+      42,
       11,
       0x0b1325,
-      0.9,
+      0.92,
       FUSION_COLORS.gold,
-      0.72,
+      0.76,
       1.5
     );
     synergyBg.lineStyle(1.4, FUSION_COLORS.cyan, 0.55);
-    synergyBg.lineBetween(-606, 274, -592, 274);
-    synergyBg.lineBetween(-124, 274, -110, 274);
+    synergyBg.lineBetween(-618, 274, -604, 274);
+    synergyBg.lineBetween(-148, 274, -134, 274);
     const synergyTxt = this.add
-      .text(-358, 274, `雙陣營連攜｜${getDuoSynergyText(leadId, subId)}`, {
+      .text(-376, 274, `雙陣營連攜｜${getDuoSynergyText(leadId, subId)}`, {
         fontFamily: FONT_UI,
         fontSize: '14px',
         fontStyle: 'bold',
@@ -645,7 +645,7 @@ export class HubScene extends Phaser.Scene {
     // ------------------------------------------------------------------
     // RIGHT TOP: 9-Character Tall Portrait Card Grid
     // ------------------------------------------------------------------
-    const panelX = 240;
+    const panelX = 248;
     const gridGfx = this.add.graphics();
     gridGfx.fillStyle(0x081326, 0.68);
     gridGfx.fillRoundedRect(panelX - 342, -255, 684, 442, 18);
@@ -820,34 +820,37 @@ export class HubScene extends Phaser.Scene {
     drawCardRow(hsrChars, 74, 116, 14);
 
     // ------------------------------------------------------------------
-    // RIGHT BOTTOM: Concise 1-Line Summary + Medallions + CTA Row
+    // RIGHT BOTTOM: Wrapped Summary Plaque (zero overflow onto 2P plaque!) + Medallions + Gilded CTA Row
     // ------------------------------------------------------------------
     const inspected = getRosterEntry(this.inspectedCharId);
     const infoBarGfx = this.add.graphics();
     drawChamferedRect(
       infoBarGfx,
       panelX,
-      208,
+      210,
       684,
-      30,
-      8,
-      0x0b1426,
-      0.9,
+      44,
+      9,
+      0x091224,
+      0.94,
       inspected.themeColor,
-      0.72,
-      1.4
+      0.82,
+      1.5
     );
     const infoLine = this.add
       .text(
         panelX,
-        208,
+        210,
         `${inspected.name} · ${inspected.element}｜${inspected.roleTag} — ${inspected.summary}`,
         {
           fontFamily: FONT_UI,
-          fontSize: '14px',
+          fontSize: '13px',
           fontStyle: 'bold',
           color: '#e2e8f0',
-          maxLines: 1,
+          wordWrap: { width: 656, useAdvancedWrap: true },
+          align: 'center',
+          lineSpacing: 2,
+          maxLines: 2,
         }
       )
       .setOrigin(0.5);
@@ -884,25 +887,25 @@ export class HubScene extends Phaser.Scene {
       this.bodyLayer.add([ring, inner, lbl]);
     }
 
-    const launchBtn = createFusionButton(this, panelX + 86, 264, 218, 56, '出擊戰鬥', {
-      variant: 'radiant_gold',
-      fillColor: 0xe6dcc4,
-      fillAlpha: 0.94,
-      strokeColor: 0xfef3c7,
-      textColor: '#1e293b',
+    const launchBtn = createFusionButton(this, panelX + 86, 268, 218, 54, '✦ 出擊戰鬥', {
+      variant: 'gilded_gold',
+      fillColor: 0x261a0b,
+      fillAlpha: 0.96,
+      strokeColor: 0xfacc15,
+      textColor: '#fef3c7',
       titleFont: FONT_TITLE,
-      fontSize: '22px',
+      fontSize: '21px',
       onClick: () => {
         this.launchBattle(gameState.selectedStageId);
       },
     });
 
-    const manualBtn = createFusionButton(this, panelX + 274, 264, 136, 56, '操作說明', {
-      variant: 'silver_glass',
-      fillColor: 0xdbe5f2,
-      fillAlpha: 0.9,
-      strokeColor: 0xf8fafc,
-      textColor: '#0f172a',
+    const manualBtn = createFusionButton(this, panelX + 274, 268, 136, 54, '操作說明', {
+      variant: 'steel_cyan',
+      fillColor: 0x0d1b2e,
+      fillAlpha: 0.94,
+      strokeColor: 0x5eead4,
+      textColor: '#e2f8ff',
       titleFont: FONT_TITLE,
       fontSize: '17px',
       onClick: () => {
@@ -1022,17 +1025,31 @@ export class HubScene extends Phaser.Scene {
   }
 
   private renderPrepTab(): void {
+    const headerPill = this.add.graphics();
+    drawChamferedRect(
+      headerPill,
+      0,
+      -238,
+      620,
+      36,
+      10,
+      0x071022,
+      0.88,
+      FUSION_COLORS.gold,
+      0.72,
+      1.5
+    );
     const header = this.add
-      .text(0, -238, '雙軸整備預留區 · 專屬遺物 × 雙詞條戰術印記（Phase 5 開放掉落詞條替換）', {
+      .text(0, -238, '✦ 雙界共鳴整備 · 專屬武裝與雙詞條戰術印記配置 ✦', {
         fontFamily: FONT_TITLE,
         fontSize: '15px',
         fontStyle: 'bold',
         color: FUSION_COLORS.textGold,
         stroke: '#050a16',
-        strokeThickness: 2.5,
+        strokeThickness: 3,
       })
       .setOrigin(0.5);
-    this.bodyLayer.add(header);
+    this.bodyLayer.add([headerPill, header]);
 
     const cards = [
       { id: gameState.party[0], tag: '1P 主手', cx: -292 },
@@ -1081,7 +1098,8 @@ export class HubScene extends Phaser.Scene {
         .text(c.cx - 166, -134, `${entry.element} · ${entry.weapon}｜${entry.roleTag}`, {
           fontFamily: FONT_UI,
           fontSize: '13px',
-          color: '#99f6e4',
+          fontStyle: 'bold',
+          color: entry.faction === 'HSR' ? '#fda4af' : '#99f6e4',
         })
         .setOrigin(0, 0.5);
       this.bodyLayer.add([title, subTitle]);

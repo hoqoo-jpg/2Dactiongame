@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { getScreenSpaceViewport } from '../core/DisplayScale';
 
 interface CloudWisp {
   gfx: Phaser.GameObjects.Graphics;
@@ -85,13 +86,15 @@ export class Stage1MengzhouMap {
     this.scene.scale.on('resize', this.handleResize);
   }
 
-  private handleResize = (size: Phaser.Structs.Size): void => {
-    const viewW = Math.max(1280, size.width);
-    const viewH = Math.max(720, size.height);
+  private handleResize = (_size: Phaser.Structs.Size): void => {
+    const vp = getScreenSpaceViewport(this.scene);
+    const viewW = Math.max(1280, vp.width);
+    const viewH = Math.max(720, vp.height);
 
     if (this.skyTile) {
+      this.skyTile.setPosition(vp.left - 16, vp.top);
       if (this.scene.textures.exists('stage1_sky_peaks')) {
-        this.skyTile.setSize(viewW + 32, 720).setScale(1, Math.max(1, viewH / 720));
+        this.skyTile.setSize(viewW + 32, 720).setScale(1, Math.max(1, vp.height / 720));
       } else {
         this.skyTile.setSize(viewW + 32, viewH);
       }
@@ -99,22 +102,22 @@ export class Stage1MengzhouMap {
 
     if (this.vignetteOverlay) {
       this.vignetteOverlay
-        .setPosition(size.width / 2, size.height / 2)
-        .setDisplaySize(size.width, size.height);
+        .setPosition(vp.centerX, vp.centerY)
+        .setDisplaySize(vp.width + 8, vp.height + 8);
     }
 
     if (this.duskOverlay) {
       this.duskOverlay
-        .setPosition(size.width / 2, size.height / 2)
-        .setSize(size.width + 80, size.height + 80);
+        .setPosition(vp.centerX, vp.centerY)
+        .setSize(vp.width + 80, vp.height + 80);
     }
 
     if (this.bambooLeft) {
-      this.bambooLeft.y = size.height + 14;
+      this.bambooLeft.y = vp.bottom + 14;
     }
     if (this.bambooRight) {
-      this.bambooRight.x = size.width + 18;
-      this.bambooRight.y = size.height + 14;
+      this.bambooRight.x = vp.right + 18;
+      this.bambooRight.y = vp.bottom + 14;
     }
   };
 
@@ -124,23 +127,24 @@ export class Stage1MengzhouMap {
   }
 
   private buildSkyAndSunbeams(): void {
-    const viewW = Math.max(1280, this.scene.scale.width);
-    const viewH = Math.max(720, this.scene.scale.height);
+    const vp = getScreenSpaceViewport(this.scene);
+    const viewW = Math.max(1280, vp.width);
+    const viewH = Math.max(720, vp.height);
 
     if (this.scene.textures.exists('stage1_sky_peaks')) {
       this.skyTile = this.track(
         this.scene.add
-          .tileSprite(0, 0, viewW + 32, 720, 'stage1_sky_peaks')
+          .tileSprite(vp.left - 16, vp.top, viewW + 32, 720, 'stage1_sky_peaks')
           .setOrigin(0, 0)
           .setScrollFactor(0)
-          .setScale(1, Math.max(1, viewH / 720))
+          .setScale(1, Math.max(1, vp.height / 720))
           .setDepth(-30)
       );
       this.duskTintTargets.push({ obj: this.skyTile, duskTint: 0xff9f78 });
     } else {
       this.skyTile = this.track(
         this.scene.add
-          .tileSprite(0, 0, viewW + 32, viewH, '__WHITE')
+          .tileSprite(vp.left - 16, vp.top, viewW + 32, viewH, '__WHITE')
           .setOrigin(0, 0)
           .setScrollFactor(0)
           .setTint(0x0b1d2e)
@@ -153,17 +157,17 @@ export class Stage1MengzhouMap {
       this.scene.add.graphics().setScrollFactor(0).setBlendMode(Phaser.BlendModes.ADD).setDepth(-28)
     );
     const beams = [
-      { x1: viewW * 0.62, w1: 120, x2: viewW * 0.28, w2: 260, a: 0.045 },
-      { x1: viewW * 0.78, w1: 90, x2: viewW * 0.48, w2: 210, a: 0.055 },
-      { x1: viewW * 0.92, w1: 70, x2: viewW * 0.72, w2: 180, a: 0.038 },
+      { x1: vp.left + vp.width * 0.62, w1: 120, x2: vp.left + vp.width * 0.28, w2: 260, a: 0.045 },
+      { x1: vp.left + vp.width * 0.78, w1: 90, x2: vp.left + vp.width * 0.48, w2: 210, a: 0.055 },
+      { x1: vp.left + vp.width * 0.92, w1: 70, x2: vp.left + vp.width * 0.72, w2: 180, a: 0.038 },
     ];
     for (const b of beams) {
       this.sunbeams.fillStyle(0xfef3c7, b.a);
       this.sunbeams.beginPath();
-      this.sunbeams.moveTo(b.x1 - b.w1 * 0.5, -20);
-      this.sunbeams.lineTo(b.x1 + b.w1 * 0.5, -20);
-      this.sunbeams.lineTo(b.x2 + b.w2 * 0.5, viewH * 0.85);
-      this.sunbeams.lineTo(b.x2 - b.w2 * 0.5, viewH * 0.85);
+      this.sunbeams.moveTo(b.x1 - b.w1 * 0.5, vp.top - 20);
+      this.sunbeams.lineTo(b.x1 + b.w1 * 0.5, vp.top - 20);
+      this.sunbeams.lineTo(b.x2 + b.w2 * 0.5, vp.top + vp.height * 0.85);
+      this.sunbeams.lineTo(b.x2 - b.w2 * 0.5, vp.top + vp.height * 0.85);
       this.sunbeams.closePath();
       this.sunbeams.fillPath();
     }
@@ -442,14 +446,13 @@ export class Stage1MengzhouMap {
   }
 
   private buildForegroundBamboo(): void {
-    const viewW = this.scene.scale.width;
-    const viewH = this.scene.scale.height;
+    const vp = getScreenSpaceViewport(this.scene);
 
     const useSakura = this.scene.textures.exists('stage1_fg_sakura_left');
     if (useSakura) {
       this.bambooLeft = this.track(
         this.scene.add
-          .image(-16, viewH + 14, 'stage1_fg_sakura_left')
+          .image(vp.left - 16, vp.bottom + 14, 'stage1_fg_sakura_left')
           .setOrigin(0, 1)
           .setScrollFactor(0)
           .setScale(0.76)
@@ -458,7 +461,7 @@ export class Stage1MengzhouMap {
       );
       this.bambooRight = this.track(
         this.scene.add
-          .image(viewW + 16, viewH + 14, 'stage1_fg_sakura_left')
+          .image(vp.right + 16, vp.bottom + 14, 'stage1_fg_sakura_left')
           .setOrigin(1, 1)
           .setFlipX(true)
           .setScrollFactor(0)
@@ -472,7 +475,7 @@ export class Stage1MengzhouMap {
     if (this.scene.textures.exists('stage1_fg_bamboo_left')) {
       this.bambooLeft = this.track(
         this.scene.add
-          .image(-18, viewH + 14, 'stage1_fg_bamboo_left')
+          .image(vp.left - 18, vp.bottom + 14, 'stage1_fg_bamboo_left')
           .setOrigin(0, 1)
           .setScrollFactor(0)
           .setScale(0.95)
@@ -484,7 +487,7 @@ export class Stage1MengzhouMap {
     if (this.scene.textures.exists('stage1_fg_bamboo_right')) {
       this.bambooRight = this.track(
         this.scene.add
-          .image(viewW + 18, viewH + 14, 'stage1_fg_bamboo_right')
+          .image(vp.right + 18, vp.bottom + 14, 'stage1_fg_bamboo_right')
           .setOrigin(1, 1)
           .setScrollFactor(0)
           .setScale(0.95)
@@ -529,22 +532,21 @@ export class Stage1MengzhouMap {
       }
     }
 
+    const vp = getScreenSpaceViewport(this.scene);
     if (this.scene.textures.exists(vigKey)) {
       this.vignetteOverlay = this.track(
         this.scene.add
-          .image(viewW / 2, viewH / 2, vigKey)
-          .setDisplaySize(viewW, viewH)
+          .image(vp.centerX, vp.centerY, vigKey)
+          .setDisplaySize(vp.width + 8, vp.height + 8)
           .setScrollFactor(0)
           .setDepth(38)
       );
     }
 
     // Drifting golden, jade, and pale-pink sakura petals/motes
-    const moteSpanW = Math.max(1280, viewW);
-    const moteSpanH = Math.max(720, viewH);
     for (let i = 0; i < 24; i++) {
-      const bx = Phaser.Math.Between(0, moteSpanW);
-      const by = Phaser.Math.Between(40, moteSpanH - 40);
+      const bx = Phaser.Math.Between(Math.round(vp.left), Math.round(vp.right));
+      const by = Phaser.Math.Between(Math.round(vp.top + 30), Math.round(vp.bottom - 30));
       const isSakura = i % 3 === 0;
       const isGold = i % 3 === 1;
       const baseAlpha = isSakura
@@ -593,11 +595,10 @@ export class Stage1MengzhouMap {
     }
 
     if (!this.duskOverlay) {
-      const w = this.scene.scale.width;
-      const h = this.scene.scale.height;
+      const vp = getScreenSpaceViewport(this.scene);
       this.duskOverlay = this.track(
         this.scene.add
-          .rectangle(w / 2, h / 2, w + 80, h + 80, 0xb4361a, 1)
+          .rectangle(vp.centerX, vp.centerY, vp.width + 80, vp.height + 80, 0xb4361a, 1)
           .setScrollFactor(0)
           .setAlpha(0)
           .setDepth(-16.5)
@@ -648,12 +649,11 @@ export class Stage1MengzhouMap {
   ): void {
     const dt = delta / 1000;
     const cam = this.scene.cameras.main;
-    const viewW = this.scene.scale.width;
-    const viewH = this.scene.scale.height;
+    const vp = getScreenSpaceViewport(this.scene);
 
     // 1. Scroll distant seamless mountain sky
     if (this.skyTile) {
-      this.skyTile.tilePositionX = cam.scrollX * 0.08;
+      this.skyTile.tilePositionX = Math.max(0, cam.worldView.x) * 0.08;
     }
 
     // 2. Rotate & bob celestial armillary sphere + shimmer sunbeams
@@ -728,15 +728,19 @@ export class Stage1MengzhouMap {
       .setAlpha(bounceAlpha);
 
     // 7. Gentle foreground bamboo parallax drift & wind sway
-    const scrollNorm = Phaser.Math.Clamp(cam.scrollX / Math.max(1, this.worldWidth - viewW), 0, 1);
+    const scrollNorm = Phaser.Math.Clamp(
+      cam.worldView.x / Math.max(1, this.worldWidth - vp.width),
+      0,
+      1
+    );
     if (this.bambooLeft) {
-      this.bambooLeft.x = -18 - scrollNorm * 36;
-      this.bambooLeft.y = viewH + 14;
+      this.bambooLeft.x = vp.left - 18 - scrollNorm * 36;
+      this.bambooLeft.y = vp.bottom + 14;
       this.bambooLeft.rotation = Math.sin(now * 0.0014) * 0.022;
     }
     if (this.bambooRight) {
-      this.bambooRight.x = viewW + 18 + (1 - scrollNorm) * 36;
-      this.bambooRight.y = viewH + 14;
+      this.bambooRight.x = vp.right + 18 + (1 - scrollNorm) * 36;
+      this.bambooRight.y = vp.bottom + 14;
       this.bambooRight.rotation = Math.sin(now * 0.0016 + 1.4) * 0.024;
     }
 
@@ -744,15 +748,15 @@ export class Stage1MengzhouMap {
     for (const m of this.motes) {
       m.baseX += m.driftX * dt;
       m.baseY += m.driftY * dt;
-      if (m.baseY < 10 && m.driftY < 0) {
-        m.baseY = viewH - 20;
-        m.baseX = Phaser.Math.Between(0, viewW);
-      } else if (m.baseY > viewH + 12 && m.driftY > 0) {
-        m.baseY = -10;
-        m.baseX = Phaser.Math.Between(0, viewW);
+      if (m.baseY < vp.top + 10 && m.driftY < 0) {
+        m.baseY = vp.bottom - 20;
+        m.baseX = Phaser.Math.Between(Math.round(vp.left), Math.round(vp.right));
+      } else if (m.baseY > vp.bottom + 12 && m.driftY > 0) {
+        m.baseY = vp.top - 10;
+        m.baseX = Phaser.Math.Between(Math.round(vp.left), Math.round(vp.right));
       }
-      if (m.baseX < -10) m.baseX = viewW + 10;
-      if (m.baseX > viewW + 10) m.baseX = -10;
+      if (m.baseX < vp.left - 10) m.baseX = vp.right + 10;
+      if (m.baseX > vp.right + 10) m.baseX = vp.left - 10;
       m.dot.setPosition(
         m.baseX + Math.sin(now * 0.002 + m.phase) * 6,
         m.baseY
