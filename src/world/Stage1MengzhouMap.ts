@@ -498,8 +498,6 @@ export class Stage1MengzhouMap {
   }
 
   private buildAtmosphereAndVignette(): void {
-    const viewW = this.scene.scale.width;
-    const viewH = this.scene.scale.height;
 
     // Pre-baked vignette CanvasTexture (zero runtime gradient cost)
     const vigKey = 'stage1_vignette_tex';
