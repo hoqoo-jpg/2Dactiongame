@@ -34,6 +34,7 @@ import { Stage1Interactables } from '../world/Stage1Interactables';
 import { RouteGate } from '../world/RouteGate';
 import { normalizeLoadedVfxTextures } from '../fx/VfxAlphaNormalizer';
 import { BATTLE_POSTFX_KEY, BattlePostFXPipeline } from '../fx/BattlePostFXPipeline';
+import { SlashRibbonSystem } from '../fx/SlashRibbonSystem';
 import rawCharactersData from '../data/characters.json';
 
 const charactersData = rawCharactersData as unknown as CharactersRegistry;
@@ -67,6 +68,8 @@ export class BattleScene extends Phaser.Scene {
   private bossIntro: BossIntroCinematic | null = null;
   private battlePostFx: BattlePostFXPipeline | null = null;
   private outgoingAssistSprite: Phaser.GameObjects.Sprite | null = null;
+  private slashRibbon: SlashRibbonSystem | null = null;
+  private runBobPhase = 0;
 
   private controllers!: Record<CharacterId, CharacterController>;
   private charContext!: CharacterContext;
@@ -417,6 +420,8 @@ export class BattleScene extends Phaser.Scene {
 
     this.battleStartTimeMs = this.time.now;
     this.impactVfx = new ImpactVfxSystem(this);
+    this.slashRibbon = new SlashRibbonSystem(this);
+    this.runBobPhase = 0;
 
     this.waveManager = new WaveManager(this, this.GROUND_Y, {
       onStrikePlayer: (payload) => this.onEnemyStrike(payload),
@@ -633,6 +638,8 @@ export class BattleScene extends Phaser.Scene {
         this.destroyCinematicLetterbox();
         this.bossIntro?.destroy();
         this.bossIntro = null;
+        this.slashRibbon?.destroy();
+        this.slashRibbon = null;
         this.impactVfx?.destroy();
         this.stageMap?.destroy();
         this.stageMap = null;
@@ -1020,8 +1027,23 @@ export class BattleScene extends Phaser.Scene {
       }
     }
 
-    this.playerSprite.setPosition(this.playerBody.center.x, this.playerBody.bottom);
+    // P2: Grounded 60/120fps run-gait micro-bob so 4/6-frame run cycles feel weightful instead of sliding
+    let runBobY = 0;
+    const curAnimKey = this.playerSprite.anims.currentAnim?.key ?? '';
+    if (onFloor && !this.isAttacking && !this.isDashing && curAnimKey.endsWith('_run')) {
+      const prevPhase = this.runBobPhase;
+      this.runBobPhase += delta * 0.021;
+      runBobY = -Math.abs(Math.sin(this.runBobPhase)) * 3.2;
+      if (Math.floor(prevPhase / Math.PI) !== Math.floor(this.runBobPhase / Math.PI)) {
+        this.spawnGroundDust(this.playerBody.center.x - this.facing * 10, this.playerBody.bottom, 2, 18);
+      }
+    } else {
+      this.runBobPhase = 0;
+    }
 
+    this.playerSprite.setPosition(this.playerBody.center.x, this.playerBody.bottom + runBobY);
+
+    this.slashRibbon?.update(delta);
     this.activeController.update(this.charContext, now, delta, onFloor);
     this.projectileSystem.update(
       delta,
@@ -2252,20 +2274,74 @@ export class BattleScene extends Phaser.Scene {
     this.playerSprite.off(Phaser.Animations.Events.ANIMATION_COMPLETE);
     this.playerSprite.setScale(this.BASE_SCALE);
 
+    const isCombatSwing =
+      key === 'attack' ||
+      key === 'atk1' ||
+      key === 'atk2' ||
+      key === 'atk3' ||
+      key === 'atk4' ||
+      key === 'skill1' ||
+      key === 'skill2';
+    const isHeavySwing = key === 'atk4' || key === 'skill1' || key === 'skill2';
+    let prevTexKey = this.playerSprite.texture.key;
+    let prevFrameName: string | number = this.playerSprite.frame?.name ?? 0;
+
     const fired = new Set<number>();
-    if (frameHooks) {
-      this.playerSprite.on(
-        Phaser.Animations.Events.ANIMATION_UPDATE,
-        (anim: Phaser.Animations.Animation, frame: Phaser.Animations.AnimationFrame) => {
-          if (anim.key !== resolved && anim.key !== expectedBase && anim.key !== expectedAlt) return;
-          const idx = anim.frames.indexOf(frame);
-          if (idx >= 0 && frameHooks[idx] && !fired.has(idx)) {
-            fired.add(idx);
-            frameHooks[idx]();
-          }
+    let ribbonFired = false;
+    this.playerSprite.on(
+      Phaser.Animations.Events.ANIMATION_UPDATE,
+      (anim: Phaser.Animations.Animation, frame: Phaser.Animations.AnimationFrame) => {
+        if (anim.key !== resolved && anim.key !== expectedBase && anim.key !== expectedAlt) return;
+        const idx = anim.frames.indexOf(frame);
+
+        // P2-A: Cross-frame smear ghost interpolation across key-pose jumps
+        if (isCombatSwing && (idx === 1 || idx === 2)) {
+          const sparkCols = this.activeController.getHitSparkColors();
+          this.slashRibbon?.spawnCrossFrameSmear(
+            this.playerSprite,
+            prevTexKey,
+            prevFrameName,
+            this.facing,
+            this.FEET_ORIGIN_Y,
+            sparkCols.secondary,
+            isHeavySwing ? 'heavy' : 'light'
+          );
+        } else if (key === 'run' && (idx === 1 || idx === 3 || idx === 4)) {
+          this.slashRibbon?.spawnCrossFrameSmear(
+            this.playerSprite,
+            prevTexKey,
+            prevFrameName,
+            this.facing,
+            this.FEET_ORIGIN_Y,
+            0xffffff,
+            'run'
+          );
         }
-      );
-    }
+
+        // P2-B: Procedural sweeping polygon slash ribbon bridging anticipation -> impact pose
+        if (isCombatSwing && idx === 1 && !ribbonFired) {
+          ribbonFired = true;
+          const sparkCols = this.activeController.getHitSparkColors();
+          this.slashRibbon?.playPresetForAnim(
+            key,
+            this.playerX,
+            this.playerCenterY,
+            this.facing,
+            sparkCols.secondary,
+            sparkCols.primary,
+            this.activeHeroForm === 'alt'
+          );
+        }
+
+        prevTexKey = frame.textureKey;
+        prevFrameName = frame.textureFrame;
+
+        if (frameHooks && idx >= 0 && frameHooks[idx] && !fired.has(idx)) {
+          fired.add(idx);
+          frameHooks[idx]();
+        }
+      }
+    );
 
     if (onComplete) {
       this.playerSprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {

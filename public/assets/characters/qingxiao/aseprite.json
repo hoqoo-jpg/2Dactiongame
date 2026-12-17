@@ -108,7 +108,7 @@
         "w": 384,
         "h": 256
       },
-      "duration": 105
+      "duration": 76
     },
     {
       "filename": "5",
@@ -130,7 +130,7 @@
         "w": 384,
         "h": 256
       },
-      "duration": 105
+      "duration": 76
     },
     {
       "filename": "6",
@@ -152,7 +152,7 @@
         "w": 384,
         "h": 256
       },
-      "duration": 105
+      "duration": 76
     },
     {
       "filename": "7",
@@ -174,7 +174,7 @@
         "w": 384,
         "h": 256
       },
-      "duration": 105
+      "duration": 76
     },
     {
       "filename": "8",
@@ -196,7 +196,7 @@
         "w": 384,
         "h": 256
       },
-      "duration": 83
+      "duration": 76
     },
     {
       "filename": "9",
@@ -218,7 +218,7 @@
         "w": 384,
         "h": 256
       },
-      "duration": 83
+      "duration": 76
     },
     {
       "filename": "10",
@@ -1209,7 +1209,7 @@
       {
         "name": "run",
         "from": 4,
-        "to": 7,
+        "to": 9,
         "direction": "forward"
       },
       {
