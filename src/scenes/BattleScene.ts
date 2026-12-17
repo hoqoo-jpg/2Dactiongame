@@ -2362,6 +2362,7 @@ export class BattleScene extends Phaser.Scene {
       key === 'dash'
     ) {
       this.tweens.killTweensOf(this.playerSprite);
+      this.playerSprite.setAlpha(1);
       const sx = key === 'dash' ? 1.12 : 1.07;
       const sy = key === 'dash' ? 0.9 : 0.94;
       this.playerSprite.setScale(this.BASE_SCALE * sx, this.BASE_SCALE * sy);
