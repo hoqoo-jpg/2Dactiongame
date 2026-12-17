@@ -1999,33 +1999,6 @@ export class HuohuaController implements CharacterController {
     }
   }
 
-  private spawnPopTag(
-    ctx: CharacterContext,
-    x: number,
-    y: number,
-    text: string,
-    color: string
-  ): void {
-    const tag = ctx.scene.add
-      .text(x, y, text, {
-        fontFamily: FONT_UI,
-        fontSize: '16px',
-        fontStyle: 'bold',
-        color,
-        stroke: '#18181b',
-        strokeThickness: 4,
-      })
-      .setOrigin(0.5)
-      .setDepth(28);
-    ctx.scene.tweens.add({
-      targets: tag,
-      y: y - 48,
-      alpha: 0,
-      duration: 650,
-      ease: 'Cubic.easeOut',
-      onComplete: () => tag.destroy(),
-    });
-  }
 
   private spawnBlockedBubble(ctx: CharacterContext, x: number, y: number): void {
     const bubble = ctx.scene.add
