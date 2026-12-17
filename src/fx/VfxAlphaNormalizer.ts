@@ -14,7 +14,7 @@ const HUOHUA_VFX_RULES: readonly VfxNormalizeRule[] = [
   { key: 'vfx_huohua_projectile', mode: 'solid_prop' },
   { key: 'vfx_huohua_clap_wave', mode: 'luminous_fx' },
   { key: 'vfx_huohua_firework_blast', mode: 'luminous_fx' },
-  { key: 'vfx_huohua_giant_firework', mode: 'luminous_fx', borderFeatherPx: 18 },
+  { key: 'vfx_huohua_giant_firework', mode: 'luminous_fx', borderFeatherPx: 16 },
   { key: 'vfx_huohua_slash', mode: 'luminous_fx' },
   { key: 'vfx_huohua_stream_ring', mode: 'luminous_fx', borderFeatherPx: 10 },
 ];
@@ -51,14 +51,14 @@ function matteSolidProp(data: Uint8ClampedArray, w: number, h: number): void {
   const queue = new Int32Array(total);
   let head = 0;
   let tail = 0;
-  const BG_HARD_MAX = 10;
+  const BODY_THRESH = 100;
 
   const tryPush = (x: number, y: number) => {
     const p = y * w + x;
     if (exterior[p]) return;
     const idx = p * 4;
     const maxC = Math.max(data[idx], data[idx + 1], data[idx + 2]);
-    if (maxC <= BG_HARD_MAX) {
+    if (maxC < BODY_THRESH) {
       exterior[p] = 1;
       queue[tail++] = p;
     }
@@ -83,52 +83,25 @@ function matteSolidProp(data: Uint8ClampedArray, w: number, h: number): void {
     if (y < h - 1) tryPush(x, y + 1);
   }
 
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const p = y * w + x;
-      const idx = p * 4;
-      if (exterior[p]) {
-        const maxC = Math.max(data[idx], data[idx + 1], data[idx + 2]);
-        if (maxC <= 12) {
-          data[idx] = 0;
-          data[idx + 1] = 0;
-          data[idx + 2] = 0;
-          data[idx + 3] = 0;
-        } else {
-          const a = smoothstep(12, BG_HARD_MAX + 6, maxC) * 0.65;
-          const invA = a > 0.02 ? 1 / a : 0;
-          data[idx] = Math.min(255, Math.round(data[idx] * invA));
-          data[idx + 1] = Math.min(255, Math.round(data[idx + 1] * invA));
-          data[idx + 2] = Math.min(255, Math.round(data[idx + 2] * invA));
-          data[idx + 3] = Math.round(a * 255);
-        }
-        continue;
-      }
-
-      let touchesExterior = false;
-      for (let dy = -1; dy <= 1 && !touchesExterior; dy++) {
-        const ny = y + dy;
-        if (ny < 0 || ny >= h) continue;
-        for (let dx = -1; dx <= 1; dx++) {
-          const nx = x + dx;
-          if (nx >= 0 && nx < w && exterior[ny * w + nx]) {
-            touchesExterior = true;
-            break;
-          }
-        }
-      }
-
-      if (touchesExterior) {
-        const maxC = Math.max(data[idx], data[idx + 1], data[idx + 2]);
-        if (maxC < 96) {
-          const a = Math.max(0.25, smoothstep(16, 96, maxC));
-          const boost = Math.min(1.85, 1 / a);
-          data[idx] = Math.min(255, Math.round(data[idx] * boost));
-          data[idx + 1] = Math.min(255, Math.round(data[idx + 1] * boost));
-          data[idx + 2] = Math.min(255, Math.round(data[idx + 2] * boost));
-          data[idx + 3] = Math.round(a * 255);
-        }
-      }
+  for (let i = 0; i < total; i++) {
+    if (!exterior[i]) continue;
+    const idx = i * 4;
+    const r = data[idx];
+    const g = data[idx + 1];
+    const b = data[idx + 2];
+    const maxC = Math.max(r, g, b);
+    if (maxC <= 16) {
+      data[idx] = 0;
+      data[idx + 1] = 0;
+      data[idx + 2] = 0;
+      data[idx + 3] = 0;
+    } else {
+      const scale = 255 / maxC;
+      const a = Math.pow(smoothstep(16, BODY_THRESH + 25, maxC), 0.85);
+      data[idx] = Math.min(255, Math.round(r * scale));
+      data[idx + 1] = Math.min(255, Math.round(g * scale));
+      data[idx + 2] = Math.min(255, Math.round(b * scale));
+      data[idx + 3] = Math.round(a * 255);
     }
   }
 }
@@ -162,7 +135,7 @@ function matteLuminousFx(
       const b = data[idx + 2];
       const maxC = Math.max(r, g, b);
 
-      if (maxC <= 10 || feather <= 0.001) {
+      if (maxC <= 14 || feather <= 0.001) {
         data[idx] = 0;
         data[idx + 1] = 0;
         data[idx + 2] = 0;
@@ -170,13 +143,12 @@ function matteLuminousFx(
         continue;
       }
 
-      const minC = Math.min(r, g, b);
-      const eff = maxC + (maxC - minC) * 0.45;
-      const rawAlpha = smoothstep(10, 58, eff) * feather;
-      const unpremult = rawAlpha < 0.95 ? Math.min(2.2, 1 / Math.max(0.22, rawAlpha)) : 1;
-      data[idx] = Math.min(255, Math.round(r * unpremult));
-      data[idx + 1] = Math.min(255, Math.round(g * unpremult));
-      data[idx + 2] = Math.min(255, Math.round(b * unpremult));
+      // Full black-unmultiplication: eliminates 100% of dark/charcoal soot around glowing strokes
+      const scale = 255 / maxC;
+      const rawAlpha = Math.pow(smoothstep(14, 185, maxC), 0.78) * feather;
+      data[idx] = Math.min(255, Math.round(r * scale));
+      data[idx + 1] = Math.min(255, Math.round(g * scale));
+      data[idx + 2] = Math.min(255, Math.round(b * scale));
       data[idx + 3] = Math.round(rawAlpha * 255);
     }
   }
