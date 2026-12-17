@@ -340,7 +340,10 @@ export class BattleScene extends Phaser.Scene {
       }
       this.cameras.main.resetPostPipeline();
       this.cameras.main.setPostPipeline(BattlePostFXPipeline);
-      const activePipe = this.cameras.main.getPostPipeline(BattlePostFXPipeline) as BattlePostFXPipeline | BattlePostFXPipeline[] | undefined;
+      const activePipe = this.cameras.main.getPostPipeline(BattlePostFXPipeline) as
+        | BattlePostFXPipeline
+        | BattlePostFXPipeline[]
+        | undefined;
       this.battlePostFx = Array.isArray(activePipe)
         ? (activePipe[0] ?? null)
         : (activePipe ?? null);
@@ -1909,7 +1912,7 @@ export class BattleScene extends Phaser.Scene {
     const vfx = this.add
       .sprite(x, y, texKey, 0)
       .setDepth(opts?.depth ?? 16)
-      .setBlendMode(opts?.blendMode ?? Phaser.BlendModes.ADD)
+      .setBlendMode(opts?.blendMode ?? Phaser.BlendModes.NORMAL)
       .setFlipX(opts?.flipX ?? false)
       .setScale(opts?.scale ?? 1)
       .setAngle(opts?.angleDeg ?? 0);

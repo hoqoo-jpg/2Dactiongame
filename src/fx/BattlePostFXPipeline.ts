@@ -20,7 +20,7 @@ varying vec2 outTexCoord;
 
 vec3 extractBright(vec3 c) {
   float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  float knee = smoothstep(0.66, 0.96, lum);
+  float knee = smoothstep(0.91, 0.995, lum);
   return c * knee;
 }
 
@@ -95,7 +95,7 @@ void main() {
 export const BATTLE_POSTFX_KEY = 'BattlePostFXPipeline';
 
 export class BattlePostFXPipeline extends Phaser.Renderer.WebGL.Pipelines.PostFXPipeline {
-  private baseBloom = 0.42;
+  private baseBloom = 0.16;
   private bloomBoost = 0;
   private bloomDecayPerSec = 1.8;
 

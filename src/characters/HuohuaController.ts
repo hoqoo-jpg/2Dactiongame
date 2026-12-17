@@ -1450,6 +1450,7 @@ export class HuohuaController implements CharacterController {
       flipX: ctx.facing < 0,
       angleDeg: ctx.facing * angleDeg,
       depth: 16,
+      blendMode: Phaser.BlendModes.NORMAL,
     });
   }
 
@@ -1466,6 +1467,7 @@ export class HuohuaController implements CharacterController {
       scale: s,
       angleDeg: Phaser.Math.Between(-25, 25),
       depth: 17,
+      blendMode: Phaser.BlendModes.NORMAL,
     });
   }
 
@@ -1581,7 +1583,7 @@ export class HuohuaController implements CharacterController {
 
     const ring = ctx.scene.add
       .image(0, 0, 'vfx_huohua_stream_ring')
-      .setBlendMode(Phaser.BlendModes.ADD);
+      .setBlendMode(Phaser.BlendModes.NORMAL);
     container.add(ring);
 
     ctx.scene.tweens.add({

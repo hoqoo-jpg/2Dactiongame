@@ -33,19 +33,19 @@ def black_bg_to_rgba(img: Image.Image, solid_prop: bool = False) -> Image.Image:
         q: deque[tuple[int, int]] = deque()
         for x in range(w):
             for y in (0, h - 1):
-                if max(src[x, y]) <= 34 and not visited[y * w + x]:
+                if max(src[x, y]) <= 10 and not visited[y * w + x]:
                     visited[y * w + x] = 1
                     q.append((x, y))
         for y in range(1, h - 1):
             for x in (0, w - 1):
-                if max(src[x, y]) <= 34 and not visited[y * w + x]:
+                if max(src[x, y]) <= 10 and not visited[y * w + x]:
                     visited[y * w + x] = 1
                     q.append((x, y))
         while q:
             cx, cy = q.popleft()
             for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
                 if 0 <= nx < w and 0 <= ny < h and not visited[ny * w + nx]:
-                    if max(src[nx, ny]) <= 34:
+                    if max(src[nx, ny]) <= 10:
                         visited[ny * w + nx] = 1
                         q.append((nx, ny))
         for y in range(h):
@@ -67,7 +67,8 @@ def black_bg_to_rgba(img: Image.Image, solid_prop: bool = False) -> Image.Image:
             mc = max(r, g, b)
             if mc <= 12:
                 continue
-            t = max(0.0, min(1.0, (mc - 10.0) / 165.0))
+            eff = mc + (mc - min(r, g, b)) * 0.45
+            t = max(0.0, min(1.0, (eff - 10.0) / 48.0))
             a = t * t * (3.0 - 2.0 * t)
             boost = min(2.4, 1.0 / max(0.18, a))
             dst[x, y] = (

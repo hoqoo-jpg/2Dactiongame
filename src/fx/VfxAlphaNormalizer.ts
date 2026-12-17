@@ -51,7 +51,7 @@ function matteSolidProp(data: Uint8ClampedArray, w: number, h: number): void {
   const queue = new Int32Array(total);
   let head = 0;
   let tail = 0;
-  const BG_HARD_MAX = 34;
+  const BG_HARD_MAX = 10;
 
   const tryPush = (x: number, y: number) => {
     const p = y * w + x;
@@ -170,8 +170,10 @@ function matteLuminousFx(
         continue;
       }
 
-      const rawAlpha = smoothstep(10, 175, maxC) * feather;
-      const unpremult = Math.min(2.4, 1 / Math.max(0.18, rawAlpha));
+      const minC = Math.min(r, g, b);
+      const eff = maxC + (maxC - minC) * 0.45;
+      const rawAlpha = smoothstep(10, 58, eff) * feather;
+      const unpremult = rawAlpha < 0.95 ? Math.min(2.2, 1 / Math.max(0.22, rawAlpha)) : 1;
       data[idx] = Math.min(255, Math.round(r * unpremult));
       data[idx + 1] = Math.min(255, Math.round(g * unpremult));
       data[idx + 2] = Math.min(255, Math.round(b * unpremult));
