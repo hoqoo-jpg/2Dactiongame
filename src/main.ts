@@ -41,28 +41,6 @@ const config: Phaser.Types.Core.GameConfig = {
   scene: [PreloadScene, TitleScene, HubScene, BattleScene, HUDScene, ResultScene],
 };
 
-const game = new Phaser.Game(config);
-
-const handleOrientation = () => {
-  const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
-  const isPortrait = window.innerHeight > window.innerWidth;
-  if (isCoarsePointer && isPortrait) {
-    for (const s of game.scene.getScenes(true)) {
-      if (!s.scene.isPaused()) {
-        s.scene.pause();
-      }
-    }
-    game.sound.pauseAll();
-  } else {
-    for (const s of game.scene.getScenes(false)) {
-      if (s.scene.isPaused()) {
-        s.scene.resume();
-      }
-    }
-    game.sound.resumeAll();
-  }
-};
-
 const isStandalonePwa =
   window.matchMedia('(display-mode: standalone)').matches ||
   window.matchMedia('(display-mode: fullscreen)').matches ||
@@ -71,27 +49,93 @@ if (isStandalonePwa) {
   document.body.classList.add('is-standalone');
 }
 
-const appEl = document.getElementById('app');
-let viewportTimers: number[] = [];
+const isMobileTouchDevice = (): boolean =>
+  window.matchMedia('(pointer: coarse)').matches ||
+  /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
-const applyViewportSync = () => {
-  window.scrollTo(0, 0);
+/**
+ * Reads the TRUE visible iOS / mobile viewport via `visualViewport` (never `Math.max(..., clientHeight)`,
+ * which clings to the old 850px+ portrait height on iOS Safari after rotating into landscape).
+ */
+const getVisibleViewport = (): { w: number; h: number } => {
+  const vv = window.visualViewport;
+  const rawW = vv && vv.width > 0 ? vv.width : window.innerWidth || document.documentElement.clientWidth || 1280;
+  const rawH = vv && vv.height > 0 ? vv.height : window.innerHeight || document.documentElement.clientHeight || 720;
+  return {
+    w: Math.max(1, Math.round(rawW)),
+    h: Math.max(1, Math.round(rawH)),
+  };
+};
+
+const appEl = document.getElementById('app');
+let game: Phaser.Game | null = null;
+let viewportTimers: number[] = [];
+let lastLandscapeW = 0;
+let lastLandscapeH = 0;
+
+const ensureGameBooted = (landscapeW: number, landscapeH: number): void => {
+  if (game) return;
   if (appEl) {
-    // In iOS standalone PWA mode, the first portrait->landscape rotation can
-    // leave `position: fixed; inset: 0` stuck at a stale height with a bottom gap.
-    // Explicitly locking #app to the current viewport pixels forces WebKit to reflow flush.
-    const w = Math.max(window.innerWidth, document.documentElement.clientWidth);
-    const h = Math.max(window.innerHeight, document.documentElement.clientHeight);
+    appEl.style.width = `${landscapeW}px`;
+    appEl.style.height = `${landscapeH}px`;
+  }
+  game = new Phaser.Game(config);
+};
+
+const applyViewportSync = (): void => {
+  window.scrollTo(0, 0);
+  if (window.visualViewport && appEl) {
+    appEl.style.transform = `translate3d(${Math.round(window.visualViewport.offsetLeft)}px, ${Math.round(window.visualViewport.offsetTop)}px, 0)`;
+  }
+
+  const { w, h } = getVisibleViewport();
+  const mobile = isMobileTouchDevice();
+  const isPortrait = mobile && h > w;
+
+  document.body.classList.toggle('is-mobile-portrait', isPortrait);
+
+  if (isPortrait) {
+    // Pause active gameplay & audio while portrait overlay is shown; NEVER resize WebGL canvas into a vertical skyscraper!
+    if (game) {
+      for (const s of game.scene.getScenes(true)) {
+        if (!s.scene.isPaused()) {
+          s.scene.pause();
+        }
+      }
+      game.sound.pauseAll();
+    }
+    return;
+  }
+
+  // Landscape (or desktop): lock #app to true visible viewport and boot/refresh Phaser cleanly
+  if (appEl) {
     appEl.style.width = `${w}px`;
     appEl.style.height = `${h}px`;
   }
-  handleOrientation();
+
+  if (!game) {
+    lastLandscapeW = w;
+    lastLandscapeH = h;
+    ensureGameBooted(w, h);
+    return;
+  }
+
+  for (const s of game.scene.getScenes(false)) {
+    if (s.scene.isPaused()) {
+      s.scene.resume();
+    }
+  }
+  game.sound.resumeAll();
+
+  if (Math.abs(w - lastLandscapeW) >= 1 || Math.abs(h - lastLandscapeH) >= 1) {
+    lastLandscapeW = w;
+    lastLandscapeH = h;
+  }
   game.scale.refresh();
 };
 
-// iOS Safari / Home Screen PWA fires orientationchange before layout & safe-area
-// settle (initial portrait->landscape rotation can take up to ~900ms).
-const syncViewport = () => {
+// iOS Safari / Home Screen PWA animates address bar & safe-area over ~800ms after portrait->landscape rotation
+const syncViewport = (): void => {
   for (const id of viewportTimers) {
     window.clearTimeout(id);
   }
@@ -99,7 +143,7 @@ const syncViewport = () => {
 
   applyViewportSync();
   window.requestAnimationFrame(applyViewportSync);
-  for (const delayMs of [120, 320, 650, 1000]) {
+  for (const delayMs of [80, 200, 420, 720, 1100]) {
     viewportTimers.push(window.setTimeout(applyViewportSync, delayMs));
   }
 };
@@ -112,22 +156,28 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) syncViewport();
 });
 window.visualViewport?.addEventListener('resize', syncViewport);
-// Self-heal if iOS finishes its standalone rotation animation after the timers.
+window.visualViewport?.addEventListener('scroll', applyViewportSync);
+
 window.addEventListener(
   'pointerdown',
   () => {
-    if (!appEl) return;
+    const { w, h } = getVisibleViewport();
+    if (isMobileTouchDevice() && h > w) return;
+    if (!game) {
+      applyViewportSync();
+      return;
+    }
     const canvas = game.canvas;
-    const targetH = Math.max(window.innerHeight, document.documentElement.clientHeight);
-    const targetW = Math.max(window.innerWidth, document.documentElement.clientWidth);
     if (
-      Math.abs(appEl.clientHeight - targetH) > 2 ||
-      Math.abs(appEl.clientWidth - targetW) > 2 ||
-      (canvas && Math.abs(canvas.clientHeight - targetH) > 2)
+      !appEl ||
+      Math.abs(appEl.clientHeight - h) > 2 ||
+      Math.abs(appEl.clientWidth - w) > 2 ||
+      (canvas && (Math.abs(canvas.clientHeight - h) > 2 || Math.abs(canvas.clientWidth - w) > 2))
     ) {
       applyViewportSync();
     }
   },
   { passive: true }
 );
+
 syncViewport();

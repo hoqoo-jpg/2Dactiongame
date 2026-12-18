@@ -302,26 +302,35 @@ def make_stand(clean: Image.Image, size: int = 384) -> Image.Image:
     return canvas
 
 
-def make_bust(clean: Image.Image, size: int = 256) -> Image.Image:
+def make_bust(clean: Image.Image, size: int = 512) -> Image.Image:
     x0, y0, x1, y1 = alpha_bbox(clean)
-    bw = x1 - x0
     bh = y1 - y0
-    cut_y1 = min(y1, y0 + max(int(bh * 0.56), int(bw * 0.62)))
-    upper_raw = clean.crop((x0, y0, x1, cut_y1))
-    ux0, uy0, ux1, uy1 = alpha_bbox(upper_raw)
-    tight = upper_raw.crop((ux0, uy0, ux1, uy1))
-    tw, th = tight.size
-    max_w = size - 16
-    max_h = size - 16
-    scale = min(max_w / tw, max_h / th)
-    nw = max(1, int(round(tw * scale)))
-    nh = max(1, int(round(th * scale)))
-    resized = tight.resize((nw, nh), Image.Resampling.LANCZOS)
-    canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    px = (size - nw) // 2
-    py = (size - nh) // 2
-    canvas.paste(resized, (px, max(4, py)), resized)
-    return canvas
+    # Focus tightly on head + shoulders (upper 50% height) centered on facial skin median X,
+    # preventing wide outstretched weapons/ribbons from shrinking the face!
+    head_y1 = min(y1, y0 + int(bh * 0.40))
+    pix = clean.load()
+    skin_xs: list[int] = []
+    for yy in range(y0, head_y1):
+        for xx in range(x0, x1):
+            r, g, b, a = pix[xx, yy]
+            if a > 120 and r > 185 and g > 145 and (r - b) >= 12 and (r - g) >= 8:
+                skin_xs.append(xx)
+    if len(skin_xs) > 50:
+        skin_xs.sort()
+        face_cx = skin_xs[len(skin_xs) // 2]
+    else:
+        face_cx = (x0 + x1) // 2
+
+    crop_side = int(bh * 0.50)
+    cy_top = max(0, y0 - int(bh * 0.025))
+    cy_bot = min(clean.height, cy_top + crop_side)
+    cx_left = max(0, face_cx - crop_side // 2)
+    cx_right = min(clean.width, cx_left + crop_side)
+    if cx_right - cx_left < crop_side:
+        cx_left = max(0, cx_right - crop_side)
+
+    close_crop = clean.crop((cx_left, cy_top, cx_right, cy_bot))
+    return close_crop.resize((size, size), Image.Resampling.LANCZOS)
 
 
 def main() -> None:
@@ -331,7 +340,7 @@ def main() -> None:
             raise FileNotFoundError(f"Missing source art: {src_path}")
         raw = Image.open(src_path)
         clean = remove_exterior_background(raw)
-        bust = make_bust(clean, 256)
+        bust = make_bust(clean, 512)
         bust_path = OUT_DIR / f"{char_id}_bust.png"
         bust.save(bust_path, "PNG")
         print(f"Saved {bust_path} ({bust.size})")

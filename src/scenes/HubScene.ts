@@ -114,28 +114,36 @@ export class HubScene extends Phaser.Scene {
 
   private ensureCircularPortraitTexture(portraitKey: string, size = 64): string | null {
     if (!this.textures.exists(portraitKey)) return null;
-    const texKey = `hub_circle_${portraitKey}_${size}`;
+    const hiSz = Math.max(192, size * 3);
+    const texKey = `hub_circle_v2_${portraitKey}_${hiSz}`;
     if (this.textures.exists(texKey)) return texKey;
-    const canvasTex = this.textures.createCanvas(texKey, size, size);
+    const canvasTex = this.textures.createCanvas(texKey, hiSz, hiSz);
     if (!canvasTex) return null;
     const ctx = canvasTex.getContext();
     const src = this.textures.get(portraitKey).getSourceImage() as
       | HTMLImageElement
       | HTMLCanvasElement;
-    const sw = 'naturalWidth' in src && src.naturalWidth ? src.naturalWidth : src.width || 256;
-    const sh = 'naturalHeight' in src && src.naturalHeight ? src.naturalHeight : src.height || 256;
+    const sw = 'naturalWidth' in src && src.naturalWidth ? src.naturalWidth : src.width || 512;
+    const sh = 'naturalHeight' in src && src.naturalHeight ? src.naturalHeight : src.height || 512;
     ctx.save();
     ctx.beginPath();
-    ctx.arc(size / 2, size / 2, size / 2 - 1, 0, Math.PI * 2);
+    ctx.arc(hiSz / 2, hiSz / 2, hiSz / 2 - 3, 0, Math.PI * 2);
     ctx.closePath();
     ctx.clip();
     ctx.fillStyle = '#091326';
-    ctx.fillRect(0, 0, size, size);
-    const scale = Math.max(size / sw, size / sh);
+    ctx.fillRect(0, 0, hiSz, hiSz);
+    const scale = Math.max(hiSz / sw, hiSz / sh) * 1.04;
     const dw = sw * scale;
     const dh = sh * scale;
-    ctx.drawImage(src, (size - dw) / 2, (size - dh) / 2, dw, dh);
+    ctx.drawImage(src, (hiSz - dw) / 2, (hiSz - dh) / 2 + 2, dw, dh);
     ctx.restore();
+
+    ctx.strokeStyle = 'rgba(254, 243, 199, 0.68)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(hiSz / 2, hiSz / 2, hiSz / 2 - 4, 0, Math.PI * 2);
+    ctx.stroke();
+
     canvasTex.refresh();
     return texKey;
   }
@@ -426,11 +434,12 @@ export class HubScene extends Phaser.Scene {
 
   private ensureRosterCardTexture(entry: RosterCharacterEntry): string | null {
     if (!entry.portraitKey || !this.textures.exists(entry.portraitKey)) return null;
-    const texKey = `hub_card_art_${entry.id}`;
+    const texKey = `hub_card_art_v2_${entry.id}`;
     if (this.textures.exists(texKey)) return texKey;
 
-    const w = 112;
-    const h = 188;
+    // 3x Super-Sampled Vertical Gacha Card Canvas (336x564 rendered into 112x188 logical slot)
+    const w = 336;
+    const h = 564;
     const canvasTex = this.textures.createCanvas(texKey, w, h);
     if (!canvasTex) return null;
     const ctx = canvasTex.getContext();
@@ -439,49 +448,80 @@ export class HubScene extends Phaser.Scene {
     const g = (entry.themeColor >> 8) & 0xff;
     const b = entry.themeColor & 0xff;
 
+    // 1) Deep astral vertical gradient + elemental upper-center bloom
     const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
     bgGrad.addColorStop(
       0,
-      `rgba(${Math.round(r * 0.35 + 16)}, ${Math.round(g * 0.35 + 22)}, ${Math.round(b * 0.35 + 40)}, 1)`
+      `rgba(${Math.round(r * 0.42 + 18)}, ${Math.round(g * 0.42 + 24)}, ${Math.round(b * 0.42 + 44)}, 1)`
     );
-    bgGrad.addColorStop(0.58, 'rgba(13, 22, 42, 1)');
-    bgGrad.addColorStop(1, 'rgba(6, 10, 22, 1)');
+    bgGrad.addColorStop(0.55, 'rgba(14, 24, 46, 1)');
+    bgGrad.addColorStop(1, 'rgba(5, 9, 20, 1)');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, w, h);
 
-    ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.16)`;
+    const radGlow = ctx.createRadialGradient(w * 0.5, h * 0.34, 18, w * 0.5, h * 0.34, w * 0.72);
+    radGlow.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.42)`);
+    radGlow.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+    ctx.fillStyle = radGlow;
+    ctx.fillRect(0, 0, w, h);
+
+    // 2) Crisp diagonal foil accents & celestial astrolabe ring behind portrait
+    ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, 0.32)`;
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.moveTo(0, 0);
+    ctx.arc(w * 0.5, h * 0.36, w * 0.39, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(254, 243, 199, 0.08)';
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.14);
     ctx.lineTo(w, 0);
-    ctx.lineTo(w * 0.45, h * 0.65);
-    ctx.lineTo(0, h * 0.35);
+    ctx.lineTo(w, h * 0.28);
+    ctx.lineTo(0, h * 0.42);
     ctx.closePath();
     ctx.fill();
 
+    // 3) Draw 512x512 high-detail face-centered portrait scaled cleanly to upper 78% of card
     const src = this.textures.get(entry.portraitKey).getSourceImage() as
       | HTMLImageElement
       | HTMLCanvasElement;
-    const sw = 'naturalWidth' in src && src.naturalWidth ? src.naturalWidth : src.width || 256;
-    const sh = 'naturalHeight' in src && src.naturalHeight ? src.naturalHeight : src.height || 256;
-    const coverScale = Math.max((w + 18) / sw, (h * 0.88) / sh);
-    const drawW = sw * coverScale;
-    const drawH = sh * coverScale;
-    const dx = (w - drawW) / 2;
-    const dy = Math.min(8, (h * 0.78 - drawH) / 2);
+    const sw = 'naturalWidth' in src && src.naturalWidth ? src.naturalWidth : src.width || 512;
+    const sh = 'naturalHeight' in src && src.naturalHeight ? src.naturalHeight : src.height || 512;
+    const drawSize = Math.round(w * 1.18);
+    const dx = Math.round((w - drawSize) * 0.5);
+    const dy = Math.round(h * 0.03);
 
     ctx.save();
     if (!entry.playable) {
       ctx.globalAlpha = 0.88;
     }
-    ctx.drawImage(src, dx, dy, drawW, drawH);
+    ctx.drawImage(src, 0, 0, sw, sh, dx, dy, drawSize, drawSize);
     ctx.restore();
 
-    const scrim = ctx.createLinearGradient(0, 112, 0, h);
+    // 4) Smooth lower nameplate glass gradient + subtle elemental divider rule above character name
+    const scrim = ctx.createLinearGradient(0, h * 0.54, 0, h);
     scrim.addColorStop(0, 'rgba(6, 10, 22, 0)');
-    scrim.addColorStop(0.48, 'rgba(6, 10, 22, 0.76)');
-    scrim.addColorStop(1, 'rgba(5, 9, 18, 0.97)');
+    scrim.addColorStop(0.46, 'rgba(6, 11, 24, 0.82)');
+    scrim.addColorStop(1, 'rgba(4, 8, 18, 0.98)');
     ctx.fillStyle = scrim;
-    ctx.fillRect(0, 112, w, h - 112);
+    ctx.fillRect(0, h * 0.54, w, h * 0.46);
+
+    const lineGrad = ctx.createLinearGradient(28, 0, w - 28, 0);
+    lineGrad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0)`);
+    lineGrad.addColorStop(0.5, `rgba(${r}, ${g}, ${b}, 0.85)`);
+    lineGrad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+    ctx.strokeStyle = lineGrad;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(28, h * 0.79);
+    ctx.lineTo(w - 28, h * 0.79);
+    ctx.stroke();
+
+    // Subtle role/element sub-caption baked crisply under divider
+    ctx.font = 'bold 24px "Noto Sans TC", sans-serif';
+    ctx.fillStyle = 'rgba(203, 213, 225, 0.86)';
+    ctx.textAlign = 'center';
+    ctx.fillText(entry.element, w / 2, h * 0.755);
 
     canvasTex.refresh();
     return texKey;

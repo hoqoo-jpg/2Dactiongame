@@ -202,20 +202,18 @@ export class HUDScene extends Phaser.Scene {
         this.testDrawer.toggle();
       }
     });
-    this.avatarImg = this.add.image(64, 54, 'portrait_qingxiao').setDisplaySize(72, 72);
+    const initMainMedallion =
+      this.ensureCrispAvatarMedallion('portrait_qingxiao', 0x5eead4) ?? 'portrait_qingxiao';
+    this.avatarImg = this.add.image(64, 54, initMainMedallion).setDisplaySize(70, 70);
     this.avatarMaskGfx = this.make.graphics({});
-    this.avatarMaskGfx.fillStyle(0xffffff);
-    this.avatarMaskGfx.fillCircle(64, 54, 31);
     this.avatarMask = this.avatarMaskGfx.createGeometryMask();
-    this.avatarImg.setMask(this.avatarMask);
-    this.avatarRingOuter = this.add.circle(64, 54, 35, 0x000000, 0).setStrokeStyle(2.2, 0xe2f1ff, 0.92);
-    this.avatarRingInner = this.add.circle(64, 54, 31.5, 0x000000, 0).setStrokeStyle(1.3, 0x5eead4, 0.85);
+    this.avatarRingOuter = this.add.circle(64, 54, 36.5, 0x000000, 0).setStrokeStyle(2.0, 0xfef3c7, 0.88);
+    this.avatarRingInner = this.add.circle(64, 54, 33.5, 0x000000, 0).setStrokeStyle(1.6, 0x5eead4, 0.92);
     this.avatarFrameImg = this.textures.exists('ui_frame_avatar_ring')
-      ? this.add.image(64, 54, 'ui_frame_avatar_ring').setDisplaySize(86, 86)
+      ? this.add.image(64, 54, 'ui_frame_avatar_ring').setDisplaySize(88, 88)
       : null;
     if (this.avatarFrameImg) {
       this.avatarRingOuter.setVisible(false);
-      this.avatarRingInner.setVisible(false);
     }
 
     // Top-left sleek frameless HP & ULT Energy bars
@@ -321,12 +319,11 @@ export class HUDScene extends Phaser.Scene {
     // Right-Edge Sleek Glass Tag-Switch Pill + Standby Circular Portrait
     this.switchBtnBg = this.add.zone(0, 0, 192, 56).setInteractive({ useHandCursor: true });
     this.switchAvatarBg = this.add.circle(0, 0, 23, 0x070d1b, 0.92);
-    this.switchAvatarImg = this.add.image(0, 0, 'portrait_huohua').setDisplaySize(50, 50);
+    const initSubMedallion =
+      this.ensureCrispAvatarMedallion('portrait_huohua', 0xfb7185) ?? 'portrait_huohua';
+    this.switchAvatarImg = this.add.image(0, 0, initSubMedallion).setDisplaySize(46, 46);
     this.switchAvatarMaskGfx = this.make.graphics({});
-    this.switchAvatarMaskGfx.fillStyle(0xffffff);
-    this.switchAvatarMaskGfx.fillCircle(0, 0, 21.5);
     this.switchAvatarMask = this.switchAvatarMaskGfx.createGeometryMask();
-    this.switchAvatarImg.setMask(this.switchAvatarMask);
     this.switchAvatarRing = this.add.circle(0, 0, 23, 0x000000, 0).setStrokeStyle(1.8, 0xe2f1ff, 0.9);
     this.switchAvatarFrameImg = this.textures.exists('ui_frame_avatar_ring')
       ? this.add.image(0, 0, 'ui_frame_avatar_ring').setDisplaySize(60, 60)
@@ -630,6 +627,69 @@ export class HUDScene extends Phaser.Scene {
       top: Math.max(18, Math.round(parsePx('--safe-top') * scaleToGame)),
       bottom: Math.max(18, Math.round(parsePx('--safe-bottom') * scaleToGame)),
     };
+  }
+
+  /**
+   * Bakes a 256x256 super-sampled circular portrait medallion with smooth anti-aliased edges,
+   * close-up face framing, and subtle inner specular rim (eliminating jagged 1-bit WebGL stencil masks).
+   */
+  private ensureCrispAvatarMedallion(portraitKey: string, themeColor: number): string | null {
+    if (!this.textures.exists(portraitKey)) return null;
+    const outKey = `hud_medallion_v2_${portraitKey}_${themeColor.toString(16)}`;
+    if (this.textures.exists(outKey)) return outKey;
+
+    const sz = 256;
+    const canvasTex = this.textures.createCanvas(outKey, sz, sz);
+    if (!canvasTex) return null;
+    const ctx = canvasTex.getContext();
+
+    const src = this.textures.get(portraitKey).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+    const sw = 'naturalWidth' in src && src.naturalWidth ? src.naturalWidth : src.width || 512;
+    const sh = 'naturalHeight' in src && src.naturalHeight ? src.naturalHeight : src.height || 512;
+
+    const r = (themeColor >> 16) & 0xff;
+    const g = (themeColor >> 8) & 0xff;
+    const b = themeColor & 0xff;
+
+    ctx.clearRect(0, 0, sz, sz);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(sz / 2, sz / 2, sz / 2 - 4, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+
+    ctx.fillStyle = '#091324';
+    ctx.fillRect(0, 0, sz, sz);
+
+    const scale = Math.max(sz / sw, sz / sh) * 1.04;
+    const dw = sw * scale;
+    const dh = sh * scale;
+    ctx.drawImage(src, (sz - dw) / 2, (sz - dh) / 2 + 2, dw, dh);
+
+    // Subtle top-left glass sheen & inner elemental rim vignette
+    const sheen = ctx.createLinearGradient(0, 0, sz * 0.7, sz * 0.7);
+    sheen.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
+    sheen.addColorStop(0.38, 'rgba(255, 255, 255, 0)');
+    sheen.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0.22)`);
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, 0, sz, sz);
+    ctx.restore();
+
+    // Crisp anti-aliased dual metallic ring baked directly at 256px resolution
+    ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, 0.92)`;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(sz / 2, sz / 2, sz / 2 - 6, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(254, 243, 199, 0.75)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(sz / 2, sz / 2, sz / 2 - 3, 0, Math.PI * 2);
+    ctx.stroke();
+
+    canvasTex.refresh();
+    return outKey;
   }
 
   private isTouchEnvironment(): boolean {
@@ -1174,14 +1234,15 @@ export class HUDScene extends Phaser.Scene {
   private applySnapshot(snap: HudSnapshot): void {
     const isTouch = this.isTouchEnvironment();
 
-    // Data-driven circular portraits (top-left active hero + right-edge standby partner)
+    // Data-driven Hi-DPI circular medallions (top-left active hero + right-edge standby partner)
     const activePortraitKey = `portrait_${snap.activeCharId}`;
     if (activePortraitKey !== this.lastActivePortraitKey && this.textures.exists(activePortraitKey)) {
       this.lastActivePortraitKey = activePortraitKey;
-      this.avatarImg.setTexture(activePortraitKey).setDisplaySize(72, 72);
+      const medKey = this.ensureCrispAvatarMedallion(activePortraitKey, snap.themeColor) ?? activePortraitKey;
+      this.avatarImg.setTexture(medKey).setDisplaySize(70, 70);
     }
-    this.avatarRingOuter.setStrokeStyle(2.2, 0xe2f1ff, 0.92);
-    this.avatarRingInner.setStrokeStyle(1.4, snap.themeColor, 0.9);
+    this.avatarRingOuter.setStrokeStyle(2.0, 0xfef3c7, 0.88);
+    this.avatarRingInner.setStrokeStyle(1.6, snap.themeColor, 0.92);
 
     const standbyPortraitKey = `portrait_${snap.standbyCharId}`;
     if (
@@ -1189,7 +1250,9 @@ export class HUDScene extends Phaser.Scene {
       this.textures.exists(standbyPortraitKey)
     ) {
       this.lastStandbyPortraitKey = standbyPortraitKey;
-      this.switchAvatarImg.setTexture(standbyPortraitKey).setDisplaySize(50, 50);
+      const subMedKey =
+        this.ensureCrispAvatarMedallion(standbyPortraitKey, snap.standbyThemeColor) ?? standbyPortraitKey;
+      this.switchAvatarImg.setTexture(subMedKey).setDisplaySize(46, 46);
     }
     this.switchAvatarRing.setStrokeStyle(1.8, snap.standbyThemeColor, 0.92);
 

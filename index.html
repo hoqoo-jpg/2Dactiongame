@@ -44,8 +44,8 @@
       body {
         position: fixed;
         inset: 0;
-        width: 100%;
-        height: 100%;
+        width: 100dvw;
+        height: 100dvh;
         overflow: hidden;
         overscroll-behavior: none;
         background-color: #0b0d1b;
@@ -112,6 +112,10 @@
 
       body.is-standalone #portrait-overlay .pwa-tip {
         display: none;
+      }
+
+      body.is-mobile-portrait #portrait-overlay {
+        display: flex;
       }
 
       @media (orientation: portrait) and (pointer: coarse) {

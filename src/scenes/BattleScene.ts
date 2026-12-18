@@ -623,6 +623,12 @@ export class BattleScene extends Phaser.Scene {
     this.game.events.on('hud:returnHub', onHudReturnHub);
 
     const onResize = (sz: Phaser.Structs.Size) => {
+      if (this.cameras?.main) {
+        this.cameras.main.setSize(sz.width, sz.height);
+        if (!this.tweens.isTweening(this.cameras.main) && !this.bossIntro?.isActive()) {
+          this.cameras.main.setZoom(RENDER_SCALE);
+        }
+      }
       this.layoutCinematicLetterbox(sz.width, sz.height);
     };
     this.scale.on('resize', onResize);
