@@ -119,7 +119,29 @@ export class Stage1MengzhouMap {
       this.bambooRight.x = vp.right + 18;
       this.bambooRight.y = vp.bottom + 14;
     }
+    if (this.sunbeams) {
+      this.redrawSunbeams(vp);
+    }
   };
+
+  private redrawSunbeams(vp: { left: number; top: number; width: number; height: number }): void {
+    this.sunbeams.clear();
+    const beams = [
+      { x1: vp.left + vp.width * 0.62, w1: 120, x2: vp.left + vp.width * 0.28, w2: 260, a: 0.045 },
+      { x1: vp.left + vp.width * 0.78, w1: 90, x2: vp.left + vp.width * 0.48, w2: 210, a: 0.055 },
+      { x1: vp.left + vp.width * 0.92, w1: 70, x2: vp.left + vp.width * 0.72, w2: 180, a: 0.038 },
+    ];
+    for (const b of beams) {
+      this.sunbeams.fillStyle(0xfef3c7, b.a);
+      this.sunbeams.beginPath();
+      this.sunbeams.moveTo(b.x1 - b.w1 * 0.5, vp.top - 20);
+      this.sunbeams.lineTo(b.x1 + b.w1 * 0.5, vp.top - 20);
+      this.sunbeams.lineTo(b.x2 + b.w2 * 0.5, vp.top + vp.height * 0.85);
+      this.sunbeams.lineTo(b.x2 - b.w2 * 0.5, vp.top + vp.height * 0.85);
+      this.sunbeams.closePath();
+      this.sunbeams.fillPath();
+    }
+  }
 
   private track<T extends Phaser.GameObjects.GameObject>(obj: T): T {
     this.objects.push(obj);
@@ -152,25 +174,10 @@ export class Stage1MengzhouMap {
       );
     }
 
-    // Crisp diagonal sunbeams slanting from upper-right sky
     this.sunbeams = this.track(
       this.scene.add.graphics().setScrollFactor(0).setBlendMode(Phaser.BlendModes.ADD).setDepth(-28)
     );
-    const beams = [
-      { x1: vp.left + vp.width * 0.62, w1: 120, x2: vp.left + vp.width * 0.28, w2: 260, a: 0.045 },
-      { x1: vp.left + vp.width * 0.78, w1: 90, x2: vp.left + vp.width * 0.48, w2: 210, a: 0.055 },
-      { x1: vp.left + vp.width * 0.92, w1: 70, x2: vp.left + vp.width * 0.72, w2: 180, a: 0.038 },
-    ];
-    for (const b of beams) {
-      this.sunbeams.fillStyle(0xfef3c7, b.a);
-      this.sunbeams.beginPath();
-      this.sunbeams.moveTo(b.x1 - b.w1 * 0.5, vp.top - 20);
-      this.sunbeams.lineTo(b.x1 + b.w1 * 0.5, vp.top - 20);
-      this.sunbeams.lineTo(b.x2 + b.w2 * 0.5, vp.top + vp.height * 0.85);
-      this.sunbeams.lineTo(b.x2 - b.w2 * 0.5, vp.top + vp.height * 0.85);
-      this.sunbeams.closePath();
-      this.sunbeams.fillPath();
-    }
+    this.redrawSunbeams(vp);
   }
 
   private buildArmillaryAndClouds(): void {
@@ -227,63 +234,47 @@ export class Stage1MengzhouMap {
   }
 
   private buildXuanfangHorizon(): void {
-    const horizonBottomY = this.groundY - 28;
+    const horizonBottomY = this.groundY + 36;
     if (this.scene.textures.exists('stage1_xuanfang_city')) {
-      const cityFarBg = this.track(
-        this.scene.add
-          .image(960, horizonBottomY - 38, 'stage1_xuanfang_city')
-          .setOrigin(0.5, 1)
-          .setScale(0.68)
-          .setTint(0xdbeafe)
-          .setAlpha(0.58)
-          .setScrollFactor(0.18)
-          .setDepth(-19.5)
-      );
-      const cityL = this.track(
-        this.scene.add
-          .image(390, horizonBottomY + 6, 'stage1_xuanfang_city')
-          .setOrigin(0.5, 1)
-          .setScale(0.88)
-          .setScrollFactor(0.28)
-          .setDepth(-18)
-      );
-      const cityR = this.track(
-        this.scene.add
-          .image(1390, horizonBottomY + 24, 'stage1_xuanfang_city')
-          .setOrigin(0.5, 1)
-          .setScale(0.76)
-          .setFlipX(true)
-          .setAlpha(0.92)
-          .setScrollFactor(0.25)
-          .setDepth(-18.4)
-      );
-      this.duskTintTargets.push(
-        { obj: cityFarBg, duskTint: 0xc28574 },
-        { obj: cityL, duskTint: 0xd99a82 },
-        { obj: cityR, duskTint: 0xd99a82 }
-      );
+      const specs = [
+        { x: 260, y: horizonBottomY, scaleX: 0.94, scaleY: 0.94, flip: false, depth: -18.2 },
+        { x: 1060, y: horizonBottomY + 8, scaleX: 0.96, scaleY: 0.92, flip: true, depth: -18.0 },
+        { x: 1860, y: horizonBottomY + 2, scaleX: 0.94, scaleY: 0.94, flip: false, depth: -18.2 },
+      ];
+      for (const sp of specs) {
+        const city = this.track(
+          this.scene.add
+            .image(sp.x, sp.y, 'stage1_xuanfang_city')
+            .setOrigin(0.5, 1)
+            .setScale(sp.scaleX, sp.scaleY)
+            .setFlipX(sp.flip)
+            .setScrollFactor(0.26)
+            .setDepth(sp.depth)
+        );
+        this.duskTintTargets.push({ obj: city, duskTint: 0xd99a82 });
+      }
     }
 
-    const mistKey = 'stage1_horizon_mist_v1';
+    const mistKey = 'stage1_horizon_mist_v2';
     if (!this.scene.textures.exists(mistKey)) {
-      const mTex = this.scene.textures.createCanvas(mistKey, 64, 160);
+      const mTex = this.scene.textures.createCanvas(mistKey, 64, 240);
       if (mTex) {
         const mCtx = mTex.getContext();
-        const grad = mCtx.createLinearGradient(0, 0, 0, 160);
-        grad.addColorStop(0, 'rgba(246, 234, 206, 0)');
-        grad.addColorStop(0.46, 'rgba(246, 232, 202, 0.54)');
-        grad.addColorStop(0.76, 'rgba(235, 224, 198, 0.72)');
-        grad.addColorStop(1, 'rgba(218, 214, 198, 0)');
+        const grad = mCtx.createLinearGradient(0, 0, 0, 240);
+        grad.addColorStop(0, 'rgba(242, 226, 194, 0)');
+        grad.addColorStop(0.38, 'rgba(242, 226, 194, 0.45)');
+        grad.addColorStop(0.68, 'rgba(232, 218, 188, 0.82)');
+        grad.addColorStop(1, 'rgba(216, 206, 184, 0.92)');
         mCtx.fillStyle = grad;
-        mCtx.fillRect(0, 0, 64, 160);
+        mCtx.fillRect(0, 0, 64, 240);
         mTex.refresh();
       }
     }
     if (this.scene.textures.exists(mistKey)) {
       const mistBand = this.track(
         this.scene.add
-          .tileSprite(this.worldWidth / 2, this.groundY - 92, this.worldWidth + 400, 170, mistKey)
-          .setScrollFactor(0.34)
+          .tileSprite(this.worldWidth / 2, this.groundY - 76, this.worldWidth + 1200, 240, mistKey)
+          .setScrollFactor(0.3)
           .setDepth(-16.8)
       );
       this.duskTintTargets.push({ obj: mistBand, duskTint: 0xffab76 });

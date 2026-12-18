@@ -20,11 +20,7 @@ export interface RibbonSlashOptions {
 interface ActiveRibbon {
   gfx: Phaser.GameObjects.Graphics;
   coreGfx: Phaser.GameObjects.Graphics;
-  mesh: Phaser.GameObjects.Mesh | null;
-  texU0: number;
-  texU1: number;
-  texV0: number;
-  texV1: number;
+  texSprite: Phaser.GameObjects.Sprite | null;
   opts: Required<Omit<RibbonSlashOptions, 'textureKey'>> & { textureKey?: string };
   elapsedMs: number;
 }
@@ -33,7 +29,7 @@ export class SlashRibbonSystem {
   private readonly scene: Phaser.Scene;
   private ribbons: ActiveRibbon[] = [];
   private activeSmears = new Set<Phaser.GameObjects.Sprite>();
-  private readonly MESH_STEPS = 14;
+  private readonly ARC_STEPS = 14;
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
@@ -48,7 +44,7 @@ export class SlashRibbonSystem {
     tintColor: number,
     intensity: 'run' | 'light' | 'heavy' = 'light'
   ): void {
-    if (!this.scene.textures.exists(prevTextureKey)) return;
+    if (!this.scene.textures.exists(prevTextureKey) || this.activeSmears.size >= 4) return;
 
     const baseSX = Math.abs(sourceSprite.scaleX);
     const baseSY = Math.abs(sourceSprite.scaleY);
@@ -152,6 +148,15 @@ export class SlashRibbonSystem {
   }
 
   public playMeleeRibbon(opts: RibbonSlashOptions): void {
+    while (this.ribbons.length >= 4) {
+      const oldest = this.ribbons.shift();
+      if (oldest) {
+        oldest.gfx.destroy();
+        oldest.coreGfx.destroy();
+        oldest.texSprite?.destroy();
+      }
+    }
+
     const full = {
       x: opts.x,
       y: opts.y,
@@ -180,67 +185,28 @@ export class SlashRibbonSystem {
       .setAngle(full.facing * full.tiltDeg)
       .setBlendMode(Phaser.BlendModes.ADD);
 
-    let mesh: Phaser.GameObjects.Mesh | null = null;
-    let texU0 = 0;
-    let texU1 = 1;
-    let texV0 = 0;
-    let texV1 = 1;
-
-    if (
-      full.textureKey &&
-      this.scene.textures.exists(full.textureKey) &&
-      typeof this.scene.add.mesh === 'function'
-    ) {
+    let texSprite: Phaser.GameObjects.Sprite | null = null;
+    if (full.textureKey && this.scene.textures.exists(full.textureKey)) {
       const tex = this.scene.textures.get(full.textureKey);
-      const frameName = tex.has('1') ? '1' : tex.has('2') ? '2' : '__BASE';
-      const fr = tex.get(frameName);
-      if (fr) {
-        texU0 = fr.u0;
-        texU1 = fr.u1;
-        texV0 = fr.v0;
-        texV1 = fr.v1;
-      }
-
-      const triVertCount = this.MESH_STEPS * 6;
-      const meshVerts = new Float32Array(triVertCount * 2);
-      const meshUvs = new Float32Array(triVertCount * 2);
-      const meshAlphas = new Float32Array(triVertCount);
-      const colors = new Uint32Array(triVertCount);
-      colors.fill(0xffffff);
-      meshAlphas.fill(1);
-
-      try {
-        mesh = this.scene.add
-          .mesh(full.x, full.y, full.textureKey, frameName)
-          .setDepth(full.depth + 0.06)
-          .setBlendMode(Phaser.BlendModes.NORMAL);
-        const camW = Math.max(1, this.scene.scale.width);
-        const camH = Math.max(1, this.scene.scale.height);
-        mesh.setOrtho(camW, camH);
-        mesh.hideCCW = false;
-        mesh.addVertices(
-          Array.from(meshVerts),
-          Array.from(meshUvs),
-          undefined,
-          true,
-          undefined,
-          Array.from(colors),
-          Array.from(meshAlphas)
-        );
-      } catch {
-        mesh?.destroy();
-        mesh = null;
+      const frameName = tex.has('1') ? '1' : tex.has('2') ? '2' : undefined;
+      texSprite = this.scene.add
+        .sprite(full.x + full.facing * (full.radiusX * 0.42), full.y, full.textureKey, frameName)
+        .setDepth(full.depth + 0.08)
+        .setFlipX(full.facing < 0)
+        .setFlipY(full.sweepDir < 0)
+        .setScale((full.radiusX / 118) * 1.04, (full.radiusY / 78) * 0.98)
+        .setAngle(full.facing * full.tiltDeg)
+        .setBlendMode(Phaser.BlendModes.NORMAL);
+      const animKey = `${full.textureKey}_anim`;
+      if (this.scene.anims.exists(animKey)) {
+        texSprite.play(animKey);
       }
     }
 
     const item: ActiveRibbon = {
       gfx,
       coreGfx,
-      mesh,
-      texU0,
-      texU1,
-      texV0,
-      texV1,
+      texSprite,
       opts: full,
       elapsedMs: 0,
     };
@@ -331,7 +297,7 @@ export class SlashRibbonSystem {
       if (p >= 1) {
         r.gfx.destroy();
         r.coreGfx.destroy();
-        r.mesh?.destroy();
+        r.texSprite?.destroy();
         this.ribbons.splice(i, 1);
         continue;
       }
@@ -340,14 +306,14 @@ export class SlashRibbonSystem {
   }
 
   private drawRibbonFrame(r: ActiveRibbon, p: number): void {
-    const { gfx, coreGfx, mesh, opts } = r;
+    const { gfx, coreGfx, texSprite, opts } = r;
     gfx.clear();
     coreGfx.clear();
 
     const headT = 1 - Math.pow(1 - Math.min(1, p * 1.55), 3);
     const tailT = p < 0.22 ? 0 : Math.pow((p - 0.22) / 0.78, 1.45);
     if (headT - tailT <= 0.03) {
-      if (mesh) mesh.setVisible(false);
+      if (texSprite) texSprite.setVisible(false);
       return;
     }
 
@@ -357,7 +323,19 @@ export class SlashRibbonSystem {
     const a1 = baseStart + totalArc * headT * opts.sweepDir;
 
     const fade = p < 0.55 ? 1 : 1 - (p - 0.55) / 0.45;
-    const steps = this.MESH_STEPS;
+    const steps = this.ARC_STEPS;
+
+    if (texSprite) {
+      const midAng = (a0 + a1) * 0.45;
+      texSprite
+        .setVisible(true)
+        .setPosition(
+          opts.x + Math.cos(midAng) * opts.facing * (opts.radiusX * 0.48),
+          opts.y + Math.sin(midAng) * (opts.radiusY * 0.36)
+        )
+        .setAngle(opts.facing * (opts.tiltDeg + Phaser.Math.RadToDeg(midAng) * 0.38))
+        .setAlpha(0.92 * fade);
+    }
 
     const outerPts: Phaser.Geom.Point[] = [];
     const innerPts: Phaser.Geom.Point[] = [];
@@ -396,44 +374,10 @@ export class SlashRibbonSystem {
       );
     }
 
-    if (mesh && mesh.vertices.length === steps * 6) {
-      mesh.setVisible(true);
-      const camH = Math.max(1, this.scene.scale.height);
-      const tiltRad = Phaser.Math.DegToRad(opts.facing * opts.tiltDeg);
-      const cosT = Math.cos(tiltRad);
-      const sinT = Math.sin(tiltRad);
-      const rotPt = (pt: Phaser.Geom.Point) => ({
-        x: (pt.x * cosT - pt.y * sinT) / camH,
-        y: -(pt.x * sinT + pt.y * cosT) / camH,
-      });
-
-      let vi = 0;
-      for (let s = 0; s < steps; s++) {
-        const u0 = r.texU0 + (r.texU1 - r.texU0) * (s / steps);
-        const u1 = r.texU0 + (r.texU1 - r.texU0) * ((s + 1) / steps);
-        const vTop = r.texV0 + (r.texV1 - r.texV0) * 0.14;
-        const vBot = r.texV0 + (r.texV1 - r.texV0) * 0.86;
-
-        const pOut0 = rotPt(outerPts[s]);
-        const pIn0 = rotPt(innerPts[s]);
-        const pOut1 = rotPt(outerPts[s + 1]);
-        const pIn1 = rotPt(innerPts[s + 1]);
-
-        const segFade = fade * 0.94;
-        const verts = mesh.vertices;
-        verts[vi].set(pOut0.x, pOut0.y, 0); verts[vi].u = u0; verts[vi].v = vTop; verts[vi].alpha = segFade; vi++;
-        verts[vi].set(pIn0.x, pIn0.y, 0);   verts[vi].u = u0; verts[vi].v = vBot; verts[vi].alpha = segFade; vi++;
-        verts[vi].set(pOut1.x, pOut1.y, 0); verts[vi].u = u1; verts[vi].v = vTop; verts[vi].alpha = segFade; vi++;
-        verts[vi].set(pIn0.x, pIn0.y, 0);   verts[vi].u = u0; verts[vi].v = vBot; verts[vi].alpha = segFade; vi++;
-        verts[vi].set(pIn1.x, pIn1.y, 0);   verts[vi].u = u1; verts[vi].v = vBot; verts[vi].alpha = segFade; vi++;
-        verts[vi].set(pOut1.x, pOut1.y, 0); verts[vi].u = u1; verts[vi].v = vTop; verts[vi].alpha = segFade; vi++;
-      }
-    }
-
     const poly = outerPts.concat([...innerPts].reverse());
     const corePoly = coreOuter.concat([...coreInner].reverse());
 
-    const bodyAlpha = mesh ? 0.42 * fade : 0.86 * fade;
+    const bodyAlpha = texSprite ? 0.46 * fade : 0.86 * fade;
     gfx.fillStyle(opts.primaryColor, bodyAlpha);
     gfx.fillPoints(poly, true);
     gfx.lineStyle(1.9, opts.secondaryColor, 0.92 * fade);
@@ -447,7 +391,7 @@ export class SlashRibbonSystem {
     for (const r of this.ribbons) {
       if (r.gfx.scene) r.gfx.destroy();
       if (r.coreGfx.scene) r.coreGfx.destroy();
-      if (r.mesh?.scene) r.mesh.destroy();
+      if (r.texSprite?.scene) r.texSprite.destroy();
     }
     this.ribbons = [];
     for (const s of this.activeSmears) {
