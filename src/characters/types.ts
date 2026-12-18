@@ -1,9 +1,9 @@
 import type Phaser from 'phaser';
 import type { SkillIconId } from '../ui/SkillIcons';
 
-export type CharacterId = 'qingxiao' | 'huohua';
+export type CharacterId = 'qingxiao' | 'huohua' | 'chisa';
 export type Faction = 'WuWa' | 'HSR';
-export type SoundProfile = 'xianxia_guqin' | 'carnival_pop';
+export type SoundProfile = 'xianxia_guqin' | 'carnival_pop' | 'scissor_chainsaw';
 
 export type HeroAnimKey =
   | 'idle'
@@ -18,7 +18,9 @@ export type HeroAnimKey =
   | 'skill1'
   | 'skill2'
   | 'ult'
-  | 'hurt';
+  | 'hurt'
+  | 'saw_blitz'
+  | 'saw_finisher';
 
 export type VfxAssetSpec =
   | {

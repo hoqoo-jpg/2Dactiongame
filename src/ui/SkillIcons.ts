@@ -15,7 +15,14 @@ export type SkillIconId =
   | 'hh_jump'
   | 'hh_skill1_live'
   | 'hh_skill2_overload'
-  | 'hh_ult_giftbox';
+  | 'hh_ult_giftbox'
+  | 'cs_basic_scissor'
+  | 'cs_basic_saw'
+  | 'cs_dash_thread'
+  | 'cs_jump_glide'
+  | 'cs_skill1_eye'
+  | 'cs_skill2_gear'
+  | 'cs_ult_sever';
 
 function drawFourPointStar(
   c: CanvasRenderingContext2D,
@@ -543,6 +550,135 @@ export function ensureSkillIconTexture(scene: Phaser.Scene, iconId: SkillIconId)
       c.fillRect(68, 65, 25, 36);
       drawFourPointStar(c, 26, 30, 7, 2);
       drawFourPointStar(c, 102, 30, 7, 2);
+      break;
+    }
+
+    case 'cs_basic_scissor': {
+      // Open V-shaped gothic mechanical tailor scissors + central gear ring
+      c.lineWidth = 6.5;
+      c.beginPath();
+      c.moveTo(28, 92); c.lineTo(98, 32);
+      c.moveTo(28, 36); c.lineTo(98, 96);
+      c.stroke();
+      c.lineWidth = 4.5;
+      c.beginPath();
+      c.arc(26, 88, 11, 0, Math.PI * 2);
+      c.stroke();
+      c.beginPath();
+      c.arc(26, 40, 11, 0, Math.PI * 2);
+      c.stroke();
+      c.beginPath();
+      c.arc(58, 64, 8, 0, Math.PI * 2);
+      c.fill();
+      drawFourPointStar(c, 98, 64, 9, 2.5);
+      break;
+    }
+
+    case 'cs_basic_saw': {
+      // High-speed 10-tooth circular buzzsaw disc + central star core
+      c.beginPath();
+      for (let i = 0; i < 20; i++) {
+        const a = (i * Math.PI) / 10;
+        const r = i % 2 === 0 ? 44 : 31;
+        const x = 64 + Math.cos(a) * r;
+        const y = 64 + Math.sin(a) * r;
+        if (i === 0) c.moveTo(x, y);
+        else c.lineTo(x, y);
+      }
+      c.closePath();
+      c.fill();
+      c.save();
+      c.globalCompositeOperation = 'destination-out';
+      c.beginPath();
+      c.arc(64, 64, 15, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+      drawFourPointStar(c, 64, 64, 13, 3.5);
+      break;
+    }
+
+    case 'cs_dash_thread': {
+      // Swift thread needle shuttle + taut fate lines
+      c.lineWidth = 4;
+      c.beginPath();
+      c.moveTo(16, 46); c.lineTo(92, 46);
+      c.moveTo(12, 64); c.lineTo(110, 64);
+      c.moveTo(20, 82); c.lineTo(92, 82);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(114, 64); c.lineTo(80, 48); c.lineTo(88, 64); c.lineTo(80, 80);
+      c.closePath();
+      c.fill();
+      break;
+    }
+
+    case 'cs_jump_glide': {
+      // Scissor-board aerial glide silhouette + upward wind arcs
+      c.lineWidth = 6;
+      c.beginPath();
+      c.moveTo(22, 76); c.lineTo(106, 56);
+      c.moveTo(30, 88); c.lineTo(102, 68);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(46, 48); c.lineTo(64, 24); c.lineTo(82, 48);
+      c.stroke();
+      drawFourPointStar(c, 34, 38, 7, 2);
+      break;
+    }
+
+    case 'cs_skill1_eye': {
+      // Eye of Unraveling: diamond iris + cross threads + 4-point star pupil
+      c.lineWidth = 5;
+      c.beginPath();
+      c.moveTo(18, 64);
+      c.quadraticCurveTo(64, 24, 110, 64);
+      c.quadraticCurveTo(64, 104, 18, 64);
+      c.closePath();
+      c.stroke();
+      c.lineWidth = 2.6;
+      c.beginPath();
+      c.moveTo(22, 26); c.lineTo(106, 102);
+      c.moveTo(106, 26); c.lineTo(22, 102);
+      c.stroke();
+      drawFourPointStar(c, 64, 64, 19, 5);
+      break;
+    }
+
+    case 'cs_skill2_gear': {
+      // Interlocking mechanical gear wheel + crescent guard arc
+      c.lineWidth = 7;
+      c.beginPath();
+      c.arc(64, 64, 26, 0, Math.PI * 2);
+      c.stroke();
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        c.lineWidth = 8;
+        c.beginPath();
+        c.moveTo(64 + Math.cos(a) * 26, 64 + Math.sin(a) * 26);
+        c.lineTo(64 + Math.cos(a) * 38, 64 + Math.sin(a) * 38);
+        c.stroke();
+      }
+      c.lineWidth = 4;
+      c.beginPath();
+      c.arc(64, 64, 47, -Math.PI * 0.65, Math.PI * 0.65);
+      c.stroke();
+      break;
+    }
+
+    case 'cs_ult_sever': {
+      // Colossal crossing shears slicing a horizontal dimensional rift
+      c.lineWidth = 7;
+      c.beginPath();
+      c.moveTo(24, 104); c.lineTo(96, 22);
+      c.moveTo(104, 104); c.lineTo(32, 22);
+      c.stroke();
+      c.lineWidth = 4.5;
+      c.beginPath();
+      c.moveTo(10, 64); c.lineTo(118, 64);
+      c.stroke();
+      drawFourPointStar(c, 64, 64, 18, 4.5);
+      drawFourPointStar(c, 26, 36, 7, 2);
+      drawFourPointStar(c, 102, 36, 7, 2);
       break;
     }
   }

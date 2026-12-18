@@ -433,8 +433,10 @@ export class HubScene extends Phaser.Scene {
   }
 
   private ensureRosterCardTexture(entry: RosterCharacterEntry): string | null {
-    if (!entry.portraitKey || !this.textures.exists(entry.portraitKey)) return null;
-    const texKey = `hub_card_art_v2_${entry.id}`;
+    const hasDedicatedCard = Boolean(entry.cardKey && this.textures.exists(entry.cardKey));
+    const hasPortrait = Boolean(entry.portraitKey && this.textures.exists(entry.portraitKey));
+    if (!hasDedicatedCard && !hasPortrait) return null;
+    const texKey = `hub_card_art_v3_${entry.id}`;
     if (this.textures.exists(texKey)) return texKey;
 
     // 3x Super-Sampled Vertical Gacha Card Canvas (336x564 rendered into 112x188 logical slot)
@@ -481,21 +483,31 @@ export class HubScene extends Phaser.Scene {
     ctx.closePath();
     ctx.fill();
 
-    // 3) Draw 512x512 high-detail face-centered portrait scaled cleanly to upper 78% of card
-    const src = this.textures.get(entry.portraitKey).getSourceImage() as
+    // 3) Prefer full 2:3 vertical Gacha card illustration (`card_<id>`), fallback to face-centered portrait
+    const sourceTexKey = hasDedicatedCard ? entry.cardKey! : entry.portraitKey!;
+    const src = this.textures.get(sourceTexKey).getSourceImage() as
       | HTMLImageElement
       | HTMLCanvasElement;
     const sw = 'naturalWidth' in src && src.naturalWidth ? src.naturalWidth : src.width || 512;
     const sh = 'naturalHeight' in src && src.naturalHeight ? src.naturalHeight : src.height || 512;
-    const drawSize = Math.round(w * 1.18);
-    const dx = Math.round((w - drawSize) * 0.5);
-    const dy = Math.round(h * 0.03);
 
     ctx.save();
-    if (!entry.playable) {
-      ctx.globalAlpha = 0.88;
+    if (!entry.playable && !entry.previewOnly) {
+      ctx.globalAlpha = 0.78;
+    } else if (!entry.playable) {
+      ctx.globalAlpha = 0.9;
     }
-    ctx.drawImage(src, 0, 0, sw, sh, dx, dy, drawSize, drawSize);
+    if (hasDedicatedCard) {
+      const cover = Math.max(w / sw, h / sh);
+      const dw = Math.round(sw * cover);
+      const dh = Math.round(sh * cover);
+      ctx.drawImage(src, 0, 0, sw, sh, Math.round((w - dw) * 0.5), Math.round((h - dh) * 0.35), dw, dh);
+    } else {
+      const drawSize = Math.round(w * 1.18);
+      const dx = Math.round((w - drawSize) * 0.5);
+      const dy = Math.round(h * 0.03);
+      ctx.drawImage(src, 0, 0, sw, sh, dx, dy, drawSize, drawSize);
+    }
     ctx.restore();
 
     // 4) Smooth lower nameplate glass gradient + subtle elemental divider rule above character name
@@ -570,10 +582,20 @@ export class HubScene extends Phaser.Scene {
         heroSprite.play(idleAnim);
         this.bodyLayer.add(heroSprite);
       } else if (def.entry.standKey && this.textures.exists(def.entry.standKey)) {
+        const baseS = def.isLead ? 0.78 : 0.76;
         const standImg = this.add
           .image(def.x, 22, def.entry.standKey)
-          .setScale(def.isLead ? 0.78 : 0.76);
+          .setScale(baseS);
         if (!def.isLead) standImg.setFlipX(true);
+        this.tweens.add({
+          targets: standImg,
+          scaleY: baseS * 1.018,
+          y: 19,
+          duration: def.isLead ? 1650 : 1820,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut',
+        });
         this.bodyLayer.add(standImg);
       }
     }

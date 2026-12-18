@@ -27,6 +27,7 @@ export interface RosterCharacterEntry {
   playable: boolean;
   previewOnly: boolean;
   portraitKey?: string;
+  cardKey?: string;
   standKey?: string;
   themeColor: number;
   accentColor: number;
@@ -83,6 +84,7 @@ export const ROSTER_CATALOG: readonly RosterCharacterEntry[] = [
     playable: true,
     previewOnly: false,
     portraitKey: 'portrait_qingxiao',
+    cardKey: 'card_qingxiao',
     standKey: 'stand_qingxiao',
     themeColor: 0x38f2d1,
     accentColor: 0xe8c77b,
@@ -105,17 +107,20 @@ export const ROSTER_CATALOG: readonly RosterCharacterEntry[] = [
     faction: 'WuWa',
     factionLabel: '《鳴潮》動作身法派',
     element: '湮滅',
-    weapon: '長刃「命理崩毀之弦」',
-    roleTag: '剪刀電鋸聚怪減防',
-    playable: false,
-    previewOnly: true,
+    weapon: '曇切（剪刃⇄圓盤鋸）',
+    roleTag: '巨剪脫手合軸＆電鋸破防',
+    playable: true,
+    previewOnly: false,
     portraitKey: 'portrait_chisa',
-    themeColor: 0xf43f5e,
-    accentColor: 0xfda4af,
-    summary: ' Phase 4 即將登場！雙手操控巨剪變形電鋸吸附敵群，掛載「虛無絞痕」無視防禦並兼顧治療。',
+    cardKey: 'card_chisa',
+    standKey: 'stand_chisa',
+    themeColor: 0xe11d48,
+    accentColor: 0xc084fc,
+    summary: '剪刃 4 段《斷命之鋏》脫手合剪全隊回血 ⇄ 滿鋸環變形 60FPS 高轉速圓盤電鋸長按吸附絞殺，S1 掛「虛無絞痕」全隊無視 18% 防禦！',
     mechanicsGuide: [
-      '命弦・本流 ⇄ 電鋸熱力：普通剪刀連斬積累鋸環殘響，滿槽咬合變形進入高吸附電鋸絞殺。',
-      'S1 解弦之眼：突進聚怪並掛「虛無絞痕」（無視 18% 防禦），擊殺目標重置冷卻。',
+      '雙形態【剪刀常態 ⇄ 鋸環電鋸】：普攻第 4 段《斷命之鋏》拋出脫手巨剪 0.55s 後自動合剪爆破＋全隊回血 12%（中途切人仍生效！）；集滿 100 鋸環按 S2 變形電鋸，長按 J 持續壓鋸吸附絞殺，第 3 段後下劈《鋸環・終結》賦予全隊 25% 護盾！',
+      'S1【解弦之眼】＆空中【命弦・掠行】：S1 射出紅弦聚怪並掛 30s「虛無絞痕」（全隊攻擊無視 18% 防禦＋擊殺重置 S1，短時間按 J 順弦瞬移突刺）；空中按閃避可踩巨剪高速滑翔，途中按 J 施放《垂落終焉》下落劈剪！',
+      '必殺技【即刻・歸無】：展開黑白紅解弦空間，超巨型雙刃橫跨全屏「喀嚓」剪碎敵陣（全隊回血 20%＋直充 50 鋸環＋15s 萬縷匯終電鋸傷害翻倍）！',
     ],
     skillsPreview: [
       { slot: '普攻', name: '俱寂 ⇄ 鋸環', desc: '剪刀 2 段俐落裁切；電鋸態長按持續高速絞殺並疊護盾' },
@@ -126,6 +131,7 @@ export const ROSTER_CATALOG: readonly RosterCharacterEntry[] = [
   },
   {
     id: 'suisui',
+    cardKey: 'card_suisui',
     name: '穗穗',
     faction: 'WuWa',
     factionLabel: '《鳴潮》動作身法派',
@@ -146,6 +152,7 @@ export const ROSTER_CATALOG: readonly RosterCharacterEntry[] = [
   },
   {
     id: 'xin',
+    cardKey: 'card_xin',
     name: '心',
     faction: 'WuWa',
     factionLabel: '《鳴潮》動作身法派',
@@ -166,6 +173,7 @@ export const ROSTER_CATALOG: readonly RosterCharacterEntry[] = [
   },
   {
     id: 'camellya',
+    cardKey: 'card_camellya',
     name: '椿',
     faction: 'WuWa',
     factionLabel: '《鳴潮》動作身法派',
@@ -197,6 +205,7 @@ export const ROSTER_CATALOG: readonly RosterCharacterEntry[] = [
     playable: true,
     previewOnly: false,
     portraitKey: 'portrait_huohua',
+    cardKey: 'card_huohua',
     standKey: 'stand_huohua',
     themeColor: 0xfb7185,
     accentColor: 0xfacc15,
@@ -224,6 +233,7 @@ export const ROSTER_CATALOG: readonly RosterCharacterEntry[] = [
     playable: false,
     previewOnly: true,
     portraitKey: 'portrait_silverwolf_999',
+    cardKey: 'card_silverwolf_999',
     themeColor: 0x818cf8,
     accentColor: 0x22d3ee,
     summary: '滿級形態原畫已入庫！累積隱藏分開啟復古 8-bit 電玩結界，普攻變為跨波次保留的 100 段折返彈射與盲盒抽獎。',
@@ -240,6 +250,7 @@ export const ROSTER_CATALOG: readonly RosterCharacterEntry[] = [
   },
   {
     id: 'danheng_il',
+    cardKey: 'card_danheng_il',
     name: '丹恆·飲月',
     faction: 'HSR',
     factionLabel: '《崩鐵》命途規則派',
@@ -260,6 +271,7 @@ export const ROSTER_CATALOG: readonly RosterCharacterEntry[] = [
   },
   {
     id: 'aha',
+    cardKey: 'card_aha',
     name: '星神☆阿哈',
     faction: 'HSR',
     factionLabel: '《崩鐵》命途規則派',
@@ -280,7 +292,7 @@ export const ROSTER_CATALOG: readonly RosterCharacterEntry[] = [
   },
 ];
 
-export const PLAYABLE_CHARACTER_IDS: readonly CharacterId[] = ['qingxiao', 'huohua'];
+export const PLAYABLE_CHARACTER_IDS: readonly CharacterId[] = ['qingxiao', 'huohua', 'chisa'];
 
 export const STAGE_CATALOG: readonly StageCatalogEntry[] = [
   {
@@ -290,7 +302,7 @@ export const STAGE_CATALOG: readonly StageCatalogEntry[] = [
     factionTheme: '《鳴潮》夢州雲海景觀（5 波白盒實戰檢定場）',
     wavesCount: 5,
     playable: true,
-    bossName: '天傀劫煞・無瑕的末途（規劃中）',
+    bossName: '天傀劫煞・無瑕的末途',
     summary: '5 層夢州奇峰視差與玄方城古風機傀檢定場，實測清宵制空彈刀與火花地面清雜配合。',
     accentColor: 0x38f2d1,
   },
@@ -457,7 +469,13 @@ export function getStageEntry(id: string): StageCatalogEntry {
 export function getDuoSynergyText(leadId: RosterCharacterId, subId: RosterCharacterId): string {
   const pair = [leadId, subId].sort().join('+');
   if (pair === 'huohua+qingxiao') {
-    return '跨界連攜：清宵制空彈刀破韌 ⇄ 火花笑點全隊暴傷 +80%・清群收割（協奏增傷 +20%）';
+    return '跨界連攜：清宵制空彈刀破韌 ⇄ 火花笑點全隊暴傷・煙火清群（協奏增傷 +20%）';
+  }
+  if (pair === 'chisa+huohua') {
+    return '跨界連攜：千咲紅弦聚怪＋虛無絞痕無視 18% 防禦 ⇄ 火花聚光光線炮＆脫手巨剪合軸回血！';
+  }
+  if (pair === 'chisa+qingxiao') {
+    return '雙劍刃合軸：千咲脫手巨剪回血＋無視 18% 防禦破盾 ⇄ 清宵仙身萬劍制空收割！';
   }
   const lead = getRosterEntry(leadId);
   const sub = getRosterEntry(subId);

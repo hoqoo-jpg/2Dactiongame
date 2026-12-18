@@ -16,6 +16,12 @@ import { CharacterContext, SpriteVfxOptions } from '../characters/CharacterConte
 import { CharacterController } from '../characters/CharacterController';
 import { QingxiaoController } from '../characters/QingxiaoController';
 import { HuohuaController } from '../characters/HuohuaController';
+import { ChisaController } from '../characters/ChisaController';
+import {
+  getStage1BossDialogue,
+  getStage1OpeningDialogue,
+  getTacticalChatter,
+} from '../data/storyDialogues';
 import {
   CharacterConfig,
   CharacterId,
@@ -95,7 +101,10 @@ export class BattleScene extends Phaser.Scene {
   private party: Record<CharacterId, PartyMemberState> = {
     qingxiao: { hp: 1000, maxHp: 1000, energy: 45, s1ReadyAt: 0, s2ReadyAt: 0 },
     huohua: { hp: 960, maxHp: 960, energy: 45, s1ReadyAt: 0, s2ReadyAt: 0 },
+    chisa: { hp: 1080, maxHp: 1080, energy: 45, s1ReadyAt: 0, s2ReadyAt: 0 },
   };
+  private partyShieldHp = 0;
+  private partyShieldUntil = 0;
   private switchReadyAt = 0;
   private readonly switchCooldownMs = 1500;
   private outroDmgMult = 1;
@@ -179,15 +188,19 @@ export class BattleScene extends Phaser.Scene {
     const buff = gameState.activeRelayBuff;
 
     const startEnergy = Math.min(this.maxEnergy, 45 + (buff?.startEnergyBonus ?? 0));
-    const qMax = charactersData.qingxiao.baseStats.maxHp;
-    const hMax = charactersData.huohua.baseStats.maxHp;
-    const qHp = Math.min(qMax, Math.round(qMax * (buff ? 0.78 + buff.healRatio : 1)));
-    const hHp = Math.min(hMax, Math.round(hMax * (buff ? 0.78 + buff.healRatio : 1)));
+    const makeMemberState = (cid: CharacterId): PartyMemberState => {
+      const mMax = charactersData[cid].baseStats.maxHp;
+      const mHp = Math.min(mMax, Math.round(mMax * (buff ? 0.78 + buff.healRatio : 1)));
+      return { hp: mHp, maxHp: mMax, energy: startEnergy, s1ReadyAt: 0, s2ReadyAt: 0 };
+    };
 
     this.party = {
-      qingxiao: { hp: qHp, maxHp: qMax, energy: startEnergy, s1ReadyAt: 0, s2ReadyAt: 0 },
-      huohua: { hp: hHp, maxHp: hMax, energy: startEnergy, s1ReadyAt: 0, s2ReadyAt: 0 },
+      qingxiao: makeMemberState('qingxiao'),
+      huohua: makeMemberState('huohua'),
+      chisa: makeMemberState('chisa'),
     };
+    this.partyShieldHp = 0;
+    this.partyShieldUntil = 0;
 
     const lead = this.party[this.activeCharId];
     this.hp = lead.hp;
@@ -476,6 +489,9 @@ export class BattleScene extends Phaser.Scene {
             title: def.title,
             subtitle: def.subtitle,
           });
+          if (def.objective?.kind === 'defend') {
+            this.emitStandbyChatter('defend_start');
+          }
         }
       },
       onWaveCleared: (waveIndex, isBossWave) => {
@@ -513,6 +529,20 @@ export class BattleScene extends Phaser.Scene {
             if (this.scene.isActive() && this.playerCollider?.active) {
               this.cameras.main.startFollow(this.playerCollider, true, 0.12, 0.12);
               this.cameras.main.setDeadzone(180, 80);
+              const standbyId = this.getStandbyCharId();
+              this.waveManager.setAiFrozen(true);
+              this.game.events.emit('hud:dialogue', {
+                lines: getStage1BossDialogue(
+                  this.activeCharId,
+                  standbyId,
+                  this.waveManager.getRoute() === 'B'
+                ),
+                onDone: () => {
+                  if (this.scene.isActive() && !this.battleEnded) {
+                    this.waveManager.setAiFrozen(false);
+                  }
+                },
+              });
             }
           },
         });
@@ -555,6 +585,7 @@ export class BattleScene extends Phaser.Scene {
         if (survived) {
           this.soundMgr.playLikeDing();
           this.game.events.emit('hud:banner', '✦ 守護成功！天工陣眼完好 — B 線獎勵 ×1.5 保留');
+          this.emitStandbyChatter('defend_clear');
         } else {
           this.game.events.emit('hud:banner', '守點結束 · 陣眼已崩毀');
         }
@@ -571,6 +602,7 @@ export class BattleScene extends Phaser.Scene {
     this.controllers = {
       qingxiao: new QingxiaoController(),
       huohua: new HuohuaController(),
+      chisa: new ChisaController(),
     };
     this.charContext = this.createCharacterContext();
 
@@ -596,6 +628,9 @@ export class BattleScene extends Phaser.Scene {
     const onHudSkill1Release = () => {
       this.inputManager.releaseVirtualSkill1();
     };
+    const onHudDashRelease = () => {
+      this.inputManager.releaseVirtualDash();
+    };
     const onHudSelectWave = (waveNum: number) => {
       this.soundMgr.unlock();
       this.cancelOpeningCeremony();
@@ -617,6 +652,7 @@ export class BattleScene extends Phaser.Scene {
     this.game.events.on('hud:action', onHudAction);
     this.game.events.on('hud:attackRelease', onHudAttackRelease);
     this.game.events.on('hud:skill1Release', onHudSkill1Release);
+    this.game.events.on('hud:dashRelease', onHudDashRelease);
     this.game.events.on('hud:selectWave', onHudSelectWave);
     this.game.events.on('hud:testAction', onHudTestAction);
     this.game.events.on('hud:finishBattle', onHudFinishBattle);
@@ -641,6 +677,7 @@ export class BattleScene extends Phaser.Scene {
         this.game.events.off('hud:action', onHudAction);
         this.game.events.off('hud:attackRelease', onHudAttackRelease);
         this.game.events.off('hud:skill1Release', onHudSkill1Release);
+        this.game.events.off('hud:dashRelease', onHudDashRelease);
         this.game.events.off('hud:selectWave', onHudSelectWave);
         this.game.events.off('hud:testAction', onHudTestAction);
         this.game.events.off('hud:finishBattle', onHudFinishBattle);
@@ -719,11 +756,17 @@ export class BattleScene extends Phaser.Scene {
       });
     });
 
-    this.openingWaveTimer = this.time.delayedCall(960, () => {
+    this.openingWaveTimer = this.time.delayedCall(920, () => {
       this.openingWaveTimer = null;
-      if (this.scene.isActive() && !this.battleEnded) {
-        this.waveManager.startWave(1, this.playerX);
-      }
+      if (!this.scene.isActive() || this.battleEnded) return;
+      this.game.events.emit('hud:dialogue', {
+        lines: getStage1OpeningDialogue(this.PARTY_ORDER[0], this.PARTY_ORDER[1]),
+        onDone: () => {
+          if (this.scene.isActive() && !this.battleEnded && this.waveManager.enemies.length === 0) {
+            this.waveManager.startWave(1, this.playerX);
+          }
+        },
+      });
     });
 
     if (gameState.activeRelayBuff) {
@@ -760,6 +803,7 @@ export class BattleScene extends Phaser.Scene {
     );
     this.impactVfx.playSpawnRift(this.playerX, this.GROUND_Y, 0xe8c77b, false);
     this.game.events.emit('hud:banner', '⑂ 路線分歧 · 走入門扉停留片刻即可選擇路線');
+    this.emitStandbyChatter('route_gate');
   }
 
   private onRouteChosen(route: StageRouteId): void {
@@ -779,6 +823,7 @@ export class BattleScene extends Phaser.Scene {
           subtitle: 'B 路線 · 劫炎異變 · 通關獎勵 ×1.5',
           accentColor: 0xff7a3d,
         });
+        this.emitStandbyChatter('route_b_enter');
       } else {
         this.cameras.main.flash(120, 190, 255, 240);
         this.game.events.emit('hud:banner', 'A 路線 · 玄方正道 — 前進匣林苑！');
@@ -1448,7 +1493,11 @@ export class BattleScene extends Phaser.Scene {
     this.controllers[incomingId].onEnterActive(this.charContext, now);
     this.soundMgr.playTagSwitch();
     this.soundMgr.speakBattleLine(
-      incomingId === 'huohua' ? '火花登場，鏡頭看這邊！' : '琴劍同鳴，交給我吧！',
+      incomingId === 'huohua'
+        ? '火花登場，鏡頭看這邊！'
+        : incomingId === 'chisa'
+          ? '命理崩毀之弦，交給我裁斷！'
+          : '琴劍同鳴，交給我吧！',
       incomingId
     );
     const themeNum = hexToNumber(this.charCfg.hud.themeColor);
@@ -1738,7 +1787,17 @@ export class BattleScene extends Phaser.Scene {
     }
 
     const armor = this.activeController.getSuperArmorConfig(now);
-    const incoming = Math.round(damage * (armor.active ? armor.damageMultiplier : 1));
+    let incoming = Math.round(damage * (armor.active ? armor.damageMultiplier : 1));
+    if (now < this.partyShieldUntil && this.partyShieldHp > 0) {
+      const absorbed = Math.min(this.partyShieldHp, incoming);
+      this.partyShieldHp -= absorbed;
+      incoming -= absorbed;
+      if (incoming <= 0) {
+        this.soundMgr.playParry();
+        this.spawnRingVfx(this.playerX, this.playerCenterY - 8, 0xc084fc, 1.15);
+        return;
+      }
+    }
     this.damageTakenTotal += incoming;
     this.hp = Math.max(100, this.hp - incoming);
     this.soundMgr.playHit(!armor.active);
@@ -2664,6 +2723,24 @@ export class BattleScene extends Phaser.Scene {
         self.outroBuffUntil = self.time.now + durationMs;
         self.outroBuffLabel = label;
       },
+      healParty: (ratio: number) => {
+        const activeHeal = Math.round(self.maxHp * ratio);
+        self.hp = Math.min(self.maxHp, self.hp + activeHeal);
+        for (const pid of self.PARTY_ORDER) {
+          const slot = self.party[pid];
+          if (pid === self.activeCharId) {
+            slot.hp = self.hp;
+          } else {
+            slot.hp = Math.min(slot.maxHp, slot.hp + Math.round(slot.maxHp * ratio));
+          }
+        }
+        self.spawnRingVfx(self.playerX, self.playerCenterY, 0x34d399, 1.35);
+      },
+      grantPartyShield: (ratio: number, durationMs: number) => {
+        self.partyShieldHp = Math.max(self.partyShieldHp, Math.round(self.maxHp * ratio));
+        self.partyShieldUntil = self.time.now + durationMs;
+        self.spawnRingVfx(self.playerX, self.playerCenterY, 0xc084fc, 1.5);
+      },
       spawnProjectile: (spec: ProjectileSpec) => self.projectileSystem.spawn(spec),
       spawnSpriteVfx: (texKey, animKey, x, y, opts?: SpriteVfxOptions) =>
         self.spawnSpriteVfx(texKey, animKey, x, y, opts),
@@ -2673,6 +2750,25 @@ export class BattleScene extends Phaser.Scene {
       spawnGroundDust: (x, y, count, spread) => self.spawnGroundDust(x, y, count, spread),
       spawnGhostAfterimage: (tint) => self.spawnGhostAfterimage(tint),
     };
+  }
+
+  private getStandbyCharId(): CharacterId {
+    const nextIndex = (this.PARTY_ORDER.indexOf(this.activeCharId) + 1) % this.PARTY_ORDER.length;
+    return this.PARTY_ORDER[nextIndex];
+  }
+
+  private emitStandbyChatter(
+    event: 'route_gate' | 'route_b_enter' | 'defend_start' | 'defend_clear'
+  ): void {
+    const standbyId = this.getStandbyCharId();
+    const spec = getTacticalChatter(event, standbyId);
+    const cfg = charactersData[spec.speakerId];
+    this.game.events.emit('hud:chatter', {
+      speakerId: spec.speakerId,
+      speakerName: cfg.name,
+      themeColor: hexToNumber(cfg.hud.themeColor),
+      text: spec.text,
+    });
   }
 
   private emitHudSnapshot(): void {

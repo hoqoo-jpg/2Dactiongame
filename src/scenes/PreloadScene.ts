@@ -70,6 +70,23 @@ export class PreloadScene extends Phaser.Scene {
     }
     this.load.image('stand_qingxiao', 'assets/ui/portraits/qingxiao_stand.png');
     this.load.image('stand_huohua', 'assets/ui/portraits/huohua_stand.png');
+    this.load.image('stand_chisa', 'assets/ui/portraits/chisa_stand.png');
+
+    // Load dedicated vertical Gacha roster cards (7-head-tall ready + backlit concept silhouettes)
+    const cardIds = [
+      'qingxiao',
+      'huohua',
+      'chisa',
+      'suisui',
+      'xin',
+      'camellya',
+      'silverwolf_999',
+      'danheng_il',
+      'aha',
+    ];
+    for (const cid of cardIds) {
+      this.load.image(`card_${cid}`, `assets/ui/cards/${cid}_card.jpg`);
+    }
 
     // Load Fusion UI backdrops & RPG drop icons
     this.load.image('ui_bg_title_cover', 'assets/ui/bg_title_cover.jpg');

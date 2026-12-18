@@ -1,4 +1,4 @@
-import { SoundProfile } from '../characters/types';
+import { CharacterId, SoundProfile } from '../characters/types';
 
 type SampleBankKey =
   | 'blade_whoosh'
@@ -242,7 +242,7 @@ export class SoundManager {
 
   // ==================== Character Combat Voice Callouts ====================
 
-  public speakBattleLine(line: string, characterId: 'qingxiao' | 'huohua', priority = false): void {
+  public speakBattleLine(line: string, characterId: CharacterId, priority = false): void {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     const wallNow = performance.now();
     if (!priority && wallNow - this.lastVoiceMs < 2200) return;
@@ -254,8 +254,8 @@ export class SoundManager {
       const utter = new SpeechSynthesisUtterance(line);
       utter.lang = 'zh-TW';
       utter.volume = 0.82;
-      utter.rate = characterId === 'huohua' ? 1.18 : 1.06;
-      utter.pitch = characterId === 'huohua' ? 1.28 : 0.96;
+      utter.rate = characterId === 'huohua' ? 1.18 : characterId === 'chisa' ? 1.02 : 1.06;
+      utter.pitch = characterId === 'huohua' ? 1.28 : characterId === 'chisa' ? 0.88 : 0.96;
       synth.speak(utter);
     } catch {
       // Ignore TTS restrictions on silent mobile WebViews
@@ -267,6 +267,10 @@ export class SoundManager {
   public playSlash(step: number): void {
     if (this.profile === 'carnival_pop') {
       this.playClap(step);
+      return;
+    }
+    if (this.profile === 'scissor_chainsaw') {
+      this.playScissorSnip(step >= 3);
       return;
     }
     const pitch = 0.92 + step * 0.06 + (Math.random() - 0.5) * 0.04;
@@ -376,9 +380,35 @@ export class SoundManager {
     if (this.profile === 'carnival_pop') {
       this.playSample('carnival_boom', 0.75, 0.96, 0, 0.12);
       this.speakBattleLine('萬我狂歡，鏡頭不要停！', 'huohua', true);
+    } else if (this.profile === 'scissor_chainsaw') {
+      this.playSample('parry_clang', 0.86, 0.84, 0, 0.08);
+      this.speakBattleLine('命理之弦，即刻歸無！', 'chisa', true);
     } else {
       this.playSample('guqin_strum', 0.78, 1.06, 0, 0.1);
       this.speakBattleLine('寒光，渡盡寰塵！', 'qingxiao', true);
+    }
+  }
+
+  /** Crisp metallic twin-blade scissor snip / space-sever clang for Chisa */
+  public playScissorSnip(heavy = false): void {
+    this.vibrate(heavy ? [18, 14, 28] : 9);
+    const rate = (heavy ? 0.86 : 1.16) + (Math.random() - 0.5) * 0.06;
+    this.playSample('blade_whoosh', heavy ? 0.68 : 0.52, rate);
+    this.playSample('parry_clang', heavy ? 0.64 : 0.36, heavy ? 1.12 : 1.48, 0, 0.02);
+  }
+
+  /** High-RPM mechanical buzzsaw tooth bite tick for Chisa's Chainsaw Mode */
+  public playBuzzsawTick(heavyFinisher = false): void {
+    if (heavyFinisher) {
+      this.vibrate([24, 18, 38]);
+      this.playSample('hit_heavy', 0.84, 0.88);
+      this.playSample('break_shatter', 0.62, 1.14, 0, 0.03);
+      return;
+    }
+    this.vibrate(6);
+    if (!this.playSample('hit_light', 0.44, 1.38 + Math.random() * 0.16)) {
+      const ctx = this.ensureContext();
+      if (ctx) this.playNoise(ctx, ctx.currentTime, 0.045, 1850, 0.14);
     }
   }
 

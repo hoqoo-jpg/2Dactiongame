@@ -55,6 +55,7 @@ interface PersistedSave {
   currency: number;
   bestRanks: Record<string, string>;
   stage1BRouteCleared?: boolean;
+  party?: [CharacterId, CharacterId];
 }
 
 const SAVE_KEY = 'cross_arpg_save_v1';
@@ -87,6 +88,16 @@ class GameStateManager {
       if (parsed.stage1BRouteCleared === true) {
         this.stage1BRouteCleared = true;
       }
+      const validIds: CharacterId[] = ['qingxiao', 'huohua', 'chisa'];
+      if (
+        Array.isArray(parsed.party) &&
+        parsed.party.length === 2 &&
+        validIds.includes(parsed.party[0]) &&
+        validIds.includes(parsed.party[1]) &&
+        parsed.party[0] !== parsed.party[1]
+      ) {
+        this.party = [parsed.party[0], parsed.party[1]];
+      }
     } catch {
       // Ignore storage read issues on restricted webviews
     }
@@ -98,6 +109,7 @@ class GameStateManager {
         currency: this.currency,
         bestRanks: this.bestRanks,
         stage1BRouteCleared: this.stage1BRouteCleared,
+        party: this.party,
       };
       window.localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
     } catch {
@@ -107,12 +119,22 @@ class GameStateManager {
 
   public swapPartyOrder(): void {
     this.party = [this.party[1], this.party[0]];
+    this.persistSave();
   }
 
+  /**
+   * 3+ Playable Roster Team Builder:
+   * - Tapping current 2P swaps 1P ⇄ 2P;
+   * - Tapping an off-team playable hero assigns them as 1P while keeping previous 1P as 2P!
+   */
   public setPartyLead(id: CharacterId): void {
     if (this.party[0] === id) return;
-    const other: CharacterId = id === 'qingxiao' ? 'huohua' : 'qingxiao';
-    this.party = [id, other];
+    if (this.party[1] === id) {
+      this.party = [id, this.party[0]];
+    } else {
+      this.party = [id, this.party[0]];
+    }
+    this.persistSave();
   }
 
   public getStreakMultiplier(): number {

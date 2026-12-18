@@ -354,5 +354,204 @@
       "airAttackFallSpeed": 540,
       "maxFallSpeed": 680
     }
+  },
+  "chisa": {
+    "id": "chisa",
+    "name": "千咲",
+    "faction": "WuWa",
+    "element": "Havoc",
+    "weapon": "曇切（剪刃⇄圓盤鋸）",
+    "soundProfile": "scissor_chainsaw",
+    "cutinTheme": {
+      "bgColor": "#09090b",
+      "topLineColor": "#e11d48",
+      "bottomLineColor": "#c084fc",
+      "titleColor": "#ffe4e6",
+      "subtitleColor": "#f4f4f5",
+      "strokeColor": "#4c0519",
+      "textSide": "left",
+      "motion": {
+        "preset": "crimson_unravel",
+        "durationMs": 1360,
+        "fadeOutMs": 380,
+        "startScale": 1.18,
+        "endScale": 1.0,
+        "panX": 18
+      }
+    },
+    "baseStats": {
+      "maxHp": 1080,
+      "atk": 134,
+      "moveSpeed": 345,
+      "jumpForce": 625,
+      "maxEnergy": 100
+    },
+    "assets": {
+      "atlasImage": "assets/characters/chisa/sprite-sheet-alpha.png",
+      "atlasJson": "assets/characters/chisa/aseprite.json",
+      "cutin": "assets/cutins/chisa_ult.png",
+      "cutinForeground": "assets/cutins/chisa_ult_fg.png",
+      "vfx": {
+        "scissor_slash": {
+          "path": "assets/vfx/chisa_scissor_slash.png",
+          "type": "spritesheet",
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "frameRate": 22
+        },
+        "chainsaw_sparks": {
+          "path": "assets/vfx/chisa_chainsaw_sparks.png",
+          "type": "spritesheet",
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "frameRate": 24
+        },
+        "red_threads": {
+          "path": "assets/vfx/chisa_red_threads.png",
+          "type": "image"
+        },
+        "space_cut": {
+          "path": "assets/vfx/chisa_space_cut.png",
+          "type": "spritesheet",
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "frameRate": 18
+        },
+        "saw_shaft": {
+          "path": "assets/vfx/chisa_saw_shaft.png",
+          "type": "image"
+        },
+        "saw_disc": {
+          "path": "assets/vfx/chisa_saw_disc.png",
+          "type": "image"
+        },
+        "saw_core": {
+          "path": "assets/vfx/chisa_saw_core.png",
+          "type": "image"
+        },
+        "scissor_blade_top": {
+          "path": "assets/vfx/chisa_scissor_blade_top.png",
+          "type": "image"
+        },
+        "scissor_blade_bot": {
+          "path": "assets/vfx/chisa_scissor_blade_bot.png",
+          "type": "image"
+        }
+      }
+    },
+    "hud": {
+      "themeColor": "#e11d48",
+      "accentColor": "#c084fc",
+      "attackLabel": "俱寂",
+      "dashLabel": "收弦",
+      "jumpLabel": "掠行",
+      "skill1Label": "解弦",
+      "skill2Label": "齒軌",
+      "skill2ActiveLabel": "鋸環",
+      "ultLabel": "歸無",
+      "ultTitle": "即刻·歸無",
+      "ultSubtitle": "這樣一來……命理之弦就裁斷了！"
+    },
+    "skills": {
+      "skill1CdMs": 6000,
+      "skill2CdMs": 9500,
+      "immortalDurationMs": 15000,
+      "dashCdMs": 550
+    },
+    "animTimings": {
+      "idle": [
+        220,
+        180,
+        180,
+        220
+      ],
+      "run": [
+        76,
+        70,
+        68,
+        76,
+        70,
+        68
+      ],
+      "jump": [
+        75,
+        110,
+        110,
+        90
+      ],
+      "dash": [
+        46,
+        68,
+        65,
+        55
+      ],
+      "atk1": [
+        50,
+        48,
+        120,
+        145
+      ],
+      "atk2": [
+        50,
+        48,
+        120,
+        150
+      ],
+      "atk3": [
+        58,
+        52,
+        135,
+        155
+      ],
+      "atk4": [
+        68,
+        58,
+        150,
+        170
+      ],
+      "skill1": [
+        64,
+        58,
+        155,
+        130
+      ],
+      "skill2": [
+        76,
+        68,
+        195,
+        140
+      ],
+      "ult": [
+        115,
+        95,
+        175,
+        155
+      ],
+      "hurt": [
+        65,
+        85,
+        65,
+        55
+      ],
+      "saw_blitz": [
+        58,
+        68,
+        115,
+        135
+      ],
+      "saw_finisher": [
+        80,
+        130,
+        145,
+        115
+      ]
+    },
+    "airPhysics": {
+      "airGravityScale": 0.9,
+      "airAttackGravityScale": 0.72,
+      "immortalGravityScale": 0.85,
+      "airAttackFallSpeed": 280,
+      "maxFallSpeed": 560
+    }
   }
 }

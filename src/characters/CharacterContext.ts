@@ -116,6 +116,10 @@ export interface CharacterContext {
   emitBanner(msg: string): void;
   emitCutIn(payload: CutinPayload): void;
   setOutroBuff(dmgMult: number, durationMs: number, label: string): void;
+  /** Heals both active and standby party members by `ratio * maxHp`. */
+  healParty(ratio: number): void;
+  /** Grants a damage-absorbing barrier (`ratio * maxHp`) to the team for `durationMs`. */
+  grantPartyShield(ratio: number, durationMs: number): void;
 
   spawnProjectile(spec: ProjectileSpec): void;
   spawnSpriteVfx(

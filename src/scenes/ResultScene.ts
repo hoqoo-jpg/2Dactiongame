@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { BattleReport, gameState } from '../core/GameState';
 import { uiSound } from '../core/SoundManager';
 import { getRosterEntry } from '../data/rosterCatalog';
+import { getRelayLoungeToast } from '../data/storyDialogues';
 import {
   FUSION_COLORS,
   createFusionButton,
@@ -202,16 +203,16 @@ export class ResultScene extends Phaser.Scene {
     sceneGfx.strokeEllipse(-330, 174, 392, 36);
     drawChamferedRect(
       sceneGfx,
-      -330,
-      304,
-      424,
-      32,
-      8,
+      -324,
+      298,
+      456,
+      50,
+      9,
       0x070d1b,
-      0.84,
+      0.88,
       FUSION_COLORS.gold,
-      0.62,
-      1.3
+      0.68,
+      1.4
     );
     this.uiRoot.add(sceneGfx);
 
@@ -228,11 +229,14 @@ export class ResultScene extends Phaser.Scene {
     }
 
     const campCaption = this.add
-      .text(-330, 304, '《星軌中繼站 · 共鳴茶歇》  特調飲料與狀態整補中', {
-        fontFamily: FONT_TITLE,
-        fontSize: '15px',
+      .text(-324, 298, getRelayLoungeToast(leadId, subId), {
+        fontFamily: FONT_UI,
+        fontSize: '12.5px',
         fontStyle: 'bold',
         color: FUSION_COLORS.textGold,
+        wordWrap: { width: 432, useAdvancedWrap: true },
+        align: 'center',
+        lineSpacing: 3,
       })
       .setOrigin(0.5);
     this.uiRoot.add(campCaption);

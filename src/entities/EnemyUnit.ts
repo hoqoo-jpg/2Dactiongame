@@ -211,6 +211,8 @@ export class EnemyUnit {
   private mindLockStacks = 0;
   private mindLockTimer = 0;
   private blockedUntil = 0;
+  private voidBrandUntil = 0;
+  private voidBrandDotAccum = 0;
 
   private stateTimer = 0;
   private attackCooldown = 0;
@@ -776,6 +778,22 @@ export class EnemyUnit {
     return broke;
   }
 
+  /** 千咲【虛無絞痕】：持續 30s，全隊攻擊無視 18% 防禦（對正面重盾額外穿透），並每 2s 觸發虛湮跳傷 */
+  public applyVoidBrand(durationMs = 30000): void {
+    if (!this.isAlive()) return;
+    const now = this.scene.time.now;
+    const wasBranded = now < this.voidBrandUntil;
+    this.voidBrandUntil = Math.max(this.voidBrandUntil, now + durationMs);
+    if (!wasBranded) {
+      this.voidBrandDotAccum = 0;
+      this.spawnFloatingText(this.sprite.x, this.body.top - 24, '✂ 虛無絞痕', '#fb7185', 1.02);
+    }
+  }
+
+  public hasVoidBrand(timeNow = this.scene.time.now): boolean {
+    return this.isAlive() && timeNow < this.voidBrandUntil;
+  }
+
   public applyBlocked(durationMs = 2000): void {
     if (!this.isAlive()) return;
     this.blockedUntil = Math.max(this.blockedUntil, this.scene.time.now + durationMs);
@@ -841,13 +859,19 @@ export class EnemyUnit {
     let finalDmg = damage;
     let finalTough = toughnessDamage;
 
+    const branded = this.hasVoidBrand();
     if (guarded) {
-      finalDmg = Math.max(4, Math.round(damage * (1 - this.config.frontalBlockRatio)));
-      // Heavy toughness attacks still chew into shield poise
-      finalTough = Math.round(toughnessDamage * 1.1);
+      const effectiveBlock = branded
+        ? this.config.frontalBlockRatio * 0.58
+        : this.config.frontalBlockRatio;
+      finalDmg = Math.max(4, Math.round(damage * (1 - effectiveBlock)));
+      finalTough = Math.round(toughnessDamage * (branded ? 1.28 : 1.1));
     } else if (backstab) {
       finalDmg = Math.round(damage * 1.18);
       finalTough = Math.round(toughnessDamage * 1.25);
+    }
+    if (branded) {
+      finalDmg = Math.round(finalDmg * 1.18);
     }
 
     this.hp = Math.max(0, this.hp - finalDmg);
@@ -1071,6 +1095,19 @@ export class EnemyUnit {
       this.mindLockTimer -= delta;
       if (this.mindLockTimer <= 0) {
         this.mindLockStacks = 0;
+      }
+    }
+
+    if (timeNow < this.voidBrandUntil && this.isAlive()) {
+      this.voidBrandDotAccum += delta;
+      if (this.voidBrandDotAccum >= 2000) {
+        this.voidBrandDotAccum -= 2000;
+        const dot = Math.min(Math.max(0, this.hp - 1), 16);
+        if (dot > 0) {
+          this.hp -= dot;
+          this.syncBars();
+          this.spawnFloatingText(this.sprite.x + 14, this.body.top - 12, `-${dot}`, '#e11d48', 0.86);
+        }
       }
     }
 

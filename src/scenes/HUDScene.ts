@@ -7,6 +7,9 @@ import { FONT_DISPLAY, FONT_MONO, FONT_TITLE, FONT_UI } from '../ui/fonts';
 import { FUSION_COLORS, drawChamferedRect } from '../ui/FusionUI';
 import { SkillIconId, ensureSkillIconTexture } from '../ui/SkillIcons';
 import { RENDER_SCALE, getLogicalHudSize } from '../core/DisplayScale';
+import { CharacterId } from '../characters/types';
+import { DialogueLine } from '../data/storyDialogues';
+import { StoryDialogueSystem } from '../ui/StoryDialogueSystem';
 
 interface StageIntroPayload {
   title: string;
@@ -123,6 +126,7 @@ export class HUDScene extends Phaser.Scene {
   private pauseBtnLabel!: Phaser.GameObjects.Text;
   private testDrawer!: MobileTestDrawer;
   private manualModal!: CombatManualModal;
+  private storyUi!: StoryDialogueSystem;
   private lastTestHasCheat = false;
 
   // Top-center tactical Boss HP & Toughness bar (visible only on Boss waves)
@@ -356,7 +360,7 @@ export class HUDScene extends Phaser.Scene {
     this.switchHpFill = this.add.rectangle(0, 0, 108, 5, 0xfb7185).setOrigin(0, 0.5);
 
     this.switchBtnBg.on('pointerdown', () => {
-      if (this.testDrawer.isOpen() || this.manualModal.isOpen()) return;
+      if (this.testDrawer.isOpen() || this.manualModal.isOpen() || this.storyUi.isDialogueOpen()) return;
       this.game.events.emit('hud:action', 'switch');
     });
 
@@ -528,6 +532,7 @@ export class HUDScene extends Phaser.Scene {
     this.createActionButtons();
     this.createBossTacticalBar();
     this.testDrawer = new MobileTestDrawer(this);
+    this.storyUi = new StoryDialogueSystem(this);
     this.manualModal = new CombatManualModal(this, {
       mode: 'battle_pause',
       onClose: () => {
@@ -570,6 +575,28 @@ export class HUDScene extends Phaser.Scene {
     const onHudWaveClear = (payload: WaveClearPayload) => {
       if (this.scene.isActive()) this.showWaveClear(payload);
     };
+    const onHudDialogue = (payload: { lines: DialogueLine[]; onDone?: () => void }) => {
+      if (!this.scene.isActive()) return;
+      this.forceResetJoystick();
+      this.storyUi.playDialogue(payload.lines, this.cachedW, this.cachedH, payload.onDone);
+    };
+    const onHudChatter = (payload: {
+      speakerId: CharacterId;
+      speakerName: string;
+      themeColor: number;
+      text: string;
+    }) => {
+      if (!this.scene.isActive()) return;
+      const safe = this.getSafeInsets(this.cachedH);
+      this.storyUi.showSideChatter(
+        payload.speakerId,
+        payload.speakerName,
+        payload.themeColor,
+        payload.text,
+        safe.left,
+        safe.top
+      );
+    };
     const onWindowBlur = () => this.forceResetJoystick();
     const onVisChange = () => {
       if (document.hidden) this.forceResetJoystick();
@@ -582,6 +609,8 @@ export class HUDScene extends Phaser.Scene {
     this.game.events.on('hud:stageIntro', onHudStageIntro);
     this.game.events.on('hud:waveCard', onHudWaveCard);
     this.game.events.on('hud:waveClear', onHudWaveClear);
+    this.game.events.on('hud:dialogue', onHudDialogue);
+    this.game.events.on('hud:chatter', onHudChatter);
     window.addEventListener('blur', onWindowBlur);
     document.addEventListener('visibilitychange', onVisChange);
 
@@ -594,6 +623,9 @@ export class HUDScene extends Phaser.Scene {
         this.game.events.off('hud:stageIntro', onHudStageIntro);
         this.game.events.off('hud:waveCard', onHudWaveCard);
         this.game.events.off('hud:waveClear', onHudWaveClear);
+        this.game.events.off('hud:dialogue', onHudDialogue);
+        this.game.events.off('hud:chatter', onHudChatter);
+        this.storyUi?.destroy();
         window.removeEventListener('blur', onWindowBlur);
         document.removeEventListener('visibilitychange', onVisChange);
         this.clearActiveCeremony();
@@ -1042,7 +1074,7 @@ export class HUDScene extends Phaser.Scene {
     this.leftZone = this.add.zone(0, 120, 620, 600).setOrigin(0, 0).setInteractive();
 
     this.leftZone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      if (this.testDrawer.isOpen() || this.manualModal.isOpen() || this.joyPointerId !== null) return;
+      if (this.testDrawer.isOpen() || this.manualModal.isOpen() || this.storyUi.isDialogueOpen() || this.joyPointerId !== null) return;
       this.joyPointerId = pointer.id;
       const lsz = getLogicalHudSize(this);
       const px = pointer.x / RENDER_SCALE;
@@ -1174,7 +1206,7 @@ export class HUDScene extends Phaser.Scene {
       };
 
       circle.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-        if (this.testDrawer.isOpen() || this.manualModal.isOpen() || ref.pointerId !== null) return;
+        if (this.testDrawer.isOpen() || this.manualModal.isOpen() || this.storyUi.isDialogueOpen() || ref.pointerId !== null) return;
         ref.pointerId = pointer.id;
         try {
           if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
@@ -1223,6 +1255,8 @@ export class HUDScene extends Phaser.Scene {
           this.game.events.emit('hud:attackRelease');
         } else if (b.action === 'skill1') {
           this.game.events.emit('hud:skill1Release');
+        } else if (b.action === 'dash') {
+          this.game.events.emit('hud:dashRelease');
         }
       }
     };

@@ -25,6 +25,7 @@ export class InputManager {
   private virtualMoveY = 0;
   private attackHeldVirtual = false;
   private skill1HeldVirtual = false;
+  private dashHeldVirtual = false;
   private attackWasHeld = false;
   private attackHoldStartMs = 0;
   private attackHoldTriggered = false;
@@ -155,6 +156,8 @@ export class InputManager {
       this.attackHeldVirtual = true;
     } else if (action === 'skill1') {
       this.skill1HeldVirtual = true;
+    } else if (action === 'dash') {
+      this.dashHeldVirtual = true;
     }
   }
 
@@ -164,6 +167,18 @@ export class InputManager {
 
   public releaseVirtualSkill1(): void {
     this.skill1HeldVirtual = false;
+  }
+
+  public releaseVirtualDash(): void {
+    this.dashHeldVirtual = false;
+  }
+
+  public isAttackHeld(): boolean {
+    return this.attackHeldVirtual || this.keys.attack.some((k) => k.isDown);
+  }
+
+  public isDashHeld(): boolean {
+    return this.dashHeldVirtual || this.keys.dash.some((k) => k.isDown);
   }
 
   public isSkill1Held(): boolean {
