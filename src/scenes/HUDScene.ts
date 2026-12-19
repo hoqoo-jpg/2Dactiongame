@@ -10,6 +10,7 @@ import { RENDER_SCALE, getLogicalHudSize } from '../core/DisplayScale';
 import { CharacterId } from '../characters/types';
 import { DialogueLine } from '../data/storyDialogues';
 import { StoryDialogueSystem } from '../ui/StoryDialogueSystem';
+import { MuramasaMiniMap } from '../ui/MuramasaMiniMap';
 
 interface StageIntroPayload {
   title: string;
@@ -127,6 +128,7 @@ export class HUDScene extends Phaser.Scene {
   private testDrawer!: MobileTestDrawer;
   private manualModal!: CombatManualModal;
   private storyUi!: StoryDialogueSystem;
+  private miniMap!: MuramasaMiniMap;
   private lastTestHasCheat = false;
 
   // Top-center tactical Boss HP & Toughness bar (visible only on Boss waves)
@@ -360,7 +362,7 @@ export class HUDScene extends Phaser.Scene {
     this.switchHpFill = this.add.rectangle(0, 0, 108, 5, 0xfb7185).setOrigin(0, 0.5);
 
     this.switchBtnBg.on('pointerdown', () => {
-      if (this.testDrawer.isOpen() || this.manualModal.isOpen() || this.storyUi.isDialogueOpen()) return;
+      if (this.testDrawer.isOpen() || this.manualModal.isOpen() || this.storyUi.isDialogueOpen() || this.miniMap.isModalOpen()) return;
       this.game.events.emit('hud:action', 'switch');
     });
 
@@ -533,6 +535,7 @@ export class HUDScene extends Phaser.Scene {
     this.createBossTacticalBar();
     this.testDrawer = new MobileTestDrawer(this);
     this.storyUi = new StoryDialogueSystem(this);
+    this.miniMap = new MuramasaMiniMap(this);
     this.manualModal = new CombatManualModal(this, {
       mode: 'battle_pause',
       onClose: () => {
@@ -626,6 +629,7 @@ export class HUDScene extends Phaser.Scene {
         this.game.events.off('hud:dialogue', onHudDialogue);
         this.game.events.off('hud:chatter', onHudChatter);
         this.storyUi?.destroy();
+        this.miniMap?.destroy();
         window.removeEventListener('blur', onWindowBlur);
         document.removeEventListener('visibilitychange', onVisChange);
         this.clearActiveCeremony();
@@ -877,6 +881,7 @@ export class HUDScene extends Phaser.Scene {
       b.subLabel.setPosition(bx, subY);
     }
 
+    this.miniMap.layout(width, height, safe.right, safe.top);
     this.testDrawer.layout(width, height);
     this.manualModal.layout(width, height);
   }
@@ -1074,7 +1079,7 @@ export class HUDScene extends Phaser.Scene {
     this.leftZone = this.add.zone(0, 120, 620, 600).setOrigin(0, 0).setInteractive();
 
     this.leftZone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      if (this.testDrawer.isOpen() || this.manualModal.isOpen() || this.storyUi.isDialogueOpen() || this.joyPointerId !== null) return;
+      if (this.testDrawer.isOpen() || this.manualModal.isOpen() || this.storyUi.isDialogueOpen() || this.miniMap.isModalOpen() || this.joyPointerId !== null) return;
       this.joyPointerId = pointer.id;
       const lsz = getLogicalHudSize(this);
       const px = pointer.x / RENDER_SCALE;
@@ -1206,7 +1211,7 @@ export class HUDScene extends Phaser.Scene {
       };
 
       circle.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-        if (this.testDrawer.isOpen() || this.manualModal.isOpen() || this.storyUi.isDialogueOpen() || ref.pointerId !== null) return;
+        if (this.testDrawer.isOpen() || this.manualModal.isOpen() || this.storyUi.isDialogueOpen() || this.miniMap.isModalOpen() || ref.pointerId !== null) return;
         ref.pointerId = pointer.id;
         try {
           if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
@@ -1427,6 +1432,7 @@ export class HUDScene extends Phaser.Scene {
       this.redrawHudChrome();
     }
 
+    this.miniMap.sync(snap.roomMap);
     this.testDrawer.sync(snap);
 
     const showSpecial = snap.specialBar.visible;

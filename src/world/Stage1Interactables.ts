@@ -42,16 +42,24 @@ export class Stage1Interactables {
 
   private static readonly STONE_XS = [980, 1480];
 
-  constructor(scene: Phaser.Scene, groundY: number, callbacks: Stage1InteractableCallbacks) {
+  constructor(
+    scene: Phaser.Scene,
+    groundY: number,
+    callbacks: Stage1InteractableCallbacks,
+    customPlatforms?: readonly PlatformSpec[],
+    customStoneXs?: readonly number[]
+  ) {
     this.scene = scene;
     this.groundY = groundY;
     this.callbacks = callbacks;
     this.platforms = scene.physics.add.staticGroup();
 
-    for (const spec of Stage1Interactables.PLATFORM_SPECS) {
+    const plats = customPlatforms ?? Stage1Interactables.PLATFORM_SPECS;
+    const stones = customStoneXs ?? Stage1Interactables.STONE_XS;
+    for (const spec of plats) {
       this.buildPlatform(spec);
     }
-    for (const x of Stage1Interactables.STONE_XS) {
+    for (const x of stones) {
       this.buildStone(x);
     }
   }

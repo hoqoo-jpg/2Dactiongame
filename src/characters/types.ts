@@ -278,6 +278,7 @@ export interface HudSnapshot extends CharacterHudSlice {
   streakMult: number;
   activeBuffBadge: string;
   wave: import('../entities/EnemyTypes').HudWaveState;
+  roomMap?: import('../entities/EnemyTypes').HudRoomMapState;
   testState: import('../entities/EnemyTypes').HudTestState;
 }
 

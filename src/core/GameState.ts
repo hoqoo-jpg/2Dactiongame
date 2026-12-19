@@ -56,6 +56,10 @@ interface PersistedSave {
   bestRanks: Record<string, string>;
   stage1BRouteCleared?: boolean;
   party?: [CharacterId, CharacterId];
+  visitedRooms?: string[];
+  clearedRooms?: string[];
+  unlockedBarriers?: string[];
+  unlockedRelics?: string[];
 }
 
 const SAVE_KEY = 'cross_arpg_save_v1';
@@ -66,6 +70,10 @@ class GameStateManager {
   public currency = 1280;
   public bestRanks: Record<string, string> = {};
   public stage1BRouteCleared = false;
+  public visitedRooms: Set<string> = new Set(['r01_bridge']);
+  public clearedRooms: Set<string> = new Set();
+  public unlockedBarriers: Set<string> = new Set();
+  public unlockedRelics: Set<string> = new Set();
   public streakCount = 0;
   public activeRelayBuff: RelayBrewSpec | null = null;
   public lastBattleReport: BattleReport | null = null;
@@ -98,6 +106,26 @@ class GameStateManager {
       ) {
         this.party = [parsed.party[0], parsed.party[1]];
       }
+      if (Array.isArray(parsed.visitedRooms)) {
+        for (const r of parsed.visitedRooms) {
+          if (typeof r === 'string') this.visitedRooms.add(r);
+        }
+      }
+      if (Array.isArray(parsed.clearedRooms)) {
+        for (const r of parsed.clearedRooms) {
+          if (typeof r === 'string') this.clearedRooms.add(r);
+        }
+      }
+      if (Array.isArray(parsed.unlockedBarriers)) {
+        for (const b of parsed.unlockedBarriers) {
+          if (typeof b === 'string') this.unlockedBarriers.add(b);
+        }
+      }
+      if (Array.isArray(parsed.unlockedRelics)) {
+        for (const rel of parsed.unlockedRelics) {
+          if (typeof rel === 'string') this.unlockedRelics.add(rel);
+        }
+      }
     } catch {
       // Ignore storage read issues on restricted webviews
     }
@@ -110,11 +138,62 @@ class GameStateManager {
         bestRanks: this.bestRanks,
         stage1BRouteCleared: this.stage1BRouteCleared,
         party: this.party,
+        visitedRooms: Array.from(this.visitedRooms),
+        clearedRooms: Array.from(this.clearedRooms),
+        unlockedBarriers: Array.from(this.unlockedBarriers),
+        unlockedRelics: Array.from(this.unlockedRelics),
       };
       window.localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
     } catch {
       // Ignore storage write issues on restricted webviews
     }
+  }
+
+  public markRoomVisited(roomId: string): void {
+    if (!this.visitedRooms.has(roomId)) {
+      this.visitedRooms.add(roomId);
+      this.persistSave();
+    }
+  }
+
+  public markRoomCleared(roomId: string, bonusCurrency = 0): boolean {
+    const firstTime = !this.clearedRooms.has(roomId);
+    if (firstTime) {
+      this.clearedRooms.add(roomId);
+      if (bonusCurrency > 0) {
+        this.currency += bonusCurrency;
+      }
+      if (roomId === 'r05_den') {
+        this.stage1BRouteCleared = true;
+      }
+      this.persistSave();
+    }
+    return firstTime;
+  }
+
+  public unlockBarrier(barrierKey: string): boolean {
+    if (this.unlockedBarriers.has(barrierKey)) return false;
+    this.unlockedBarriers.add(barrierKey);
+    this.persistSave();
+    return true;
+  }
+
+  public unlockRelic(relicId: string): boolean {
+    if (this.unlockedRelics.has(relicId)) return false;
+    this.unlockedRelics.add(relicId);
+    this.persistSave();
+    return true;
+  }
+
+  public hasRelic(relicId: string): boolean {
+    return this.unlockedRelics.has(relicId);
+  }
+
+  public resetStage1Exploration(): void {
+    this.visitedRooms = new Set(['r01_bridge']);
+    this.clearedRooms.clear();
+    this.unlockedBarriers.clear();
+    this.persistSave();
   }
 
   public swapPartyOrder(): void {

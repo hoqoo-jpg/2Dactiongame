@@ -215,9 +215,12 @@ export class WaveManager {
   private projectiles: ActiveEnemyProjectile[] = [];
   private readonly projGfx: Phaser.GameObjects.Graphics;
 
-  private currentWaveIdx = 0; // 0..4
+  private currentWaveIdx = 0;
   private autoAdvanceTimer = 0;
   private aiFrozen = false;
+  private worldWidth = 2400;
+  private customWaves: readonly WaveDefinition[] | null = null;
+  private encounterActive = false;
 
   // A/B route state
   private route: StageRouteId = 'A';
@@ -270,7 +273,35 @@ export class WaveManager {
     return this.getRouteWaves()[this.currentWaveIdx];
   }
 
+  public setWorldWidth(w: number): void {
+    this.worldWidth = Math.max(960, w);
+    EnemyUnit.roomMaxX = this.worldWidth - 80;
+  }
+
+  public isEncounterActive(): boolean {
+    return this.encounterActive;
+  }
+
+  /** Loads a Muramasa room's wave list without starting until `beginLoadedEncounter` is triggered (or empty for peaceful rooms). */
+  public configureRoomWaves(waves: readonly WaveDefinition[]): void {
+    this.clearCurrentWave();
+    this.autoAdvanceTimer = 0;
+    this.awaitingRoute = false;
+    this.customWaves = waves;
+    this.currentWaveIdx = 0;
+    this.encounterActive = false;
+  }
+
+  public beginRoomEncounter(anchorX: number): void {
+    if (!this.customWaves || this.customWaves.length === 0) return;
+    this.encounterActive = true;
+    this.startWave(1, anchorX);
+  }
+
   private getRouteWaves(): readonly WaveDefinition[] {
+    if (this.customWaves !== null) {
+      return this.customWaves;
+    }
     return ROUTE_WAVES[this.route];
   }
 
@@ -407,9 +438,14 @@ export class WaveManager {
 
   public startWave(waveNumber: number, anchorX: number): void {
     const waves = this.getRouteWaves();
+    if (waves.length === 0) {
+      this.clearCurrentWave();
+      this.encounterActive = false;
+      return;
+    }
+    this.encounterActive = true;
     const idx = Phaser.Math.Clamp(Math.floor(waveNumber) - 1, 0, waves.length - 1);
-    // Re-entering the shared opening (W1/W2) resets the route choice so the gate shows again
-    if (idx <= 1) {
+    if (this.customWaves === null && idx <= 1) {
       this.route = 'A';
       this.routeChosen = false;
       this.routeBonusLost = false;
@@ -420,12 +456,13 @@ export class WaveManager {
 
     this.clearCurrentWave();
 
-    const def = this.getRouteWaves()[idx];
-    const safeAnchor = Phaser.Math.Clamp(anchorX, 340, 1840);
+    const def = waves[idx];
+    const maxSpawnX = Math.max(220, this.worldWidth - 85);
+    const safeAnchor = Phaser.Math.Clamp(anchorX, 260, Math.max(280, this.worldWidth - 260));
     let spawnedBoss: EnemyUnit | null = null;
 
     def.spawns.forEach((spawn, i) => {
-      const spawnX = Phaser.Math.Clamp(safeAnchor + spawn.offsetX, 75, 2325);
+      const spawnX = Phaser.Math.Clamp(safeAnchor + spawn.offsetX, 85, maxSpawnX);
       const spawnDelayMs = def.isBossWave ? 0 : i * 95;
       const unit = this.spawnUnit(spawn, spawnX, spawnDelayMs, def.modifiers);
       if (unit.isBoss()) {
@@ -434,7 +471,7 @@ export class WaveManager {
     });
 
     if (def.objective?.kind === 'defend') {
-      const coreX = Phaser.Math.Clamp(anchorX, 520, 1880);
+      const coreX = Math.round(this.worldWidth * 0.5);
       this.core = new DefenseCore(
         this.scene,
         coreX,
@@ -465,7 +502,7 @@ export class WaveManager {
       const batch = obj.batches[this.defendBatchIdx];
       this.defendBatchIdx += 1;
       batch.spawns.forEach((spawn, i) => {
-        const spawnX = Phaser.Math.Clamp(this.core!.x + spawn.offsetX, 75, 2325);
+        const spawnX = Phaser.Math.Clamp(this.core!.x + spawn.offsetX, 85, Math.max(220, this.worldWidth - 85));
         this.spawnUnit(spawn, spawnX, i * 110, def.modifiers);
       });
     }
@@ -534,7 +571,7 @@ export class WaveManager {
     playerX: number,
     facing: 1 | -1
   ): void {
-    const spawnX = Phaser.Math.Clamp(playerX + facing * 240, 85, 2315);
+    const spawnX = Phaser.Math.Clamp(playerX + facing * 240, 85, Math.max(220, this.worldWidth - 85));
     this.spawnUnit({ archetype, offsetX: 0 }, spawnX, 0);
     this.autoAdvanceTimer = 0;
   }
@@ -579,8 +616,9 @@ export class WaveManager {
           if (Math.abs(dx) < minSep) {
             const dir = dx === 0 ? (i % 2 === 0 ? 1 : -1) : Math.sign(dx);
             const push = ((minSep - Math.abs(dx)) / minSep) * sepPush;
-            a.body.x = Phaser.Math.Clamp(a.body.x - dir * push, 40, 2320);
-            b.body.x = Phaser.Math.Clamp(b.body.x + dir * push, 40, 2320);
+            const maxBodyX = Math.max(180, this.worldWidth - 80);
+            a.body.x = Phaser.Math.Clamp(a.body.x - dir * push, 40, maxBodyX);
+            b.body.x = Phaser.Math.Clamp(b.body.x + dir * push, 40, maxBodyX);
             a.syncVisualFromBody();
             b.syncVisualFromBody();
           }
@@ -607,8 +645,9 @@ export class WaveManager {
           this.callbacks.onRouteGateRequested();
           return;
         }
-        if (this.currentWaveIdx >= waves.length - 1 && this.callbacks.onAllWavesCleared) {
-          this.callbacks.onAllWavesCleared();
+        if (this.currentWaveIdx >= waves.length - 1) {
+          this.encounterActive = false;
+          this.callbacks.onAllWavesCleared?.();
           return;
         }
         const nextWave = ((this.currentWaveIdx + 1) % waves.length) + 1;
@@ -633,7 +672,7 @@ export class WaveManager {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
 
-      if (p.ageMs >= p.lifeMs || p.x < -60 || p.x > 2460 || p.y > this.groundY + 18 || p.y < -80) {
+      if (p.ageMs >= p.lifeMs || p.x < -60 || p.x > this.worldWidth + 80 || p.y > this.groundY + 18 || p.y < -520) {
         continue;
       }
 
@@ -737,7 +776,22 @@ export class WaveManager {
 
   public getHudWaveState(): HudWaveState {
     const waves = this.getRouteWaves();
-    const def = waves[this.currentWaveIdx];
+    if (waves.length === 0 || !this.encounterActive) {
+      return {
+        waveIndex: 0,
+        totalWaves: waves.length,
+        title: '探索區域',
+        subtitle: '自由移動與探索',
+        tip: '靠近出口光標過圖，或攻擊破壞顏色封印結界！',
+        aliveCount: 0,
+        totalCount: 0,
+        clearingInMs: 0,
+        boss: null,
+        waveLabel: waves.length === 0 ? '探索' : '待發',
+        route: this.route,
+      };
+    }
+    const def = waves[Phaser.Math.Clamp(this.currentWaveIdx, 0, waves.length - 1)];
     const aliveCount = this.getAliveEnemies().length;
     const bossUnit = this.units.find((u) => u.isBoss() && u.isAlive()) ?? null;
     let boss: HudBossState | null = null;

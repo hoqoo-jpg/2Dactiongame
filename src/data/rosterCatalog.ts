@@ -299,11 +299,11 @@ export const STAGE_CATALOG: readonly StageCatalogEntry[] = [
     id: 'stage1_mengzhou',
     title: 'Stage 1｜瑝瓏・夢州：玄方城 → 夢樞天羅',
     shortTitle: 'Stage 1 · 玄方城',
-    factionTheme: '《鳴潮》夢州雲海景觀（5 波白盒實戰檢定場）',
+    factionTheme: '《朧村正》式 9 房連通箱庭（含茶寮信標・百傀魔窟・阿哈暗室）',
     wavesCount: 5,
     playable: true,
     bossName: '天傀劫煞・無瑕的末途',
-    summary: '5 層夢州奇峰視差與玄方城古風機傀檢定場，實測清宵制空彈刀與火花地面清雜配合。',
+    summary: '連通雲海棧橋、巡霄垂直豎井、雙界茶寮信標與【百傀夜行魔窟】的立體箱庭；以千咲巨剪裁開命弦封印、火花轟開塗鴉暗牆奪取專屬遺物！',
     accentColor: 0x38f2d1,
   },
   {

@@ -69,7 +69,12 @@ export class Stage1MengzhouMap {
   private duskOverlay: Phaser.GameObjects.Rectangle | null = null;
   private duskMode = false;
 
-  constructor(scene: Phaser.Scene, groundY: number, worldWidth = 2400) {
+  constructor(
+    scene: Phaser.Scene,
+    groundY: number,
+    worldWidth = 2400,
+    updraftXs: readonly number[] = [760, 1640]
+  ) {
     this.scene = scene;
     this.groundY = groundY;
     this.worldWidth = worldWidth;
@@ -78,7 +83,7 @@ export class Stage1MengzhouMap {
     this.buildArmillaryAndClouds();
     this.buildXuanfangHorizon();
     this.buildTerraceAndMedallions();
-    this.buildUpdraftPillars();
+    this.buildUpdraftPillars(updraftXs);
     this.buildShadows();
     this.buildForegroundBamboo();
     this.buildAtmosphereAndVignette();
@@ -349,7 +354,9 @@ export class Stage1MengzhouMap {
     }
 
     // Engraved Xuanfang Taiji-Bagua stone courtyard medallions
-    const centers = [480, 1200, 1920];
+    const centers: number[] = [];
+    for (let mx = 480; mx <= this.worldWidth - 340; mx += 720) centers.push(mx);
+    if (centers.length === 0) centers.push(Math.round(this.worldWidth * 0.5));
     if (this.scene.textures.exists('stage1_bagua_medallion')) {
       for (const cx of centers) {
         this.track(
@@ -375,7 +382,8 @@ export class Stage1MengzhouMap {
 
     // Carved Mengzhou stone terrace lanterns lining the courtyard balustrade
     if (this.scene.textures.exists('stage1_stone_lantern')) {
-      const stoneXs = [180, 700, 1200, 1700, 2220];
+      const stoneXs: number[] = [];
+      for (let sx = 180; sx <= this.worldWidth - 160; sx += 510) stoneXs.push(sx);
       for (const sx of stoneXs) {
         this.track(
           this.scene.add
@@ -395,9 +403,7 @@ export class Stage1MengzhouMap {
     }
   }
 
-  private buildUpdraftPillars(): void {
-    // 巡霄環上升氣流柱 — interactive updraft nodes near left-mid & right-mid terrace
-    const pillarXs = [760, 1640];
+  private buildUpdraftPillars(pillarXs: readonly number[]): void {
     pillarXs.forEach((px, idx) => {
       const baseRing = this.track(
         this.scene.add
@@ -720,7 +726,7 @@ export class Stage1MengzhouMap {
       p.boostFlashTimer = Math.max(0, p.boostFlashTimer - delta);
       const dx = Math.abs(playerX - p.x);
       const withinX = dx <= 54;
-      const inColumn = playerBottomY <= this.groundY + 12 && playerBottomY >= this.groundY - 260;
+      const inColumn = playerBottomY <= this.groundY + 12 && playerBottomY >= this.groundY - 460;
       const airborneOrAscending = !onFloor || playerBody.velocity.y < -40;
       const ready = now - p.lastBoostMs >= 1200;
 

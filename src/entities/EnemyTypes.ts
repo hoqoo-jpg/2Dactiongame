@@ -174,6 +174,29 @@ export interface HudTestState {
   enemyAiFrozen: boolean;
 }
 
+export interface HudRoomNodeMini {
+  id: string;
+  code: string;
+  name: string;
+  kind: 'scenic' | 'ambush' | 'vertical' | 'sanctuary' | 'trial_den' | 'boss';
+  col: number;
+  row: number;
+  visited: boolean;
+  cleared: boolean;
+  current: boolean;
+  lockedBarrier?: 'white_qi' | 'chisa_scissor' | 'huohua_beam';
+}
+
+export interface HudRoomMapState {
+  currentRoomId: string;
+  currentRoomCode: string;
+  currentRoomName: string;
+  ambushLocked: boolean;
+  fastTravelAvailable: boolean;
+  promptActionText?: string;
+  nodes: HudRoomNodeMini[];
+}
+
 export type TestActionPayload =
   | { type: 'selectWave'; wave: number }
   | { type: 'selectRouteWave'; route: StageRouteId; wave: number }
@@ -186,5 +209,7 @@ export type TestActionPayload =
   | { type: 'fullHeal' }
   | { type: 'toggleGodMode' }
   | { type: 'toggleEnemyFreeze' }
-  | { type: 'switchChar' };
+  | { type: 'switchChar' }
+  | { type: 'warpRoom'; roomId: string }
+  | { type: 'resetExploration' };
 

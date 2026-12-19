@@ -38,6 +38,16 @@ import { getStageEntry } from '../data/rosterCatalog';
 import { Stage1MengzhouMap } from '../world/Stage1MengzhouMap';
 import { Stage1Interactables } from '../world/Stage1Interactables';
 import { RouteGate } from '../world/RouteGate';
+import { MuramasaRoomProps } from '../world/MuramasaRoomProps';
+import {
+  BarrierKind,
+  EXCLUSIVE_RELICS,
+  RoomExitSpec,
+  RoomNodeSpec,
+  STAGE1_MENGZHOU_ROOMS,
+  getRoomSpec,
+} from '../data/stage1RoomGraph';
+import { HudRoomMapState, HudRoomNodeMini } from '../entities/EnemyTypes';
 import { normalizeLoadedVfxTextures } from '../fx/VfxAlphaNormalizer';
 import { BATTLE_POSTFX_KEY, BattlePostFXPipeline } from '../fx/BattlePostFXPipeline';
 import { SlashRibbonSystem } from '../fx/SlashRibbonSystem';
@@ -94,6 +104,12 @@ export class BattleScene extends Phaser.Scene {
   private ground!: Phaser.Physics.Arcade.StaticGroup;
   private stageMap: Stage1MengzhouMap | null = null;
   private stageProps: Stage1Interactables | null = null;
+  private platformCollider: Phaser.Physics.Arcade.Collider | null = null;
+  private roomProps: MuramasaRoomProps | null = null;
+  private currentRoom!: RoomNodeSpec;
+  private roomAmbushPending = false;
+  private roomAmbushLocked = false;
+  private roomTransitioning = false;
   private routeGate: RouteGate | null = null;
   private routeTransitionTimer: Phaser.Time.TimerEvent | null = null;
   private dropThroughUntil = 0;
@@ -201,6 +217,11 @@ export class BattleScene extends Phaser.Scene {
     };
     this.partyShieldHp = 0;
     this.partyShieldUntil = 0;
+    this.currentRoom = getRoomSpec('r01_bridge');
+    this.roomAmbushPending = false;
+    this.roomAmbushLocked = false;
+    this.roomTransitioning = false;
+    this.platformCollider = null;
 
     const lead = this.party[this.activeCharId];
     this.hp = lead.hp;
@@ -397,11 +418,7 @@ export class BattleScene extends Phaser.Scene {
     });
     this.input.keyboard?.on('keydown', () => this.soundMgr.unlock());
 
-    this.stageMap = new Stage1MengzhouMap(this, this.GROUND_Y, 2400);
     this.createGround();
-    this.stageProps = new Stage1Interactables(this, this.GROUND_Y, {
-      onJadeStoneShattered: (x, y) => this.onJadeStoneShattered(x, y),
-    });
 
     for (const id of this.PARTY_ORDER) {
       this.registerCharacterAnims(id);
@@ -441,14 +458,6 @@ export class BattleScene extends Phaser.Scene {
     }
 
     this.physics.add.collider(this.playerCollider, this.ground);
-    // 玄方浮空石階: one-way (top face only) + 「下＋跳」 drop-through window
-    this.physics.add.collider(
-      this.playerCollider,
-      this.stageProps.platforms,
-      undefined,
-      () => this.time.now >= this.dropThroughUntil && this.playerBody.velocity.y >= 0,
-      this
-    );
 
     this.battleStartTimeMs = this.time.now;
     this.impactVfx = new ImpactVfxSystem(this);
@@ -573,8 +582,7 @@ export class BattleScene extends Phaser.Scene {
       },
       onAllWavesCleared: () => {
         if (this.battleEnded) return;
-        this.wavesClearedCount = this.waveManager.getHudWaveState().totalWaves;
-        this.finishBattleAndShowResult(true);
+        this.onCurrentRoomEncounterCleared();
       },
       onRouteGateRequested: () => this.openRouteGate(),
       onObjectiveCoreLost: () => {
@@ -609,6 +617,8 @@ export class BattleScene extends Phaser.Scene {
     for (const id of this.PARTY_ORDER) {
       this.controllers[id].init(this.charContext);
     }
+    this.loadMuramasaRoom('r01_bridge', 220, 0, 1, false);
+    this.applyUnlockedRelicStartBonuses();
     this.activeController.onEnterActive(this.charContext, this.time.now);
     this.playHeroAnim('idle', -1);
 
@@ -634,6 +644,9 @@ export class BattleScene extends Phaser.Scene {
     const onHudDashRelease = () => {
       this.inputManager.releaseVirtualDash();
     };
+    const onHudAssistBreak = () => {
+      this.performAssistBarrierBreak();
+    };
     const onHudSelectWave = (waveNum: number) => {
       this.soundMgr.unlock();
       this.cancelOpeningCeremony();
@@ -657,6 +670,7 @@ export class BattleScene extends Phaser.Scene {
     this.game.events.on('hud:skill1Release', onHudSkill1Release);
     this.game.events.on('hud:skill2Release', onHudSkill2Release);
     this.game.events.on('hud:dashRelease', onHudDashRelease);
+    this.game.events.on('hud:assistBreakBarrier', onHudAssistBreak);
     this.game.events.on('hud:selectWave', onHudSelectWave);
     this.game.events.on('hud:testAction', onHudTestAction);
     this.game.events.on('hud:finishBattle', onHudFinishBattle);
@@ -683,6 +697,7 @@ export class BattleScene extends Phaser.Scene {
         this.game.events.off('hud:skill1Release', onHudSkill1Release);
         this.game.events.off('hud:skill2Release', onHudSkill2Release);
         this.game.events.off('hud:dashRelease', onHudDashRelease);
+        this.game.events.off('hud:assistBreakBarrier', onHudAssistBreak);
         this.game.events.off('hud:selectWave', onHudSelectWave);
         this.game.events.off('hud:testAction', onHudTestAction);
         this.game.events.off('hud:finishBattle', onHudFinishBattle);
@@ -716,6 +731,8 @@ export class BattleScene extends Phaser.Scene {
         this.stageMap = null;
         this.stageProps?.destroy();
         this.stageProps = null;
+        this.roomProps?.destroy();
+        this.roomProps = null;
         this.waveManager?.destroy();
       } catch (err) {
         console.error('[BattleScene.SHUTDOWN]', err);
@@ -761,14 +778,14 @@ export class BattleScene extends Phaser.Scene {
       });
     });
 
-    this.openingWaveTimer = this.time.delayedCall(920, () => {
+    this.openingWaveTimer = this.time.delayedCall(720, () => {
       this.openingWaveTimer = null;
       if (!this.scene.isActive() || this.battleEnded) return;
       this.game.events.emit('hud:dialogue', {
         lines: getStage1OpeningDialogue(this.PARTY_ORDER[0], this.PARTY_ORDER[1]),
         onDone: () => {
-          if (this.scene.isActive() && !this.battleEnded && this.waveManager.enemies.length === 0) {
-            this.waveManager.startWave(1, this.playerX);
+          if (this.scene.isActive() && !this.battleEnded && this.currentRoom.id === 'r01_bridge') {
+            this.game.events.emit('hud:banner', '🗺 自由探索開啟！向右走並以【重擊／戰技】斬開素白氣障');
           }
         },
       });
@@ -914,11 +931,8 @@ export class BattleScene extends Phaser.Scene {
       damageTaken: this.damageTakenTotal,
       wavesCleared: cleared,
       totalWaves: waveState.totalWaves,
-      routeId: this.waveManager.getRoute(),
-      routeBonusMult:
-        victory && this.waveManager.getRoute() === 'B' && !this.waveManager.isRouteBonusLost()
-          ? 1.5
-          : 1,
+      routeId: gameState.stage1BRouteCleared ? 'B' : 'A',
+      routeBonusMult: victory && gameState.stage1BRouteCleared ? 1.5 : 1,
     });
 
     if (victory && this.cameras?.main) {
@@ -1135,8 +1149,28 @@ export class BattleScene extends Phaser.Scene {
         this.applyHitToEnemy(target, dmg, tough, kbx, kby, hitstopMs, sourceX),
       (rx, ry, col) => this.spawnRingVfx(rx, ry, col)
     );
+    if (this.roomAmbushPending && !this.roomTransitioning) {
+      const triggerLine = this.currentRoom.kind === 'boss' ? 240 : Math.min(460, this.currentRoom.width * 0.24);
+      if (this.playerX >= triggerLine && this.playerX <= this.currentRoom.width - 200) {
+        this.roomAmbushPending = false;
+        this.roomAmbushLocked = true;
+        this.soundMgr.playWaveStart();
+        if (this.currentRoom.kind !== 'boss') {
+          this.game.events.emit('hud:banner', `🔒 ${this.currentRoom.name} · 遭遇結界升起！全滅敵群解除封鎖`);
+        }
+        this.waveManager.beginRoomEncounter(this.playerX);
+      }
+    }
+
     this.waveManager.update(delta, this.playerX, this.playerCenterY, now, this.isDashing);
     this.stageProps?.update(delta);
+    this.roomProps?.update(
+      delta,
+      this.playerX,
+      this.playerBody.bottom,
+      this.activeCharId,
+      this.roomAmbushLocked
+    );
     this.routeGate?.update(delta, this.playerX, this.playerBody.bottom);
     this.stageMap?.update(
       now,
@@ -1631,6 +1665,7 @@ export class BattleScene extends Phaser.Scene {
       }
     }
     this.stageProps?.hitBreakablesInBox(this.playerX, this.playerCenterY, range, 78, damage);
+    this.roomProps?.tryHitBarriers(this.playerX, this.playerCenterY, range, 78, damage, this.activeCharId, this.roomAmbushLocked);
     return anyHit;
   }
 
@@ -1658,6 +1693,7 @@ export class BattleScene extends Phaser.Scene {
       }
     }
     this.stageProps?.hitBreakablesInBox(cx, cy, radiusX, radiusY, damage);
+    this.roomProps?.tryHitBarriers(cx, cy, radiusX, radiusY, damage, this.activeCharId, this.roomAmbushLocked);
     return anyHit;
   }
 
@@ -1675,7 +1711,11 @@ export class BattleScene extends Phaser.Scene {
     const teamMult = this.time.now < this.outroBuffUntil ? this.outroDmgMult : 1;
     const brewDmgMult = gameState.activeRelayBuff?.damageMult ?? 1;
     const brewBreakMult = gameState.activeRelayBuff?.breakMult ?? 1;
-    const boosted = Math.round(damage * teamMult * brewDmgMult);
+    let relicMult = 1;
+    if (this.activeCharId === 'chisa' && gameState.hasRelic('chisa_crimson_spool')) relicMult = 1.18;
+    else if (this.activeCharId === 'huohua' && gameState.hasRelic('huohua_aha_lens')) relicMult = 1.22;
+    else if (this.activeCharId === 'qingxiao' && gameState.hasRelic('qingxiao_cloud_tassel')) relicMult = 1.18;
+    const boosted = Math.round(damage * teamMult * brewDmgMult * relicMult);
     const boostedTough = Math.round(toughnessDamage * brewBreakMult);
     const isParry = allowParry && target.isParryable();
     const result = target.takeHit(
@@ -1696,7 +1736,7 @@ export class BattleScene extends Phaser.Scene {
     const hitNow = this.time.now;
     let energyGain = 0;
     if (isParry) {
-      energyGain = 14;
+      energyGain = this.activeCharId === 'qingxiao' && gameState.hasRelic('qingxiao_cloud_tassel') ? 26 : 14;
     } else if (allowParry) {
       if (hitNow - this.lastHitEnergyAt >= 180) {
         energyGain = 3.5;
@@ -1937,6 +1977,19 @@ export class BattleScene extends Phaser.Scene {
       case 'switchChar':
         this.switchReadyAt = 0;
         this.performTagSwitch(now);
+        break;
+      case 'warpRoom': {
+        if (this.roomAmbushLocked || this.roomTransitioning) {
+          this.game.events.emit('hud:banner', '⚠ 遭遇戰封鎖中無法傳送！');
+        } else {
+          const target = getRoomSpec(payload.roomId);
+          this.transitionToMuramasaRoom(target.id, Math.min(260, target.width * 0.2), 0, 1);
+        }
+        break;
+      }
+      case 'resetExploration':
+        gameState.resetStage1Exploration();
+        this.transitionToMuramasaRoom('r01_bridge', 220, 0, 1);
         break;
     }
 
@@ -2771,6 +2824,331 @@ export class BattleScene extends Phaser.Scene {
     };
   }
 
+  // ==================================================================
+  // Muramasa Room-Based Metroidvania Engine (0.22s Transition & Memory Cap)
+  // ==================================================================
+
+  private applyUnlockedRelicStartBonuses(): void {
+    if (gameState.hasRelic('chisa_crimson_spool')) {
+      this.partyShieldHp = Math.max(this.partyShieldHp, Math.round(this.maxHp * 0.15));
+      this.partyShieldUntil = this.time.now + 45000;
+    }
+    if (gameState.hasRelic('huohua_aha_lens')) {
+      this.energy = Math.min(this.maxEnergy, this.energy + 18);
+    }
+  }
+
+  private loadMuramasaRoom(
+    roomId: string,
+    spawnX: number,
+    spawnHeightAboveGround = 0,
+    facing: 1 | -1 = 1,
+    announceBanner = true
+  ): void {
+    const room = getRoomSpec(roomId);
+    this.currentRoom = room;
+    gameState.markRoomVisited(room.id);
+
+    this.clearRouteGate();
+    this.bossIntro?.destroy();
+    this.bossIntro = null;
+    this.projectileSystem?.clear();
+    if (this.platformCollider) {
+      this.platformCollider.destroy();
+      this.platformCollider = null;
+    }
+    this.stageProps?.destroy();
+    this.stageProps = null;
+    this.roomProps?.destroy();
+    this.roomProps = null;
+    this.stageMap?.destroy();
+    this.stageMap = null;
+
+    const topExtra = room.extraTopHeight ?? 0;
+    this.physics.world.setBounds(0, -topExtra, room.width, this.GROUND_Y + topExtra);
+    this.cameras.main.setBounds(0, -topExtra, room.width, 740 + topExtra);
+    this.waveManager.setWorldWidth(room.width);
+
+    this.stageMap = new Stage1MengzhouMap(this, this.GROUND_Y, room.width, room.updraftXs);
+    const isDusk = room.skyMood === 'dusk';
+    this.stageMap.setDuskMode(isDusk, 0);
+    this.battlePostFx?.setDuskMood(isDusk);
+
+    this.stageProps = new Stage1Interactables(
+      this,
+      this.GROUND_Y,
+      { onJadeStoneShattered: (x, y) => this.onJadeStoneShattered(x, y) },
+      room.platforms,
+      room.jadeStoneXs
+    );
+    this.platformCollider = this.physics.add.collider(
+      this.playerCollider,
+      this.stageProps.platforms,
+      undefined,
+      () => this.time.now >= this.dropThroughUntil && this.playerBody.velocity.y >= 0,
+      this
+    );
+
+    this.roomProps = new MuramasaRoomProps(this, room, this.GROUND_Y, {
+      onExitTriggered: (ex) =>
+        this.transitionToMuramasaRoom(
+          ex.targetRoomId,
+          ex.targetSpawnX,
+          ex.targetSpawnHeight ?? 0,
+          ex.targetFacing
+        ),
+      onBarrierBroken: (ex, kind) => this.handleBarrierBrokenCeremony(ex, kind),
+      onSanctuaryHealed: () => this.handleSanctuaryTeaRest(),
+      onLoreInspected: (title, lines) => this.handleLoreSteleInspect(title, lines),
+      onWrongBarrierHint: (msg) => this.game.events.emit('hud:banner', msg),
+    });
+
+    const clampedX = Phaser.Math.Clamp(spawnX, 70, room.width - 70);
+    const spawnY = this.GROUND_Y - spawnHeightAboveGround - 58;
+    this.playerCollider.setPosition(clampedX, spawnY);
+    this.playerBody.reset(clampedX, spawnY);
+    this.facing = facing;
+    this.playerSprite
+      .setPosition(clampedX, this.playerBody.bottom)
+      .setFlipX(facing < 0)
+      .setAlpha(1);
+    this.cameras.main.startFollow(this.playerCollider, true, 0.14, 0.14);
+    this.cameras.main.centerOn(clampedX, spawnY);
+
+    const alreadyCleared = gameState.clearedRooms.has(room.id);
+    let wavesToLoad = room.waves;
+
+    if (room.kind === 'boss' && gameState.stage1BRouteCleared && room.waves.length > 0) {
+      wavesToLoad = [
+        {
+          ...room.waves[0],
+          bossEyebrow: 'AWAKENED TRUE BOSS · 魔窟破關異變',
+          bossTitle: '天傀劫煞 · 劫炎真身',
+          bossSubtitle: '夢樞天羅 · 劫炎覺醒（通關星聲 ×1.5！）',
+          bossAccentColor: 0xff7a3d,
+          modifiers: { hpMult: 1.3, toughMult: 1.15, tint: 0xffc09a, mutation: 'jieyan' },
+        },
+      ];
+    }
+
+    if (wavesToLoad.length > 0 && (!alreadyCleared || room.kind === 'boss')) {
+      this.waveManager.configureRoomWaves(wavesToLoad);
+      this.roomAmbushPending = true;
+      this.roomAmbushLocked = false;
+    } else {
+      this.waveManager.configureRoomWaves([]);
+      this.roomAmbushPending = false;
+      this.roomAmbushLocked = false;
+      if (room.relicRewardId) {
+        this.awardRoomRelicIfNew(room.relicRewardId);
+      }
+      if (room.firstClearBonus && gameState.markRoomCleared(room.id, room.firstClearBonus)) {
+        this.game.events.emit('hud:banner', `✦ 發現秘境【${room.name}】！獲得 +${room.firstClearBonus} 星聲結晶`);
+      }
+    }
+
+    this.soundMgr.setBgmMood(
+      room.kind === 'boss' ? 'boss_climax' : isDusk ? 'mengzhou_dusk' : 'mengzhou_calm'
+    );
+
+    if (announceBanner) {
+      this.game.events.emit('hud:stageIntro', {
+        title: `${room.code} · ${room.name}`,
+        subtitle: alreadyCleared && room.waves.length > 0 ? '✓ 區域已肅清 · 可自由通行與傳送' : room.subtitle,
+        accentColor: isDusk ? 0xf43f5e : 0x38f2d1,
+      });
+    }
+  }
+
+  private transitionToMuramasaRoom(
+    targetRoomId: string,
+    spawnX: number,
+    spawnHeight = 0,
+    facing: 1 | -1 = 1
+  ): void {
+    if (this.roomTransitioning || this.battleEnded) return;
+    this.roomTransitioning = true;
+    this.cancelOpeningCeremony();
+    this.cancelActiveDash(true);
+    this.isAttacking = false;
+    this.canCancelAttack = false;
+    this.soundMgr.playDash();
+
+    this.cameras.main.fadeOut(190, 4, 8, 16);
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      if (!this.scene.isActive() || this.battleEnded) return;
+      this.loadMuramasaRoom(targetRoomId, spawnX, spawnHeight, facing, true);
+      this.cameras.main.fadeIn(210, 4, 8, 16);
+      this.time.delayedCall(220, () => {
+        this.roomTransitioning = false;
+      });
+    });
+  }
+
+  private onCurrentRoomEncounterCleared(): void {
+    this.roomAmbushLocked = false;
+    this.roomAmbushPending = false;
+    this.wavesClearedCount += 1;
+
+    const room = this.currentRoom;
+    if (room.kind === 'boss') {
+      gameState.markRoomCleared(room.id, room.firstClearBonus ?? 0);
+      this.finishBattleAndShowResult(true);
+      return;
+    }
+
+    const firstClear = gameState.markRoomCleared(room.id, room.firstClearBonus ?? 0);
+    this.soundMgr.playWaveClear();
+    this.cameras.main.flash(130, 180, 255, 235);
+
+    if (room.relicRewardId) {
+      this.awardRoomRelicIfNew(room.relicRewardId);
+    } else if (firstClear && room.firstClearBonus) {
+      this.game.events.emit(
+        'hud:banner',
+        `✦ 結界瓦解！首通獎勵 +${room.firstClearBonus} 星聲 · 出口已開啟`
+      );
+    } else {
+      this.game.events.emit('hud:banner', '✦ 遭遇結界已解除 · 可前往下一區域！');
+    }
+  }
+
+  private awardRoomRelicIfNew(relicId: string): void {
+    const relic = EXCLUSIVE_RELICS[relicId];
+    if (!relic) return;
+    if (gameState.unlockRelic(relicId)) {
+      this.soundMgr.playLikeDing();
+      this.cameras.main.flash(180, 255, 225, 130);
+      this.applyUnlockedRelicStartBonuses();
+      this.time.delayedCall(320, () => {
+        if (!this.scene.isActive()) return;
+        this.game.events.emit('hud:stageIntro', {
+          title: `✦ 奪得秘寶｜${relic.name} ✦`,
+          subtitle: relic.effectSummary,
+          accentColor: relic.accentColor,
+        });
+      });
+    }
+  }
+
+  private handleBarrierBrokenCeremony(ex: RoomExitSpec, kind: BarrierKind): void {
+    const bx = ex.x;
+    const by = this.GROUND_Y - (ex.heightAboveGround ?? 0) - 54;
+    if (kind === 'chisa_scissor') {
+      this.soundMgr.playScissorSnip(true);
+      this.cameras.main.flash(120, 255, 50, 95);
+      this.cameras.main.shake(200, 0.015);
+      this.spawnSpriteVfx('vfx_chisa_space_cut', 'vfx_chisa_space_cut_anim', bx, by, {
+        scale: 1.65,
+        depth: 20,
+      });
+      this.game.events.emit('hud:banner', '✂ 喀嚓！猩紅命弦封印已裁斷 —【百傀夜行魔窟】開啟！');
+    } else if (kind === 'huohua_beam') {
+      this.soundMgr.playPopper();
+      this.cameras.main.flash(120, 255, 200, 90);
+      this.cameras.main.shake(180, 0.013);
+      this.impactVfx.playHollowShockwave(bx, by, 0xfb7185, 2.4);
+      this.game.events.emit('hud:banner', '🔥 轟隆！愚戲幻造塗鴉牆炸開 —【阿哈暗室】開啟！');
+    } else {
+      this.soundMgr.playBreak();
+      this.impactVfx.playHollowShockwave(bx, by, 0x99f6e4, 2.1);
+      this.energy = Math.min(this.maxEnergy, this.energy + 30);
+      this.game.events.emit('hud:banner', '⚪ 素白氣障擊破！共鳴能量 +30% · 觸碰光門進入下一房');
+    }
+  }
+
+  private performAssistBarrierBreak(): void {
+    if (!this.roomProps || this.roomAmbushLocked || this.roomTransitioning) return;
+    const reqHero = this.roomProps.getNearLockedRequiredHero();
+    if (!reqHero) return;
+
+    const texKey = `hero_${reqHero}`;
+    if (this.textures.exists(texKey)) {
+      const cameo = this.add
+        .sprite(this.playerX + this.facing * 28, this.playerBody.bottom, texKey)
+        .setOrigin(0.5, this.FEET_ORIGIN_Y)
+        .setScale(this.BASE_SCALE * 1.04)
+        .setFlipX(this.facing < 0)
+        .setDepth(14.8);
+      const anim = `${reqHero}_${reqHero === 'chisa' ? 'atk4' : 'skill1'}`;
+      if (this.anims.exists(anim)) cameo.play(anim);
+      this.tweens.add({
+        targets: cameo,
+        alpha: 0,
+        delay: 360,
+        duration: 220,
+        onComplete: () => cameo.destroy(),
+      });
+    }
+    this.roomProps.forceUnlockNearbyBarrierForHero(reqHero, this.playerX, this.playerCenterY);
+  }
+
+  private handleSanctuaryTeaRest(): void {
+    this.soundMgr.playLikeDing();
+    this.hp = this.maxHp;
+    this.energy = this.maxEnergy;
+    for (const pid of this.PARTY_ORDER) {
+      this.party[pid].hp = this.party[pid].maxHp;
+      this.party[pid].energy = this.maxEnergy;
+    }
+    this.outroDmgMult = Math.max(this.outroDmgMult, 1.18);
+    this.outroBuffUntil = this.time.now + 45000;
+    this.outroBuffLabel = '🍵 茶寮雲霧清茶 +18%';
+    this.impactVfx.playHollowShockwave(this.playerX, this.GROUND_Y - 30, 0x38f2d1, 2.4);
+    this.game.events.emit('hud:banner', '🍵 品茗整補完畢！全隊生命＆共鳴能量回滿 ＋ 45s 雲霧清茶增傷！');
+  }
+
+  private handleLoreSteleInspect(title: string, lines: [string, string]): void {
+    const standby = this.getStandbyCharId();
+    const cfg = charactersData[standby];
+    this.game.events.emit('hud:chatter', {
+      speakerId: standby,
+      speakerName: `${title} · ${cfg.name}`,
+      themeColor: hexToNumber(cfg.hud.themeColor),
+      text: `${lines[0]} ${lines[1]}`,
+    });
+  }
+
+  private buildRoomMapHudState(): HudRoomMapState {
+    const nodes: HudRoomNodeMini[] = STAGE1_MENGZHOU_ROOMS.map((r) => {
+      let lockedBarrier: 'white_qi' | 'chisa_scissor' | 'huohua_beam' | undefined;
+      for (const srcRoom of STAGE1_MENGZHOU_ROOMS) {
+        if (!gameState.visitedRooms.has(srcRoom.id)) continue;
+        for (const ex of srcRoom.exits) {
+          if (
+            ex.targetRoomId === r.id &&
+            ex.barrier !== 'none' &&
+            (!ex.barrierKey || !gameState.unlockedBarriers.has(ex.barrierKey))
+          ) {
+            lockedBarrier = ex.barrier;
+          }
+        }
+      }
+      return {
+        id: r.id,
+        code: r.code,
+        name: r.name,
+        kind: r.kind,
+        col: r.mapCol,
+        row: r.mapRow,
+        visited: gameState.visitedRooms.has(r.id),
+        cleared: gameState.clearedRooms.has(r.id),
+        current: this.currentRoom.id === r.id,
+        lockedBarrier,
+      };
+    });
+
+    return {
+      currentRoomId: this.currentRoom.id,
+      currentRoomCode: this.currentRoom.code,
+      currentRoomName: this.currentRoom.name,
+      ambushLocked: this.roomAmbushLocked,
+      fastTravelAvailable: !this.roomAmbushLocked,
+      promptActionText: this.roomProps?.getNearPromptText() || undefined,
+      nodes,
+    };
+  }
+
   private getStandbyCharId(): CharacterId {
     const nextIndex = (this.PARTY_ORDER.indexOf(this.activeCharId) + 1) % this.PARTY_ORDER.length;
     return this.PARTY_ORDER[nextIndex];
@@ -2834,6 +3212,7 @@ export class BattleScene extends Phaser.Scene {
       streakMult: gameState.getStreakMultiplier(),
       activeBuffBadge: gameState.activeRelayBuff?.shortBadge ?? '',
       wave: this.waveManager.getHudWaveState(),
+      roomMap: this.buildRoomMapHudState(),
       testState: {
         godMode: this.godMode,
         enemyAiFrozen: this.waveManager.isAiFrozen(),

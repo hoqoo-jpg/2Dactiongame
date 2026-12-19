@@ -169,6 +169,7 @@ type AttackMode =
   | 'boss_close_cleave';
 
 export class EnemyUnit {
+  public static roomMaxX = 2320;
   public readonly scene: Phaser.Scene;
   public readonly archetype: EnemyArchetype;
   public readonly config: EnemyArchetypeConfig;
@@ -671,7 +672,7 @@ export class EnemyUnit {
 
   public snapToGround(x?: number): void {
     const targetX =
-      x !== undefined ? Phaser.Math.Clamp(x, 80, 2320) : this.body.center.x;
+      x !== undefined ? Phaser.Math.Clamp(x, 80, EnemyUnit.roomMaxX) : this.body.center.x;
     const targetY = this.isAerial
       ? this.groundY - this.hoverAltitude
       : this.groundY - this.config.height * 0.5;
@@ -1706,7 +1707,7 @@ export class EnemyUnit {
         this.activeAttackMode = 'duelist_dash';
         this.telegraphDuration = 840;
         this.chargeStartX = this.body.center.x;
-        this.chargeEndX = Phaser.Math.Clamp(this.body.center.x + this.facing * 245, 80, 2320);
+        this.chargeEndX = Phaser.Math.Clamp(this.body.center.x + this.facing * 245, 80, EnemyUnit.roomMaxX);
         break;
       case 'backline':
         this.activeAttackMode =

@@ -289,24 +289,24 @@ export class MobileTestDrawer {
       166,
       170,
       44,
-      '⑂ 分歧門',
+      '💀 傳送魔窟',
       0x1e293b,
       0x5eead4,
       '#ccfbf1',
       '14px',
-      () => this.emitAction({ type: 'openRouteGate' })
+      () => { this.close(); this.emitAction({ type: 'warpRoom', roomId: 'r05_den' }); }
     );
     const jieyanBtn = this.makeButton(
       271,
       166,
       170,
       44,
-      '🔥 B5 劫炎',
+      '⚔ 傳送BOSS',
       0x2a1208,
       0xff7a3d,
       '#ffd2b0',
       '14px',
-      () => this.emitAction({ type: 'selectRouteWave', route: 'B', wave: 5 })
+      () => { this.close(); this.emitAction({ type: 'warpRoom', roomId: 'r08_boss' }); }
     );
 
     const tipBox = this.scene.add

@@ -13,6 +13,7 @@ import {
   getRosterEntry,
 } from '../data/rosterCatalog';
 import { CombatManualModal } from '../ui/CombatManualModal';
+import { EXCLUSIVE_RELICS } from '../data/stage1RoomGraph';
 import { CharactersRegistry } from '../characters/types';
 import rawCharactersData from '../data/characters.json';
 import {
@@ -1166,10 +1167,17 @@ export class HubScene extends Phaser.Scene {
         .setOrigin(0, 0.5);
       this.bodyLayer.add([title, subTitle]);
 
+      const heroRelic = Object.values(EXCLUSIVE_RELICS).find((r) => r.ownerId === c.id);
+      const relicUnlocked = heroRelic ? gameState.hasRelic(heroRelic.id) : false;
       const slots = [
         {
-          slot: '專屬遺物 / 光錐槽',
-          val: '預設基礎規格（改變招式手感模組預留）',
+          slot: relicUnlocked && heroRelic ? `✦ 已裝備｜${heroRelic.name}` : '專屬遺物 / 光錐槽（探索夢州魔窟／暗室解鎖）',
+          val:
+            relicUnlocked && heroRelic
+              ? heroRelic.effectSummary
+              : heroRelic
+                ? `未解鎖：${heroRelic.name}（通關夢州百傀魔窟／隱藏房獲取）`
+                : '預設基礎規格',
           iconKey: 'ui_loot_orb',
           y: -58,
         },
@@ -1224,8 +1232,10 @@ export class HubScene extends Phaser.Scene {
         const sVal = this.add
           .text(c.cx - 166, s.y + 12, s.val, {
             fontFamily: FONT_UI,
-            fontSize: '14px',
+            fontSize: '12.5px',
             color: '#cbd5e1',
+            wordWrap: { width: 392, useAdvancedWrap: true },
+            maxLines: 2,
           })
           .setOrigin(0, 0.5);
         this.bodyLayer.add([sLabel, sVal]);
