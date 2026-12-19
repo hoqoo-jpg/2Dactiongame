@@ -25,7 +25,10 @@ export class InputManager {
   private virtualMoveY = 0;
   private attackHeldVirtual = false;
   private skill1HeldVirtual = false;
+  private skill2HeldVirtual = false;
   private dashHeldVirtual = false;
+  private skill2WasHeld = false;
+  private skill2JustReleasedFlag = false;
   private attackWasHeld = false;
   private attackHoldStartMs = 0;
   private attackHoldTriggered = false;
@@ -129,6 +132,14 @@ export class InputManager {
     checkJustDown(this.keys.ult, 'ult');
     checkJustDown(this.keys.switch, 'switch');
 
+    const isS2Held = this.isSkill2Held();
+    if (isS2Held) {
+      this.skill2WasHeld = true;
+    } else if (this.skill2WasHeld) {
+      this.skill2WasHeld = false;
+      this.skill2JustReleasedFlag = true;
+    }
+
     // Prune expired buffered inputs
     this.buffer = this.buffer.filter((b) => b.expiresAt >= now);
   }
@@ -156,6 +167,8 @@ export class InputManager {
       this.attackHeldVirtual = true;
     } else if (action === 'skill1') {
       this.skill1HeldVirtual = true;
+    } else if (action === 'skill2') {
+      this.skill2HeldVirtual = true;
     } else if (action === 'dash') {
       this.dashHeldVirtual = true;
     }
@@ -167,6 +180,28 @@ export class InputManager {
 
   public releaseVirtualSkill1(): void {
     this.skill1HeldVirtual = false;
+  }
+
+  public releaseVirtualSkill2(): void {
+    this.skill2HeldVirtual = false;
+  }
+
+  public isSkill2Held(): boolean {
+    return this.skill2HeldVirtual || this.keys.skill2.some((k) => k.isDown);
+  }
+
+  public consumeSkill2Release(): boolean {
+    if (this.skill2JustReleasedFlag) {
+      this.skill2JustReleasedFlag = false;
+      return true;
+    }
+    return false;
+  }
+
+  /** Continuous held duration (ms) of Attack key/button; returns 0 when not held. */
+  public getAttackHoldDurationMs(): number {
+    if (!this.isAttackHeld() || !this.attackWasHeld) return 0;
+    return Math.max(0, performance.now() - this.attackHoldStartMs);
   }
 
   public releaseVirtualDash(): void {

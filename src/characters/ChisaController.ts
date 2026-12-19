@@ -4,151 +4,208 @@ import { CharacterController, SuperArmorConfig, SwingTrailMode } from './Charact
 import { CharacterHudSlice, HeroAnimKey } from './types';
 import { getScreenSpaceViewport } from '../core/DisplayScale';
 
-interface OffhandDeathSnip {
-  container: Phaser.GameObjects.Container;
+type WeaponStance = 'SCISSOR' | 'CHAINSAW';
+type ActionState =
+  | 'IDLE_MOVE'
+  | 'SCISSOR_COMBO'
+  | 'DEATH_SNIP_CLAMP'
+  | 'TRANSFORM_VORTEX'
+  | 'SAWING_STARTUP'
+  | 'SAWING_LOOP'
+  | 'SAW_FINISHER'
+  | 'AIR_GLIDE'
+  | 'AIR_DIVE'
+  | 'ULTIMATE';
+
+interface HeldDeathSnipState {
+  rig: Phaser.GameObjects.Container;
   topBlade: Phaser.GameObjects.Image;
   botBlade: Phaser.GameObjects.Image;
   ringGfx: Phaser.GameObjects.Graphics;
-  x: number;
-  y: number;
+  focalX: number;
+  focalY: number;
   facing: 1 | -1;
   remainMs: number;
+  bonusCutCount: number;
   snapped: boolean;
 }
 
 /**
- * 千咲（Chisa）—《鳴潮》湮滅・長刃「命理崩毀之弦（曇切）」
- * 路線三混合組件化控制器：
- * - 常態剪刀 4 段《俱寂》（第 4 段《斷命之鋏》拋出雙刃巨剪懸停 0.55s 延遲合剪爆破＋全隊回血 12%，切人退場仍完整結算！）
- * - S1《碎面構圖／解弦之眼》：紅弦十字聚怪＋掛 30s【虛無絞痕】（全隊無視 18% 防禦＋擊殺重置 S1 CD）＋短時間按 J 順弦瞬移《紛裂貫穿》
- * - S2《齒軌輪回》：集滿 100【鋸環殘響】變形長柄 60FPS 高速旋轉圓盤電鋸（STATE_CHAINSAW），支援長按 J 持續吸附絞殺與單腿側踹甩鋸，終結下劈賦予全隊 25% 護盾！
- * - 空中／長按閃避《命弦・掠行》：踩踏雙刃巨剪滑翔突進，途中按 J 施放《垂落終焉》下落劈剪
- * - 必殺技《即刻・歸無》：三層破框解弦 Cut-in ＋ 黑白紅剪紙線稿空間 ＋ 超巨型雙刃橫跨戰場「喀嚓」合剪空間斷裂（全隊回血 20%＋50 鋸環＋15s 萬縷匯終）
+ * 千咲（Chisa）—《鳴潮》2.8 湮滅長刃「命理崩毀之弦（曇切）」
+ * 雙層狀態機（Hierarchical State Machine）實戰定案版：
+ *
+ * 【外層狀態機 WeaponStance】
+ *  1. SCISSOR（常態閉合長刃 ＋ 關鍵招式展開 110° 雙刃大鉸剪）
+ *     - 快速跳段軸：施放 S1《解弦之眼》或閃反後，下一擊直接跳 A3《紛裂貫穿》→ 再按出 A4《斷命之鋏》；空中《垂落終焉》落地後按攻直跳 A4！
+ *     - A4《斷命之鋏》（親手握持大鉸剪兩段式判定）：
+ *       ① 前搖後撤 -20px 張開 110° 巨剪霸體蓄力 + 250px 寬扇形強制夾聚敵群至交會點（離牆 >= 60px 防卡死）；
+ *          張剪期間連點普攻：第 1 下追加紅弦切割，第 2 下立即提前「喀嚓」合剪（不按則 0.42s 自動合剪）；
+ *          若於張剪期間按 Q 切人，由場上千咲合軸幻影握持巨剪完成合剪與全隊回血！
+ *       ② 零 FBO 三層空間剪斷演出：75ms 背景壓暗 25%＋受擊怪 1 幀反白／黑紅剪影 → X 型黑芯猩紅空間裂縫＆繃斷命理白絲 → 貝茲曲線生命光點飛回＋全隊回血 12%！
+ *       ③ 合剪後按普攻派生 S 型後撤步 A5《撤弦》（附 220ms 無敵閃避幀＋可無縫接空中滑翔）。
+ *
+ *  2. CHAINSAW（長柄旋轉圓盤電鋸「鋸環」爆發形態）
+ *     - 進入方式：鋸環殘響滿 100 時按 S2(I)《齒軌輪回》——按住 I 不放可持續擴大紅弦漩渦全場吸怪，鬆手瞬間咬合變形圓盤電鋸！
+ *     - 一鍵長按狂鋸到底（攔截全域 0.3s 重擊打斷）：
+ *       按住普攻 >= 0.15s 無縫進入 Sawing_Loop（每 0.10s 高頻跳傷＋吸怪＋局部 28ms 幀定格卡肉抖動），由壓鋸推進自動升級至單腿側踹甩鋸，
+ *       燒乾 100 點鋸環瞬間自動轟出《鋸環・終結》重砸賦予全隊 25% 護盾並退回剪刀態！
+ *       中途鬆手則揮出《折鳴》小收招並保留剩餘鋸環；閃避期間暫停扣除 3.5s 電鋸熱力（Heat_Timer），S1(U) 在電鋸態亦可隨時定怪補標記並刷新熱力！
  */
 export class ChisaController implements CharacterController {
   public readonly id = 'chisa' as const;
 
-  private mode: 'scissor' | 'chainsaw' = 'scissor';
-  private threadFlow = 100; // 【命弦・本流】0..100
-  private sawRing = 0; // 【鋸環殘響】0..100
-  private chainsawHeatUntil = 0;
-  private sawConsumed = 0;
-  private myriadEndUntil = 0; // 【萬縷・匯終】15s buff after Ultimate
+  private stance: WeaponStance = 'SCISSOR';
+  private actionState: ActionState = 'IDLE_MOVE';
 
-  private attackComboStep = 0;
-  private attackComboWindowUntil = 0;
-  private threadBlinkUntil = 0;
+  private threadFlow = 100; // 【命弦・本流】0..100
+  private sawRing = 40; // 【鋸環殘響 / 電鋸能量】0..100
+  private heatRemainMs = 0; // 電鋸熱力維持計時（3500ms，閃避期間暫停倒數！）
+  private readonly MAX_HEAT_MS = 3500;
+  private sawConsumed = 0;
+  private myriadEndUntil = 0; // 必殺技後 15s【萬縷・匯終】電鋸倍率翻倍
+
+  // Scissor combo & skip-combo flags
+  private scissorStep = 0;
+  private comboWindowUntil = 0;
+  private skipToA3Until = 0;
+  private skipToA4Until = 0;
+  private retreatWindowUntil = 0;
   private lastBrandResetAt = 0;
 
-  // Chainsaw continuous grind state
-  private sawComboStep = 0;
-  private sawGrindTickAccum = 0;
+  // Held A4 Death Snip active clamp state
+  private activeClamp: HeldDeathSnipState | null = null;
+
+  // Skill 2 Hold Gear-Vortex state
+  private vortexActive = false;
+  private vortexElapsedMs = 0;
+  private vortexGfx: Phaser.GameObjects.Graphics | null = null;
+
+  // Chainsaw 60 FPS rig & Sawing_Loop state
   private sawRig: Phaser.GameObjects.Container | null = null;
   private sawShaftImg: Phaser.GameObjects.Image | null = null;
   private sawDiscImg: Phaser.GameObjects.Image | null = null;
   private sawCoreImg: Phaser.GameObjects.Image | null = null;
+  private sawTickAccumMs = 0;
+  private sawAnimFreezeMs = 0;
+  private sawWasHoldingAttack = false;
+  private sawPhaseKick = false;
 
-  // Aerial scissor-board glide state
-  private glideUntil = 0;
+  // Lifethread Aerial Scissor-Surf Glide & Dive state
+  private glideRemainMs = 0;
   private glideBoard: Phaser.GameObjects.Container | null = null;
-  private pendingDiveCleave = false;
-
-  // Persistent off-hand Death Snip scissors (survive tag-out!)
-  private activeDeathSnips: OffhandDeathSnip[] = [];
+  private pendingDiveImpact = false;
 
   public init(_ctx: CharacterContext): void {
-    this.mode = 'scissor';
+    this.stance = 'SCISSOR';
+    this.actionState = 'IDLE_MOVE';
     this.threadFlow = 100;
-    this.sawRing = 35;
-    this.chainsawHeatUntil = 0;
+    this.sawRing = 40;
+    this.heatRemainMs = 0;
     this.sawConsumed = 0;
     this.myriadEndUntil = 0;
-    this.attackComboStep = 0;
-    this.threadBlinkUntil = 0;
-    this.glideUntil = 0;
-    this.pendingDiveCleave = false;
+    this.scissorStep = 0;
+    this.skipToA3Until = 0;
+    this.skipToA4Until = 0;
+    this.retreatWindowUntil = 0;
+    this.vortexActive = false;
+    this.glideRemainMs = 0;
+    this.pendingDiveImpact = false;
   }
 
   public onEnterActive(ctx: CharacterContext, _now: number): void {
     ctx.soundMgr.setProfile('scissor_chainsaw');
-    if (this.mode === 'chainsaw') {
+    if (this.stance === 'CHAINSAW') {
       this.ensureSawRig(ctx);
     }
   }
 
+  /**
+   * Pillar-3 True Quick-Swap (切人合軸):
+   * If player tags out (`Q`) while Chisa is holding open the A4 110-deg Giant Shears or leaping for Saw Finisher,
+   * spawn a self-contained Chisa Phantom at her exact position to finish the Space-Sever Snap + 12% Party Heal!
+   */
+  public onPreTagOut(ctx: CharacterContext, now: number): boolean {
+    if (this.activeClamp && !this.activeClamp.snapped) {
+      const clamp = this.activeClamp;
+      this.activeClamp = null;
+      this.actionState = 'IDLE_MOVE';
+
+      const phantom = ctx.scene.add
+        .sprite(ctx.playerSprite.x, ctx.playerSprite.y, ctx.playerSprite.texture.key, ctx.playerSprite.frame.name)
+        .setOrigin(0.5, ctx.feetOriginY)
+        .setScale(ctx.baseScale)
+        .setFlipX(ctx.playerSprite.flipX)
+        .setAlpha(0.94)
+        .setDepth(9.7);
+
+      const waitMs = Math.max(70, Math.min(240, clamp.remainMs));
+      ctx.scene.time.delayedCall(waitMs, () => {
+        this.executeDeathSnipSnap(ctx, clamp, false);
+        if (phantom.scene) {
+          ctx.scene.tweens.add({
+            targets: phantom,
+            alpha: 0,
+            x: phantom.x - clamp.facing * 32,
+            duration: 220,
+            onComplete: () => phantom.destroy(),
+          });
+        }
+      });
+      void now;
+      return true;
+    }
+    return false;
+  }
+
   public onExitActive(_ctx: CharacterContext, _now: number): void {
-    this.pendingDiveCleave = false;
+    this.pendingDiveImpact = false;
+    this.sawWasHoldingAttack = false;
+    this.sawAnimFreezeMs = 0;
+    this.cleanupVortex();
     this.stopGlide();
     this.destroySawRig();
-    // Intentionally DO NOT destroy `activeDeathSnips` on tag-out!
-    // Off-hand Death Snip scissors stay on field and snap shut to heal the incoming teammate!
-  }
-
-  public update(ctx: CharacterContext, now: number, delta: number, onFloor: boolean): void {
-    // Passive Thread Flow regeneration in scissor mode
-    if (this.mode === 'scissor' && this.threadFlow < 100) {
-      this.threadFlow = Math.min(100, this.threadFlow + delta * 0.012);
+    if (this.activeClamp) {
+      if (this.activeClamp.rig.scene) this.activeClamp.rig.destroy(true);
+      this.activeClamp = null;
     }
-
-    // Update persistent off-hand Death Snip traps
-    this.updateDeathSnips(ctx, delta);
-
-    // Update Lifethread Aerial Scissor-Surf Glide
-    if (now < this.glideUntil) {
-      if (onFloor) {
-        this.stopGlide();
-      } else {
-        ctx.playerBody.setVelocityX(ctx.facing * 520);
-        ctx.playerBody.setVelocityY(Math.min(ctx.playerBody.velocity.y, 45));
-        this.syncGlideBoard(ctx);
-        // Pull Void-Branded enemies gently toward glide path
-        for (const e of ctx.enemies) {
-          if (e.isAlive() && e.hasVoidBrand(now) && Math.abs(e.sprite.x - ctx.playerX) < 280) {
-            e.body.x += Math.sign(ctx.playerX - e.sprite.x) * delta * 0.14;
-            e.syncVisualFromBody();
-          }
-        }
-      }
-    } else if (this.glideBoard) {
-      this.stopGlide();
-    }
-
-    // Update 60 FPS Spinning Circular Buzzsaw Rig & Long-Press Continuous Grind!
-    if (this.mode === 'chainsaw') {
-      if (now >= this.chainsawHeatUntil || this.sawRing <= 0) {
-        this.exitChainsawMode(ctx, false);
-      } else {
-        this.ensureSawRig(ctx);
-        this.syncSawRig(ctx, now, delta);
-
-        // Long-press J while in chainsaw mode continuously grinds & vacuums enemies into the buzzsaw!
-        if (onFloor && ctx.inputManager.isAttackHeld() && !ctx.isDashing) {
-          this.chainsawHeatUntil = Math.max(this.chainsawHeatUntil, now + 2200);
-          this.sawGrindTickAccum += delta;
-          if (this.sawGrindTickAccum >= 115) {
-            this.sawGrindTickAccum -= 115;
-            this.tickChainsawGrind(ctx, now);
-          }
-        } else {
-          this.sawGrindTickAccum = 0;
-        }
-      }
+    if (this.actionState !== 'ULTIMATE') {
+      this.actionState = 'IDLE_MOVE';
     }
   }
 
-  public getGravityScale(ctx: CharacterContext, now: number, onFloor: boolean): number {
+  public getMoveSpeedMultiplier(_now: number): number {
+    if (this.vortexActive || this.actionState === 'DEATH_SNIP_CLAMP') return 0.15;
+    if (this.stance === 'CHAINSAW') {
+      return this.actionState === 'SAWING_LOOP' ? 0.38 : 0.88;
+    }
+    return 1.0;
+  }
+
+  public suppressHeavyAttack(_now: number): boolean {
+    // Prevent 0.30s single heavy-attack from interrupting Chainsaw continuous Sawing_Loop or A4 clamp!
+    return (
+      this.stance === 'CHAINSAW' ||
+      this.actionState === 'DEATH_SNIP_CLAMP' ||
+      this.vortexActive
+    );
+  }
+
+  public getGravityScale(ctx: CharacterContext, _now: number, onFloor: boolean): number {
     if (onFloor) return 1.0;
-    if (now < this.glideUntil) return 0.18;
+    if (this.glideRemainMs > 0) return 0.16;
+    if (this.actionState === 'AIR_DIVE') return 1.15;
     if (ctx.isAttacking) return ctx.config.airPhysics.airAttackGravityScale;
     return ctx.config.airPhysics.airGravityScale;
   }
 
   public getSuperArmorConfig(now: number): SuperArmorConfig {
-    const inSaw = this.mode === 'chainsaw';
+    const inSaw = this.stance === 'CHAINSAW';
+    const inClamp = this.actionState === 'DEATH_SNIP_CLAMP';
+    const inVortex = this.vortexActive;
     const inMyriad = now < this.myriadEndUntil;
     return {
-      active: inSaw || inMyriad,
-      damageMultiplier: inSaw ? 0.68 : 0.8,
+      active: inSaw || inClamp || inVortex || inMyriad,
+      damageMultiplier: inVortex ? 0.5 : inSaw ? 0.65 : 0.78,
       flashColor: 0xe11d48,
     };
   }
@@ -168,20 +225,196 @@ export class ChisaController implements CharacterController {
     if (animKey === 'saw_blitz' || animKey === 'saw_finisher') {
       return { mode: 'ribbon' };
     }
+    if (animKey === 'atk4' || animKey === 'ult') {
+      return { mode: 'none' };
+    }
     return { mode: 'textured_blade', textureKey: 'vfx_chisa_scissor_slash' };
+  }
+
+  public update(ctx: CharacterContext, now: number, delta: number, onFloor: boolean): void {
+    // 1) Passive Thread Flow regen in Scissor Stance
+    if (this.stance === 'SCISSOR' && this.threadFlow < 100) {
+      this.threadFlow = Math.min(100, this.threadFlow + delta * 0.014);
+    }
+
+    // 2) Local 28ms Animator micro-freeze decay for Chainsaw meat-grinding hitstop (never locks input!)
+    if (this.sawAnimFreezeMs > 0) {
+      this.sawAnimFreezeMs -= delta;
+      if (this.sawAnimFreezeMs <= 0 && ctx.playerSprite.anims.isPaused) {
+        ctx.playerSprite.anims.resume();
+      }
+    }
+
+    // 3) Active A4 《斷命之鋏》 Held Giant Scissor Clamp countdown & continuous Stage-1 inward pull
+    if (this.activeClamp && !this.activeClamp.snapped) {
+      const c = this.activeClamp;
+      c.remainMs -= delta;
+      // Keep held shears anchored right to Chisa's hands while she braces!
+      const handX = ctx.playerX + c.facing * 26;
+      const handY = ctx.playerCenterY - 6;
+      c.rig.setPosition(handX, handY);
+      c.focalX = Phaser.Math.Clamp(ctx.playerX + c.facing * 120, 60, 2340);
+      c.focalY = handY;
+
+      const p = 1 - Phaser.Math.Clamp(c.remainMs / 400, 0, 1);
+      // Smoothly close jaws from 55 deg (110 deg total opening) toward 16 deg just before the violent snap!
+      const halfAngle = Phaser.Math.Linear(55, 16, p);
+      c.topBlade.setAngle(-c.facing * halfAngle);
+      c.botBlade.setAngle(c.facing * halfAngle);
+
+      c.ringGfx.clear();
+      c.ringGfx.lineStyle(2.0, 0xf43f5e, 0.72);
+      c.ringGfx.lineBetween(0, 0, c.focalX - handX, 0);
+      c.ringGfx.strokeCircle(c.focalX - handX, 0, 44 * (1 - p * 0.45));
+
+      // Stage-1 Funnel Clamp Pull: pull all enemies within 250px in front (and slightly floating) toward focalX!
+      for (const e of ctx.enemies) {
+        if (!e.isAlive()) continue;
+        const relX = (e.sprite.x - ctx.playerX) * c.facing;
+        const relY = Math.abs(e.body.center.y - handY);
+        if (relX >= -25 && relX <= 255 && relY <= 115) {
+          const pullTargetBodyX = Phaser.Math.Clamp(c.focalX - e.body.width * 0.5, 60, 2340 - e.body.width);
+          e.body.x = Phaser.Math.Linear(e.body.x, pullTargetBodyX, Math.min(1, delta * 0.018));
+          if (e.isAerial && e.body.y < handY - 30) {
+            e.body.y = Phaser.Math.Linear(e.body.y, handY - 24, Math.min(1, delta * 0.01));
+          }
+          e.syncVisualFromBody();
+        }
+      }
+
+      if (c.remainMs <= 0) {
+        const finished = this.activeClamp;
+        this.activeClamp = null;
+        this.executeDeathSnipSnap(ctx, finished, false);
+      }
+    }
+
+    // 4) Skill 2 Hold 《齒軌輪回》 Expanding Magnetic Vortex -> transforms on release or 720ms max!
+    if (this.vortexActive) {
+      this.vortexElapsedMs += delta;
+      const vp = Phaser.Math.Clamp(this.vortexElapsedMs / 720, 0, 1);
+      const radius = Phaser.Math.Linear(190, 450, vp);
+      const pullX = Phaser.Math.Clamp(ctx.playerX + ctx.facing * 88, 70, 2330);
+
+      if (!this.vortexGfx || !this.vortexGfx.scene) {
+        this.vortexGfx = ctx.scene.add.graphics().setDepth(16.5);
+      }
+      this.vortexGfx.clear();
+      this.vortexGfx.lineStyle(3, 0xe11d48, 0.85);
+      this.vortexGfx.strokeEllipse(pullX, ctx.groundY - 14, radius * 1.45, 52);
+      this.vortexGfx.lineStyle(2, 0xc084fc, 0.9);
+      this.vortexGfx.strokeEllipse(pullX, ctx.groundY - 14, radius * 0.85, 32);
+
+      for (const e of ctx.enemies) {
+        if (!e.isAlive()) continue;
+        const dist = Math.abs(e.sprite.x - pullX);
+        if (dist <= radius || e.hasVoidBrand(now)) {
+          const targetBx = Phaser.Math.Clamp(pullX - e.body.width * 0.5, 60, 2340 - e.body.width);
+          e.body.x = Phaser.Math.Linear(e.body.x, targetBx, Math.min(1, delta * 0.014));
+          e.syncVisualFromBody();
+        }
+      }
+
+      if (!ctx.inputManager.isSkill2Held() || this.vortexElapsedMs >= 720) {
+        this.completeChainsawTransform(ctx, now);
+      }
+    }
+
+    // 5) Lifethread Aerial Scissor-Surf Glide (`命弦・掠行`)
+    if (this.glideRemainMs > 0) {
+      this.glideRemainMs -= delta;
+      if (onFloor || this.glideRemainMs <= 0) {
+        this.stopGlide();
+      } else {
+        ctx.playerBody.setVelocityX(ctx.facing * 535);
+        ctx.playerBody.setVelocityY(Math.min(ctx.playerBody.velocity.y, 38));
+        this.syncGlideBoard(ctx);
+        for (const e of ctx.enemies) {
+          if (e.isAlive() && e.hasVoidBrand(now) && Math.abs(e.sprite.x - ctx.playerX) < 300) {
+            e.body.x += Math.sign(ctx.playerX - e.sprite.x) * delta * 0.16;
+            e.syncVisualFromBody();
+          }
+        }
+      }
+    } else if (this.glideBoard) {
+      this.stopGlide();
+    }
+
+    // 6) Mid-air Dash key triggers Lifethread Glide smoothly in Scissor Stance!
+    if (
+      !onFloor &&
+      this.stance === 'SCISSOR' &&
+      this.glideRemainMs <= 0 &&
+      this.actionState !== 'AIR_DIVE' &&
+      ctx.isDashing &&
+      this.threadFlow >= 50
+    ) {
+      ctx.setDashing(false);
+      this.startLifethreadGlide(ctx);
+    }
+
+    // 7) Outer Stance == CHAINSAW: Heat_Timer (paused during Dodge!) + 0.15s Seamless Sawing_Loop!
+    if (this.stance === 'CHAINSAW' && this.actionState !== 'SAW_FINISHER') {
+      if (!ctx.isDashing) {
+        this.heatRemainMs -= delta;
+      }
+      if (this.heatRemainMs <= 0) {
+        ctx.emitBanner('⚙ 電鋸熱力熄火 — 退回剪刀形態');
+        this.exitChainsawStance(true);
+        ctx.setAttacking(false);
+        return;
+      }
+
+      this.ensureSawRig(ctx);
+      const holdMs = onFloor && !ctx.isDashing ? ctx.inputManager.getAttackHoldDurationMs() : 0;
+      const isHoldingAtk = holdMs > 0;
+
+      // Seamless transition into Sawing_Loop once Attack is held >= 150ms!
+      if (isHoldingAtk && holdMs >= 150 && this.actionState !== 'SAW_FINISHER') {
+        if (this.actionState !== 'SAWING_LOOP') {
+          this.actionState = 'SAWING_LOOP';
+          this.sawPhaseKick = false;
+          ctx.setAttacking(true);
+          ctx.setHeroStaticFrame('saw_blitz', 1);
+        }
+        this.sawWasHoldingAttack = true;
+        this.sawTickAccumMs += delta;
+
+        // Escalate visual pose from Two-Handed Press Grind (sawRing > 42) -> High Side-Kick Buzzsaw (sawRing <= 42)!
+        if (this.sawRing <= 42 && !this.sawPhaseKick) {
+          this.sawPhaseKick = true;
+          ctx.setHeroStaticFrame('saw_blitz', 2);
+          ctx.emitBanner('⚙ 鋸環三段・側踹狂鋸！');
+        }
+
+        if (this.sawTickAccumMs >= 100) {
+          this.sawTickAccumMs -= 100;
+          this.tickSawingLoopHit(ctx, now);
+        }
+      } else if (this.sawWasHoldingAttack && !isHoldingAtk) {
+        // Player released Attack mid-burn while sawRing > 0 -> crisp 《折鳴》 release slash & keep remaining sawRing!
+        this.sawWasHoldingAttack = false;
+        this.sawTickAccumMs = 0;
+        if (this.sawRing > 0 && this.actionState === 'SAWING_LOOP') {
+          this.performZhemingReleaseSlash(ctx, now);
+        }
+      }
+
+      this.syncSawRig(ctx, now, delta, this.actionState === 'SAWING_LOOP');
+    }
   }
 
   public onLand(ctx: CharacterContext, now: number): void {
     this.stopGlide();
-    if (this.pendingDiveCleave) {
-      this.pendingDiveCleave = false;
-      this.executeDiveCleaveImpact(ctx, now);
+    if (this.pendingDiveImpact) {
+      this.pendingDiveImpact = false;
+      this.executeDiveImpact(ctx, now);
     }
   }
 
-  public onAirDashJump(ctx: CharacterContext, now: number): boolean {
-    if (this.mode === 'scissor' && this.threadFlow >= 40) {
-      this.startLifethreadGlide(ctx, now);
+  public onAirDashJump(ctx: CharacterContext, _now: number): boolean {
+    if (this.stance === 'SCISSOR' && this.threadFlow >= 50) {
+      this.startLifethreadGlide(ctx);
       return true;
     }
     return false;
@@ -189,40 +422,58 @@ export class ChisaController implements CharacterController {
 
   public onPerfectDodge(ctx: CharacterContext, now: number): void {
     this.threadFlow = 100;
-    this.sawRing = Math.min(100, this.sawRing + 18);
+    if (this.stance === 'SCISSOR') {
+      this.sawRing = Math.min(100, this.sawRing + 30);
+      this.skipToA3Until = now + 2500;
+    } else {
+      this.heatRemainMs = this.MAX_HEAT_MS;
+    }
     for (const enemy of ctx.enemies) {
-      if (enemy.isAlive() && Math.abs(enemy.sprite.x - ctx.playerX) <= 300) {
+      if (enemy.isAlive() && Math.abs(enemy.sprite.x - ctx.playerX) <= 310) {
         enemy.applyVoidBrand(30000);
       }
     }
-    this.threadBlinkUntil = now + 2200;
-    ctx.emitBanner('極限收弦！命弦回滿 & 敵群掛載【虛無絞痕】');
+    ctx.emitBanner(
+      this.stance === 'CHAINSAW'
+        ? '極限滑步！電鋸熱力回滿 & 掛載【虛無絞痕】'
+        : '極限收弦！鋸環 +30 & 按攻直跳第 3→4 段巨剪！'
+    );
   }
 
   public onDodgeCounter(ctx: CharacterContext, now: number): void {
     ctx.autoFaceNearestEnemy(520);
     ctx.setAttacking(true);
     ctx.setInvulnerable(true);
-    ctx.soundMgr.playScissorSnip(true);
-    ctx.emitBanner('閃避反擊・斷弦裁切！');
-
-    // Exact 150.5px friction-exempt dash lunge matching normal dash!
     ctx.performDashImpulse(ctx.facing);
     ctx.startAfterimageTrail(215, 40, 0xe11d48, 0.48);
 
-    ctx.playHeroAnim('atk3', 0);
-    this.spawnScissorSlashVfx(ctx, ctx.playerX + ctx.facing * 76, ctx.playerCenterY - 6, 1.35, -12);
-    this.spawnQuickScissorSnap(ctx, ctx.playerX + ctx.facing * 86, ctx.playerCenterY - 6, 0.72);
-
-    const hit = ctx.checkMeleeHit(215, 82, 28, ctx.facing * 190, -130, 72, (enemy) => {
-      enemy.applyVoidBrand(30000);
-      this.checkBrandedKillReset(ctx, enemy, now);
-    });
-    if (hit) {
-      this.sawRing = Math.min(100, this.sawRing + 22);
+    if (this.stance === 'CHAINSAW') {
+      this.heatRemainMs = this.MAX_HEAT_MS;
+      ctx.soundMgr.playBuzzsawTick(true);
+      ctx.emitBanner('電鋸突襲反擊！（按住普攻無縫續鋸）');
+      ctx.playHeroAnim('saw_blitz', 0);
+      ctx.checkMeleeHit(220, 86, 28, ctx.facing * 120, -90, 62, (e) => {
+        e.applyVoidBrand(30000);
+        this.checkBrandedKillReset(ctx, e, now);
+      });
+    } else {
+      ctx.soundMgr.playScissorSnip(true);
+      ctx.emitBanner('閃反・剪刀瞬斬！（再按攻直出《斷命之鋏》）');
+      ctx.playHeroAnim('atk3', 0);
+      this.spawnScissorSlashVfx(ctx, ctx.playerX + ctx.facing * 76, ctx.playerCenterY - 6, 1.32, -10);
+      if (
+        ctx.checkMeleeHit(215, 82, 28, -ctx.facing * 95, -110, 68, (e) => {
+          e.applyVoidBrand(30000);
+          this.checkBrandedKillReset(ctx, e, now);
+        })
+      ) {
+        this.sawRing = Math.min(100, this.sawRing + 22);
+      }
+      // Canonical: Dodge counter jumps combo directly so next tap is A4 《斷命之鋏》!
+      this.skipToA4Until = now + 1800;
     }
 
-    ctx.scene.time.delayedCall(225, () => {
+    ctx.scene.time.delayedCall(220, () => {
       if (!ctx.scene.scene.isActive()) return;
       ctx.setAttacking(false);
       ctx.setInvulnerable(false);
@@ -231,38 +482,70 @@ export class ChisaController implements CharacterController {
   }
 
   public onNormalAttack(ctx: CharacterContext, now: number, onFloor: boolean): void {
-    // 1) If an off-hand Death Snip scissor is hovering, pressing J triggers instant early Precision Snap!
-    const activeSnip = this.activeDeathSnips.find((s) => !s.snapped && s.remainMs < 460);
-    if (activeSnip) {
-      this.detonateDeathSnip(ctx, activeSnip, true);
+    // 1) Interactive tap during A4 《斷命之鋏》 open clamp:
+    //    1st tap = bonus thread slice (+26 dmg); 2nd tap (or late tap) = instant early Space-Sever Snap!
+    if (this.activeClamp && !this.activeClamp.snapped) {
+      this.activeClamp.bonusCutCount += 1;
+      if (this.activeClamp.bonusCutCount === 1 && this.activeClamp.remainMs > 150) {
+        ctx.soundMgr.playScissorSnip(false);
+        this.spawnScissorSlashVfx(ctx, this.activeClamp.focalX, this.activeClamp.focalY, 0.95, 18);
+        ctx.checkAoeHitAt(this.activeClamp.focalX, this.activeClamp.focalY, 130, 86, 26, 8, 0, -25, 18);
+      } else {
+        const finished = this.activeClamp;
+        this.activeClamp = null;
+        this.executeDeathSnipSnap(ctx, finished, true);
+      }
       return;
     }
 
-    // 2) Mid-air or Gliding -> Diving Scissor Cleave 《垂落終焉》
-    if (!onFloor || now < this.glideUntil) {
+    // 2) Mid-air or Scissor-Surf Gliding -> Diving Scissor Clamp 《垂落終焉》
+    if (!onFloor || this.glideRemainMs > 0) {
       this.stopGlide();
       this.performAerialDiveCleave(ctx, now);
       return;
     }
 
-    // 3) Chainsaw Mode -> 《鋸環・疾攻》 1-3 + 《鋸環・終結》
-    if (this.mode === 'chainsaw') {
-      this.performChainsawCombo(ctx, now);
+    // 3) Outer Stance == CHAINSAW: instant startup bite (holding >= 0.15s seamlessly enters Sawing_Loop!)
+    if (this.stance === 'CHAINSAW') {
+      this.performChainsawStartupBite(ctx, now);
       return;
     }
 
-    // 4) Post-S1 Thread-Blink Gap Closer -> instant 《紛裂貫穿》 across half screen!
-    if (now < this.threadBlinkUntil) {
-      const target = ctx.getPrimaryTarget(560);
-      this.threadBlinkUntil = 0;
-      if (target) {
-        this.performThreadBlinkStrike(ctx, target.sprite.x, now);
-        return;
-      }
+    // 4) Post-A4 S-Curve Backstep Slash A5 《撤弦》 (with 220ms Dodge I-Frames!)
+    if (now < this.retreatWindowUntil) {
+      this.retreatWindowUntil = 0;
+      this.performChexianBackstep(ctx, now);
+      return;
     }
 
-    // 5) Standard 4-step Scissor Combo 《俱寂》
-    this.performScissorCombo(ctx, now);
+    // 5) Canonical Fast-Skip Shortcuts:
+    //    - Landing from aerial dive cleave -> straight to A4 《斷命之鋏》!
+    if (now < this.skipToA4Until) {
+      this.skipToA4Until = 0;
+      this.performDeathSnipA4(ctx, now);
+      return;
+    }
+    //    - Post-S1 《解弦之眼》 -> gap-closing A3 《紛裂貫穿》 (whose next tap is A4)!
+    if (now < this.skipToA3Until) {
+      this.skipToA3Until = 0;
+      this.performRendingLungeA3(ctx, now, true);
+      return;
+    }
+
+    // 6) Standard Scissor Combo: A1 -> A2 -> A3 -> A4 (斷命之鋏)
+    if (now > this.comboWindowUntil) {
+      this.scissorStep = 0;
+    }
+    this.scissorStep = (this.scissorStep % 4) + 1;
+    this.comboWindowUntil = now + 1100;
+
+    if (this.scissorStep === 1 || this.scissorStep === 2) {
+      this.performClosedBladeSlash(ctx, this.scissorStep);
+    } else if (this.scissorStep === 3) {
+      this.performRendingLungeA3(ctx, now, false);
+    } else {
+      this.performDeathSnipA4(ctx, now);
+    }
   }
 
   public onHeavyAttack(ctx: CharacterContext, now: number, onFloor: boolean): void {
@@ -270,24 +553,22 @@ export class ChisaController implements CharacterController {
       this.performAerialDiveCleave(ctx, now);
       return;
     }
-    if (this.mode === 'chainsaw') {
-      this.performSawFinisher(ctx, now);
+    if (this.stance === 'CHAINSAW') {
       return;
     }
-    // Scissor Heavy: upward scissor launch + optional Lifethread Glide follow-up
+    // Scissor Ground Heavy: Rising Uppercut Launch -> sets up mid-air Lifethread Glide or Aerial Scissor Dive!
     ctx.autoFaceNearestEnemy();
     ctx.setAttacking(true);
     ctx.soundMgr.playScissorSnip(true);
-    ctx.emitBanner('重剪挑空・命弦掠行預備！');
+    ctx.emitBanner('挑空斷弦！（空中按閃避滑翔 · 按攻下劈接巨剪）');
 
-    ctx.playerBody.setVelocity(ctx.facing * 120, -490);
+    ctx.playerBody.setVelocity(ctx.facing * 115, -510);
     ctx.setJumpCount(1);
     ctx.playHeroAnim('atk2', 0, undefined, () => ctx.setAttacking(false));
-    this.spawnQuickScissorSnap(ctx, ctx.playerX + ctx.facing * 78, ctx.playerCenterY - 22, 0.78);
-    this.spawnScissorSlashVfx(ctx, ctx.playerX + ctx.facing * 74, ctx.playerCenterY - 18, 1.3, -34);
+    this.spawnScissorSlashVfx(ctx, ctx.playerX + ctx.facing * 72, ctx.playerCenterY - 18, 1.28, -36);
 
     if (
-      ctx.checkMeleeHit(185, 68, 24, ctx.facing * 95, -420, 68, (e) => {
+      ctx.checkMeleeHit(185, 66, 22, ctx.facing * 90, -430, 62, (e) => {
         e.applyVoidBrand(30000);
         this.checkBrandedKillReset(ctx, e, now);
       })
@@ -296,55 +577,72 @@ export class ChisaController implements CharacterController {
     }
   }
 
-  public onSkill1(ctx: CharacterContext, now: number, onFloor: boolean): void {
-    if (!onFloor && this.mode === 'scissor' && this.threadFlow >= 45) {
-      this.startLifethreadGlide(ctx, now);
-      return;
-    }
+  /**
+   * U Key (`Skill 1`): Always 《解弦之眼》 in BOTH Scissor and Chainsaw Stances!
+   * - Immobilizes & pulls front targets, applies 30s 【虛無絞痕】 (18% DEF ignore + kill resets CD).
+   * - Scissor Stance: +30 sawRing & primes Fast-Skip to A3 -> A4!
+   * - Chainsaw Stance: Refreshes 3.5s Heat_Timer & pulls scattered enemies back onto the buzzsaw!
+   */
+  public onSkill1(ctx: CharacterContext, now: number, _onFloor: boolean): void {
     if (now < ctx.s1ReadyAt) return;
     ctx.setS1ReadyAt(now + ctx.s1CooldownMs);
 
-    ctx.autoFaceNearestEnemy(620);
+    ctx.autoFaceNearestEnemy(640);
     ctx.setAttacking(true);
     ctx.grantInvul(240);
     ctx.soundMgr.playScissorSnip(true);
-    ctx.emitBanner('解弦之眼・虛無絞痕！（再按攻瞬移貫穿）');
 
-    this.sawRing = Math.min(100, this.sawRing + 32);
-    this.threadBlinkUntil = now + 2600;
+    const inSaw = this.stance === 'CHAINSAW';
+    if (inSaw) {
+      this.heatRemainMs = this.MAX_HEAT_MS;
+      ctx.emitBanner('解弦鎖定！熱力刷新 & 敵群牽引至鋸刃（按住普攻狂鋸）');
+    } else {
+      this.sawRing = Math.min(100, this.sawRing + 30);
+      this.skipToA3Until = now + 2800;
+      ctx.emitBanner('解弦之眼・虛無絞痕！（連點普攻直跳 A3 → A4 巨剪）');
+    }
 
+    const animKey: HeroAnimKey = inSaw ? 'saw_blitz' : 'skill1';
     ctx.playHeroAnim(
-      'skill1',
+      animKey,
       0,
       {
         1: () => {
-          const cx = ctx.playerX + ctx.facing * 175;
+          const cx = Phaser.Math.Clamp(ctx.playerX + ctx.facing * (inSaw ? 135 : 175), 75, 2325);
           const cy = ctx.playerCenterY - 8;
           if (ctx.scene.textures.exists('vfx_chisa_red_threads')) {
             const net = ctx.scene.add
               .image(cx, cy, 'vfx_chisa_red_threads')
-              .setScale(0.76)
-              .setDepth(17);
+              .setScale(0.8)
+              .setDepth(17.5);
             ctx.scene.tweens.add({
               targets: net,
-              scaleX: 1.05,
-              scaleY: 0.85,
+              scaleX: 1.08,
+              scaleY: 0.84,
               alpha: 0,
-              duration: 360,
+              duration: 340,
               ease: 'Cubic.easeOut',
               onComplete: () => net.destroy(),
             });
           }
 
-          // Vacuum enemies inward along the crimson threads + brand with 30s Void Brand
-          ctx.checkAoeHitAt(cx, cy, 210, 120, 62, 22, -ctx.facing * 165, -90, 56, (enemy) => {
+          const pullDest = Phaser.Math.Clamp(ctx.playerX + ctx.facing * 112, 70, 2330);
+          ctx.checkAoeHitAt(cx, cy, 225, 125, 64, 22, 0, -65, 52, (enemy) => {
             enemy.applyVoidBrand(30000);
+            enemy.applyBlocked(1100);
+            enemy.body.x = Phaser.Math.Linear(enemy.body.x, pullDest - enemy.body.width * 0.5, 0.58);
+            enemy.syncVisualFromBody();
             this.checkBrandedKillReset(ctx, enemy, ctx.scene.time.now);
           });
         },
         2: () => ctx.setAttackCancelable(true),
       },
-      () => ctx.setAttacking(false)
+      () => {
+        ctx.setAttacking(false);
+        if (this.actionState !== 'SAWING_LOOP') {
+          this.actionState = 'IDLE_MOVE';
+        }
+      }
     );
   }
 
@@ -352,15 +650,20 @@ export class ChisaController implements CharacterController {
     return false;
   }
 
+  /**
+   * I Key (`Skill 2`): Dedicated 《齒軌輪回》
+   * - Scissor & sawRing < 100: Gear-Ratchet Charge (+42 sawRing fast buildup, 4.5s CD)
+   * - Scissor & sawRing >= 100: Hold I to expand screen-wide Crimson Vortex pulling enemies in; release I to engage Chainsaw Stance!
+   * - Chainsaw Stance: Manual early cash-out of 《鋸環・終結》 (25% Team Shield slam)!
+   */
   public onSkill2(ctx: CharacterContext, now: number): void {
-    // Ready to engage Chainsaw Mode whenever sawRing >= 100 (or trigger Saw Finisher if already in Chainsaw Mode!)
-    if (this.mode === 'chainsaw') {
+    if (this.stance === 'CHAINSAW') {
       this.performSawFinisher(ctx, now);
       return;
     }
 
     if (this.sawRing >= 100) {
-      this.enterChainsawMode(ctx, now);
+      this.startTransformVortex(ctx);
       return;
     }
 
@@ -369,10 +672,10 @@ export class ChisaController implements CharacterController {
     ctx.autoFaceNearestEnemy(480);
     ctx.setAttacking(true);
     ctx.soundMgr.playScissorSnip(true);
-    this.sawRing = Math.min(100, this.sawRing + 45);
+    this.sawRing = Math.min(100, this.sawRing + 42);
     ctx.emitBanner(
       this.sawRing >= 100
-        ? '⚙ 齒軌滿載 100%！再按戰技二啟動【鋸環電鋸】！'
+        ? '⚙ 鋸環滿載 100%！按住【齒軌(I)】全場吸怪變形電鋸！'
         : `⚙ 齒軌蓄壓（鋸環殘響 ${Math.round(this.sawRing)}/100）`
     );
 
@@ -381,9 +684,9 @@ export class ChisaController implements CharacterController {
       0,
       {
         1: () => {
-          this.spawnQuickScissorSnap(ctx, ctx.playerX + ctx.facing * 82, ctx.playerCenterY - 8, 0.85);
-          ctx.spawnRingVfx(ctx.playerX + ctx.facing * 64, ctx.playerCenterY, 0xc084fc, 1.45);
-          ctx.checkMeleeHit(210, 74, 24, -ctx.facing * 140, -110, 62, (e) => {
+          this.spawnScissorSlashVfx(ctx, ctx.playerX + ctx.facing * 78, ctx.playerCenterY - 8, 1.25, 16);
+          ctx.spawnRingVfx(ctx.playerX + ctx.facing * 64, ctx.playerCenterY, 0xc084fc, 1.4);
+          ctx.checkMeleeHit(205, 72, 24, -ctx.facing * 120, -95, 58, (e) => {
             e.applyVoidBrand(30000);
             this.checkBrandedKillReset(ctx, e, ctx.scene.time.now);
           });
@@ -394,15 +697,22 @@ export class ChisaController implements CharacterController {
     );
   }
 
+  public onSkill2Release(ctx: CharacterContext, now: number): void {
+    if (this.vortexActive) {
+      this.completeChainsawTransform(ctx, now);
+    }
+  }
+
   public onUltimate(ctx: CharacterContext, _now: number): void {
     if (!ctx.consumeEnergy(ctx.maxEnergy)) return;
+    this.cleanupVortex();
     this.stopGlide();
+    this.actionState = 'ULTIMATE';
     ctx.autoFaceNearestEnemy(900);
     ctx.setAttacking(true);
     ctx.setInvulnerable(true);
     ctx.playerBody.setVelocity(0, 0);
 
-    // Beat 1: 3-Layer Unmasked Crimson-Unravel Cut-in + Monochrome/Crimson Thread Dimension Veil!
     ctx.setHeroStaticFrame('ult', 0);
     ctx.soundMgr.playUltimate();
     ctx.emitCutIn({
@@ -417,19 +727,18 @@ export class ChisaController implements CharacterController {
 
     const vp = getScreenSpaceViewport(ctx.scene);
     const veil = ctx.scene.add
-      .rectangle(vp.centerX, vp.centerY, vp.width + 120, vp.height + 120, 0x09040c, 0.78)
+      .rectangle(vp.centerX, vp.centerY, vp.width + 120, vp.height + 120, 0x07030a, 0.8)
       .setScrollFactor(0)
       .setDepth(5.5);
 
     const threadGfx = ctx.scene.add.graphics().setScrollFactor(0).setDepth(19);
     for (let i = 0; i < 9; i++) {
-      const yL = vp.top + 50 + i * ((vp.height - 100) / 8);
-      const yR = vp.bottom - 50 - i * ((vp.height - 100) / 8);
-      threadGfx.lineStyle(i % 2 === 0 ? 2.4 : 1.4, i % 3 === 0 ? 0xffffff : 0xf43f5e, 0.78);
+      const yL = vp.top + 48 + i * ((vp.height - 96) / 8);
+      const yR = vp.bottom - 48 - i * ((vp.height - 96) / 8);
+      threadGfx.lineStyle(i % 2 === 0 ? 2.4 : 1.4, i % 3 === 0 ? 0xffffff : 0xf43f5e, 0.82);
       threadGfx.lineBetween(vp.left - 20, yL, vp.right + 20, yR);
     }
 
-    // Beat 2 (620ms): Colossal Twin Scissor Blades open wide across the battlefield & SNAP SHUT!
     ctx.scene.time.delayedCall(620, () => {
       if (!ctx.scene.scene.isActive()) {
         veil.destroy();
@@ -439,19 +748,15 @@ export class ChisaController implements CharacterController {
       ctx.setHeroStaticFrame('ult', 2);
       ctx.soundMgr.playScissorSnip(true);
       ctx.cameraZoomPunch(1.14, 180);
-      ctx.scene.cameras.main.flash(180, 255, 45, 95);
+      ctx.scene.cameras.main.flash(160, 255, 45, 95);
       ctx.scene.cameras.main.shake(300, 0.02);
 
       const centerX = Phaser.Math.Clamp(ctx.playerX + ctx.facing * 180, 220, 2180);
       const centerY = ctx.groundY - 92;
-      this.spawnQuickScissorSnap(ctx, centerX, centerY, 1.85);
-      ctx.spawnSpriteVfx('vfx_chisa_space_cut', 'vfx_chisa_space_cut_anim', centerX, centerY, {
-        scale: 2.4,
-        depth: 20,
-      });
+      this.spawnColossalUltShears(ctx, centerX, centerY);
+      this.playZeroFboSpaceSeverVfx(ctx, centerX, centerY, 1.65, true);
 
-      // Screen-wide space-severing Havoc nuke + instant minor-mob poise break + 20% Party Heal!
-      ctx.checkAoeHitAt(centerX, centerY, 560, 260, 235, 68, ctx.facing * 240, -210, 110, (enemy) => {
+      ctx.checkAoeHitAt(centerX, centerY, 560, 260, 235, 68, ctx.facing * 220, -200, 105, (enemy) => {
         enemy.applyVoidBrand(30000);
         if (!enemy.isBoss()) {
           enemy.applyTrueToughnessDamage(enemy.maxToughness);
@@ -460,9 +765,9 @@ export class ChisaController implements CharacterController {
       });
 
       ctx.healParty(0.2);
-      this.sawRing = Math.min(100, this.sawRing + 55);
+      this.sawRing = Math.min(100, this.sawRing + 60);
       this.myriadEndUntil = ctx.scene.time.now + 15000;
-      ctx.emitBanner('✂ 即刻・歸無！全隊回血 20% & 啟動 15s【萬縷・匯終】！');
+      ctx.emitBanner('✂ 即刻・歸無！全隊回血 20% & 15s【萬縷・匯終】電鋸增幅！');
 
       ctx.scene.tweens.add({
         targets: [veil, threadGfx],
@@ -476,14 +781,12 @@ export class ChisaController implements CharacterController {
       });
     });
 
-    ctx.scene.time.delayedCall(1080, () => {
+    ctx.scene.time.delayedCall(1060, () => {
       if (!ctx.scene.scene.isActive()) return;
       ctx.setCinematicLetterbox(false, 220);
       ctx.setAttacking(false);
       ctx.setInvulnerable(false);
-      if (this.sawRing >= 100 && this.mode === 'scissor') {
-        this.enterChainsawMode(ctx, ctx.scene.time.now);
-      }
+      this.actionState = 'IDLE_MOVE';
     });
   }
 
@@ -491,15 +794,14 @@ export class ChisaController implements CharacterController {
     ctx.autoFaceNearestEnemy(700);
     ctx.playHeroAnim('atk3', 0);
     ctx.soundMgr.playScissorSnip(true);
-    ctx.emitBanner('變奏・鳴響再臨（鋸環 +25 · 掛載虛無絞痕）');
-    this.spawnQuickScissorSnap(ctx, ctx.playerX + ctx.facing * 76, ctx.playerCenterY - 8, 0.78);
-    ctx.checkMeleeHit(205, 72, 24, ctx.facing * 165, -180, 58, (enemy) => {
+    ctx.emitBanner('變奏・鳴響再臨（鋸環 +25 · 按攻直跳《斷命之鋏》）');
+    this.spawnScissorSlashVfx(ctx, ctx.playerX + ctx.facing * 76, ctx.playerCenterY - 8, 1.28, -12);
+    ctx.checkMeleeHit(205, 72, 24, -ctx.facing * 95, -150, 56, (enemy) => {
       enemy.applyVoidBrand(30000);
       this.checkBrandedKillReset(ctx, enemy, now);
     });
     this.sawRing = Math.min(100, this.sawRing + 25);
-    this.attackComboStep = 1;
-    this.attackComboWindowUntil = now + 1100;
+    this.skipToA4Until = now + 2000;
     ctx.addEnergy(10);
   }
 
@@ -510,17 +812,31 @@ export class ChisaController implements CharacterController {
   public fillTestResources(_ctx: CharacterContext, now: number): void {
     this.threadFlow = 100;
     this.sawRing = 100;
+    if (this.stance === 'CHAINSAW') {
+      this.heatRemainMs = this.MAX_HEAT_MS;
+    }
     this.myriadEndUntil = now + 15000;
   }
 
   public buildHudSlice(ctx: CharacterContext, now: number): CharacterHudSlice {
-    const inSaw = this.mode === 'chainsaw';
+    const inSaw = this.stance === 'CHAINSAW';
+    const inClamp = this.actionState === 'DEATH_SNIP_CLAMP';
     const inMyriad = now < this.myriadEndUntil;
     const s1Rem = Math.max(0, ctx.s1ReadyAt - now);
     const s2Rem = Math.max(0, ctx.s2ReadyAt - now);
-    const heatRatio = inSaw
-      ? Phaser.Math.Clamp((this.chainsawHeatUntil - now) / 2600, 0, 1) * 100
-      : 0;
+    const heatSec = (Math.max(0, this.heatRemainMs) / 1000).toFixed(1);
+
+    const atkLabel = inClamp
+      ? '剪斷!'
+      : inSaw
+        ? '長按鋸'
+        : now < this.retreatWindowUntil
+          ? '撤弦'
+          : now < this.skipToA4Until
+            ? '斷鋏!'
+            : now < this.skipToA3Until
+              ? '貫穿!'
+              : ctx.config.hud.attackLabel;
 
     return {
       themeColor: 0xe11d48,
@@ -548,13 +864,15 @@ export class ChisaController implements CharacterController {
         max: 100,
         color: 0xe11d48,
         strokeColor: 0xfacc15,
-        displayText: `⚙ 鋸環狂鋸 ${Math.round(this.sawRing)}%（長按攻研磨 · 戰技二終結護盾 | 熱力 ${Math.round(heatRatio)}%）`,
+        displayText: `⚙ 電鋸能量 ${Math.round(this.sawRing)}%（按住普攻一鍵狂鋸到底 · 熱力 ${heatSec}s）`,
       },
       statusBadge: {
-        visible: inMyriad || now < this.threadBlinkUntil,
+        visible: inMyriad || now < this.skipToA4Until || now < this.skipToA3Until,
         text: inMyriad
           ? `✂ 萬縷・匯終 (${((this.myriadEndUntil - now) / 1000).toFixed(1)}s)`
-          : '✂ 順弦瞬移就緒 (按攻)',
+          : now < this.skipToA4Until
+            ? '✂ 按攻直出《斷命之鋏》巨剪'
+            : '✂ 按攻直跳《紛裂貫穿 → 斷命之鋏》',
         color: '#ffe4e6',
         backgroundColor: 'rgba(76, 5, 25, 0.88)',
       },
@@ -565,9 +883,10 @@ export class ChisaController implements CharacterController {
         popularity: 0,
       },
       buttons: {
-        attackLabel: inSaw ? '狂鋸' : now < this.threadBlinkUntil ? '貫穿!' : ctx.config.hud.attackLabel,
+        attackLabel: atkLabel,
         attackIcon: inSaw ? 'cs_basic_saw' : 'cs_basic_scissor',
-        attackHighlight: inSaw || now < this.threadBlinkUntil,
+        attackHighlight:
+          inSaw || inClamp || now < this.skipToA4Until || now < this.skipToA3Until,
         attackGlowColor: inSaw ? 0xc084fc : 0xf43f5e,
         dashLabel: ctx.config.hud.dashLabel,
         dashIcon: 'cs_dash_thread',
@@ -583,14 +902,13 @@ export class ChisaController implements CharacterController {
           : this.sawRing >= 100
             ? ctx.config.hud.skill2ActiveLabel
             : ctx.config.hud.skill2Label,
-        skill2SubText:
-          inSaw
-            ? '護盾!'
-            : this.sawRing >= 100
-              ? '變形!'
-              : s2Rem > 0
-                ? `${(s2Rem / 1000).toFixed(1)}s`
-                : '',
+        skill2SubText: inSaw
+          ? '套盾!'
+          : this.sawRing >= 100
+            ? '長按吸怪'
+            : s2Rem > 0
+              ? `${(s2Rem / 1000).toFixed(1)}s`
+              : '+鋸環',
         skill2Highlight: inSaw || this.sawRing >= 100,
         skill2Ready: inSaw || this.sawRing >= 100 || s2Rem <= 0,
         skill2Icon: 'cs_skill2_gear',
@@ -602,119 +920,137 @@ export class ChisaController implements CharacterController {
     };
   }
 
-  // ==================== Private Route-3 Modular Mechanics ====================
+  // ==================== Inner Action States (Scissor Stance) ====================
 
-  private performScissorCombo(ctx: CharacterContext, now: number): void {
+  private performClosedBladeSlash(ctx: CharacterContext, step: 1 | 2): void {
+    this.actionState = 'SCISSOR_COMBO';
     ctx.autoFaceNearestEnemy();
     ctx.setAttacking(true);
+    ctx.playerBody.setVelocityX(ctx.facing * 78);
 
-    if (now > this.attackComboWindowUntil) {
-      this.attackComboStep = 0;
-    }
-    this.attackComboStep = (this.attackComboStep % 4) + 1;
-    this.attackComboWindowUntil = now + 1050;
-
-    const step = this.attackComboStep;
-    const animKey = `atk${step}` as HeroAnimKey;
-    ctx.playerBody.setVelocityX(ctx.facing * (step === 3 ? 195 : step === 4 ? -45 : 75));
-
+    const animKey: HeroAnimKey = step === 1 ? 'atk1' : 'atk2';
     ctx.playHeroAnim(
       animKey,
       0,
       {
-        1: () => {
-          ctx.soundMgr.playScissorSnip(step >= 3);
-        },
+        1: () => ctx.soundMgr.playSlash(step),
         2: () => {
-          if (step === 1 || step === 2) {
-            const dmg = step === 1 ? 36 : 44;
-            const tough = step === 1 ? 12 : 15;
-            this.spawnScissorSlashVfx(
-              ctx,
-              ctx.playerX + ctx.facing * 72,
-              ctx.playerCenterY - 6,
-              step === 1 ? 1.05 : 1.16,
-              step === 1 ? -14 : 24
-            );
-            if (
-              ctx.checkMeleeHit(175, dmg, tough, ctx.facing * 95, -40, 38, (e) =>
-                this.checkBrandedKillReset(ctx, e, ctx.scene.time.now)
-              )
-            ) {
-              this.sawRing = Math.min(100, this.sawRing + (step === 1 ? 14 : 16));
-            }
-          } else if (step === 3) {
-            // 《紛裂貫穿》: Open twin-scissor lunge with subtle inward pull
-            this.spawnQuickScissorSnap(ctx, ctx.playerX + ctx.facing * 86, ctx.playerCenterY - 6, 0.72);
-            this.spawnScissorSlashVfx(ctx, ctx.playerX + ctx.facing * 82, ctx.playerCenterY - 6, 1.26, -6);
-            if (
-              ctx.checkMeleeHit(205, 56, 19, -ctx.facing * 85, -80, 48, (e) => {
-                e.applyVoidBrand(30000);
-                this.checkBrandedKillReset(ctx, e, ctx.scene.time.now);
-              })
-            ) {
-              this.sawRing = Math.min(100, this.sawRing + 22);
-            }
-          } else {
-            // Step 4: 《斷命之鋏》 Off-hand hovering twin-scissor trap (0.55s delayed snap + 12% party heal!)
-            const dropX = Phaser.Math.Clamp(ctx.playerX + ctx.facing * 108, 70, 2330);
-            const dropY = ctx.playerCenterY - 6;
-            this.spawnOffhandDeathSnip(ctx, dropX, dropY, ctx.facing);
-            ctx.checkAoeHitAt(dropX, dropY, 115, 84, 34, 11, 0, -50, 34);
-            this.sawRing = Math.min(100, this.sawRing + 20);
+          const dmg = step === 1 ? 36 : 44;
+          const tough = step === 1 ? 12 : 15;
+          this.spawnScissorSlashVfx(
+            ctx,
+            ctx.playerX + ctx.facing * 72,
+            ctx.playerCenterY - 6,
+            step === 1 ? 1.04 : 1.15,
+            step === 1 ? -14 : 24
+          );
+          if (
+            ctx.checkMeleeHit(175, dmg, tough, ctx.facing * 92, -35, 36, (e) =>
+              this.checkBrandedKillReset(ctx, e, ctx.scene.time.now)
+            )
+          ) {
+            this.sawRing = Math.min(100, this.sawRing + (step === 1 ? 12 : 14));
           }
         },
         3: () => ctx.setAttackCancelable(true),
       },
-      () => ctx.setAttacking(false)
+      () => {
+        ctx.setAttacking(false);
+        if (this.actionState === 'SCISSOR_COMBO') this.actionState = 'IDLE_MOVE';
+      }
     );
   }
 
-  private performThreadBlinkStrike(ctx: CharacterContext, targetX: number, now: number): void {
+  private performRendingLungeA3(ctx: CharacterContext, now: number, gapClose: boolean): void {
+    this.actionState = 'SCISSOR_COMBO';
+    this.scissorStep = 3;
+    this.comboWindowUntil = now + 1250;
+
+    ctx.autoFaceNearestEnemy(560);
     ctx.setAttacking(true);
-    ctx.grantInvul(220);
-    ctx.soundMgr.playDash();
-    ctx.soundMgr.playScissorSnip(true);
 
-    const dir: 1 | -1 = targetX >= ctx.playerX ? 1 : -1;
-    ctx.setFacing(dir);
-    ctx.spawnGhostAfterimage(0xe11d48);
-
-    const destX = Phaser.Math.Clamp(targetX - dir * 56, 65, 2335);
-    const threadLine = ctx.scene.add.graphics().setDepth(18);
-    threadLine.lineStyle(3, 0xf43f5e, 0.95);
-    threadLine.lineBetween(ctx.playerX, ctx.playerCenterY - 8, targetX, ctx.playerCenterY - 8);
-    ctx.scene.tweens.add({
-      targets: threadLine,
-      alpha: 0,
-      duration: 210,
-      onComplete: () => threadLine.destroy(),
-    });
-
-    ctx.playerBody.reset(destX, ctx.playerBody.center.y);
-    this.attackComboStep = 3;
-    this.attackComboWindowUntil = now + 1050;
-
-    ctx.emitBanner('順弦瞬移・紛裂貫穿！');
-    ctx.playHeroAnim('atk3', 0, undefined, () => ctx.setAttacking(false));
-    this.spawnQuickScissorSnap(ctx, destX + dir * 74, ctx.playerCenterY - 6, 0.78);
-    if (
-      ctx.checkMeleeHit(195, 68, 22, dir * 80, -110, 54, (e) => {
-        e.applyVoidBrand(30000);
-        this.checkBrandedKillReset(ctx, e, now);
-      })
-    ) {
-      this.sawRing = Math.min(100, this.sawRing + 22);
+    if (gapClose) {
+      const target = ctx.getPrimaryTarget(520);
+      if (target && Math.abs(target.sprite.x - ctx.playerX) > 130) {
+        const dir: 1 | -1 = target.sprite.x >= ctx.playerX ? 1 : -1;
+        ctx.setFacing(dir);
+        ctx.spawnGhostAfterimage(0xe11d48);
+        const destX = Phaser.Math.Clamp(target.sprite.x - dir * 68, 65, 2335);
+        const threadG = ctx.scene.add.graphics().setDepth(18);
+        threadG.lineStyle(2.8, 0xf43f5e, 0.95);
+        threadG.lineBetween(ctx.playerX, ctx.playerCenterY - 8, destX, ctx.playerCenterY - 8);
+        ctx.scene.tweens.add({
+          targets: threadG,
+          alpha: 0,
+          duration: 190,
+          onComplete: () => threadG.destroy(),
+        });
+        ctx.playerBody.reset(destX, ctx.playerBody.center.y);
+      } else {
+        ctx.playerBody.setVelocityX(ctx.facing * 230);
+      }
+    } else {
+      ctx.playerBody.setVelocityX(ctx.facing * 210);
     }
+
+    ctx.playHeroAnim(
+      'atk3',
+      0,
+      {
+        1: () => ctx.soundMgr.playSlash(2),
+        2: () => {
+          this.spawnScissorSlashVfx(ctx, ctx.playerX + ctx.facing * 80, ctx.playerCenterY - 6, 1.24, -6);
+          if (
+            ctx.checkMeleeHit(205, 56, 19, -ctx.facing * 75, -70, 44, (e) => {
+              e.applyVoidBrand(30000);
+              this.checkBrandedKillReset(ctx, e, ctx.scene.time.now);
+            })
+          ) {
+            this.sawRing = Math.min(100, this.sawRing + 20);
+          }
+          // Next tap immediately unleashes A4 《斷命之鋏》!
+          this.skipToA4Until = ctx.scene.time.now + 1350;
+        },
+        3: () => ctx.setAttackCancelable(true),
+      },
+      () => {
+        ctx.setAttacking(false);
+        if (this.actionState === 'SCISSOR_COMBO') this.actionState = 'IDLE_MOVE';
+      }
+    );
   }
 
-  private spawnOffhandDeathSnip(
-    ctx: CharacterContext,
-    x: number,
-    y: number,
-    facing: 1 | -1
-  ): void {
-    const container = ctx.scene.add.container(x, y).setDepth(17.4);
+  /**
+   * Signature A4 《斷命之鋏》:
+   * Chisa steps back -20px, grips the giant painted 110-deg open Tailor Shears directly in her hands,
+   * funnels all enemies within 250px into the focal point (+120px, wall-clamped >= 60px), then violently SNAPS shut!
+   */
+  private performDeathSnipA4(ctx: CharacterContext, now: number): void {
+    if (this.activeClamp) {
+      if (this.activeClamp.rig.scene) this.activeClamp.rig.destroy(true);
+      this.activeClamp = null;
+    }
+
+    this.actionState = 'DEATH_SNIP_CLAMP';
+    this.scissorStep = 0;
+    this.comboWindowUntil = 0;
+
+    ctx.autoFaceNearestEnemy(480);
+    ctx.setAttacking(true);
+    ctx.soundMgr.playScissorSnip(false);
+
+    // Subtle -20px coil-back step before clamping shut
+    const dir = ctx.facing;
+    const retreatX = Phaser.Math.Clamp(ctx.playerX - dir * 20, 60, 2340);
+    ctx.playerBody.reset(retreatX, ctx.playerBody.center.y);
+    ctx.playerBody.setVelocityX(0);
+    ctx.setHeroStaticFrame('atk4', 1);
+
+    const handX = ctx.playerX + dir * 26;
+    const handY = ctx.playerCenterY - 6;
+    const focalX = Phaser.Math.Clamp(ctx.playerX + dir * 120, 60, 2340);
+
+    const rig = ctx.scene.add.container(handX, handY).setDepth(17.6);
     const ringGfx = ctx.scene.add.graphics();
     const topKey = ctx.scene.textures.exists('vfx_chisa_scissor_blade_top')
       ? 'vfx_chisa_scissor_blade_top'
@@ -725,155 +1061,381 @@ export class ChisaController implements CharacterController {
 
     const topBlade = ctx.scene.add
       .image(0, 0, topKey)
-      .setOrigin(0.27, 0.5)
-      .setScale(facing * 0.52, 0.52)
-      .setAngle(-facing * 32);
+      .setOrigin(0.24, 0.5)
+      .setScale(dir * 0.68, 0.68)
+      .setAngle(-dir * 55);
     const botBlade = ctx.scene.add
       .image(0, 0, botKey)
-      .setOrigin(0.27, 0.5)
-      .setScale(facing * 0.52, 0.52)
-      .setAngle(facing * 32);
+      .setOrigin(0.24, 0.5)
+      .setScale(dir * 0.68, 0.68)
+      .setAngle(dir * 55);
 
-    container.add([ringGfx, topBlade, botBlade]);
-    this.activeDeathSnips.push({
-      container,
+    rig.add([ringGfx, topBlade, botBlade]);
+
+    this.activeClamp = {
+      rig,
       topBlade,
       botBlade,
       ringGfx,
-      x,
-      y,
-      facing,
-      remainMs: 550,
+      focalX,
+      focalY: handY,
+      facing: dir,
+      remainMs: 390,
+      bonusCutCount: 0,
       snapped: false,
-    });
+    };
+    void now;
   }
 
-  private updateDeathSnips(ctx: CharacterContext, delta: number): void {
-    for (let i = this.activeDeathSnips.length - 1; i >= 0; i--) {
-      const s = this.activeDeathSnips[i];
-      if (s.snapped) {
-        this.activeDeathSnips.splice(i, 1);
-        continue;
-      }
-      s.remainMs -= delta;
-      const p = 1 - Phaser.Math.Clamp(s.remainMs / 550, 0, 1);
-      s.ringGfx.clear();
-      s.ringGfx.lineStyle(2.2, 0xf43f5e, 0.75);
-      s.ringGfx.strokeCircle(0, 0, 56 * (1 - p * 0.45));
-      // Pull nearby enemies slightly into the scissor jaws before it snaps!
-      for (const e of ctx.enemies) {
-        if (e.isAlive() && Math.abs(e.sprite.x - s.x) <= 145) {
-          e.body.x += Math.sign(s.x - e.sprite.x) * delta * 0.09;
-          e.syncVisualFromBody();
-        }
-      }
-      if (s.remainMs <= 0) {
-        this.detonateDeathSnip(ctx, s, false);
-        this.activeDeathSnips.splice(i, 1);
-      }
-    }
-  }
-
-  private detonateDeathSnip(
+  private executeDeathSnipSnap(
     ctx: CharacterContext,
-    s: OffhandDeathSnip,
-    precisionEarly: boolean
+    c: HeldDeathSnipState,
+    earlyPrecision: boolean
   ): void {
-    if (s.snapped) return;
-    s.snapped = true;
+    if (c.snapped) return;
+    c.snapped = true;
+    c.ringGfx.clear();
     ctx.soundMgr.playScissorSnip(true);
 
-    // Snap twin scissor blades shut to 0 deg!
+    const isStillChisaActive = ctx.config.id === 'chisa';
+    if (isStillChisaActive) {
+      ctx.setHeroStaticFrame('atk4', 2);
+      ctx.playerBody.setVelocityX(c.facing * 95);
+    }
+
+    // Slam twin blades shut to 0 deg!
     ctx.scene.tweens.add({
-      targets: [s.topBlade, s.botBlade],
+      targets: [c.topBlade, c.botBlade],
       angle: 0,
-      duration: 65,
+      duration: 55,
       ease: 'Back.easeIn',
       onComplete: () => {
         if (!ctx.scene.scene.isActive()) {
-          if (s.container.scene) s.container.destroy(true);
+          if (c.rig.scene) c.rig.destroy(true);
           return;
         }
-        const dmg = precisionEarly ? 96 : 78;
-        ctx.spawnSpriteVfx('vfx_chisa_space_cut', 'vfx_chisa_space_cut_anim', s.x, s.y, {
-          scale: precisionEarly ? 1.32 : 1.12,
-          depth: 18.5,
-        });
-        ctx.spawnRingVfx(s.x, s.y, 0xe11d48, 1.55);
-        ctx.checkAoeHitAt(s.x, s.y, 155, 110, dmg, 26, -s.facing * 90, -140, 64, (enemy) => {
-          enemy.applyVoidBrand(30000);
-          this.checkBrandedKillReset(ctx, enemy, ctx.scene.time.now);
-        });
-        // Signature Route-3 Team Support: heals whole party by 12% HP even if Chisa already tagged out!
-        ctx.healParty(0.12);
-        if (precisionEarly) {
-          ctx.emitBanner('✂ 精準剪斷！破防拉扯 & 全隊回血 12%！');
+
+        // Stage-2 Space-Sever X-Explosion at clamped focal point!
+        const baseDmg = earlyPrecision ? 98 : 84;
+        const hitEnemies: Array<import('../entities/EnemyUnit').EnemyUnit> = [];
+        ctx.checkAoeHitAt(
+          c.focalX,
+          c.focalY,
+          135,
+          108,
+          baseDmg,
+          28,
+          c.facing * 60,
+          -195,
+          68,
+          (enemy) => {
+            hitEnemies.push(enemy);
+            enemy.applyVoidBrand(30000);
+            this.checkBrandedKillReset(ctx, enemy, ctx.scene.time.now);
+          }
+        );
+
+        // 1-Frame High-Contrast Silhouette Flash on clamped enemies!
+        for (const e of hitEnemies) {
+          if (e.isAlive() && e.sprite.active) {
+            e.sprite.setTintFill(0xffffff);
+            ctx.scene.time.delayedCall(65, () => {
+              if (e.isAlive() && e.sprite.active) e.sprite.clearTint();
+            });
+          }
         }
+
+        this.playZeroFboSpaceSeverVfx(ctx, c.focalX, c.focalY, 1.18, true);
+        ctx.healParty(0.12);
+        this.sawRing = Math.min(100, this.sawRing + 22);
+
+        if (earlyPrecision) {
+          ctx.emitBanner('✂ 斷命之鋏・精準剪斷！空間爆裂 & 全隊回血 12%！');
+        }
+
+        if (isStillChisaActive) {
+          this.retreatWindowUntil = ctx.scene.time.now + 900;
+          ctx.setAttackCancelable(true);
+          ctx.scene.time.delayedCall(180, () => {
+            if (!ctx.scene.scene.isActive()) return;
+            if (this.actionState === 'DEATH_SNIP_CLAMP') {
+              this.actionState = 'IDLE_MOVE';
+              ctx.setAttacking(false);
+            }
+          });
+        }
+
         ctx.scene.tweens.add({
-          targets: s.container,
+          targets: c.rig,
           alpha: 0,
-          scale: 1.16,
-          duration: 160,
+          scale: 1.08,
+          delay: 75,
+          duration: 150,
           onComplete: () => {
-            if (s.container.scene) s.container.destroy(true);
+            if (c.rig.scene) c.rig.destroy(true);
           },
         });
       },
     });
   }
 
-  private enterChainsawMode(ctx: CharacterContext, now: number): void {
-    this.mode = 'chainsaw';
-    this.sawConsumed = 0;
-    this.sawComboStep = 0;
-    this.chainsawHeatUntil = now + 2600;
-    this.ensureSawRig(ctx);
-
-    ctx.autoFaceNearestEnemy(560);
+  /**
+   * Canonical A5 《撤弦》: Graceful S-curve backstep with 220ms Dodge Invulnerability + taut fate-string snap!
+   */
+  private performChexianBackstep(ctx: CharacterContext, now: number): void {
+    this.actionState = 'SCISSOR_COMBO';
     ctx.setAttacking(true);
-    ctx.grantInvul(260);
-    ctx.soundMgr.playBuzzsawTick(true);
-    ctx.cameraZoomPunch(1.09, 110);
-    ctx.emitBanner('⚙ 齒軌輪回・鋸環啟動！（長按普攻持續吸附狂鋸）');
+    ctx.grantInvul(240);
+    ctx.soundMgr.playDash();
+    ctx.soundMgr.playScissorSnip(false);
+    ctx.emitBanner('撤弦・無敵後撤！（可無縫接閃避滑翔）');
 
-    // Transform wind-pressure vortex pulls nearby enemies right in front of the buzzsaw!
-    const pullCenter = ctx.playerX + ctx.facing * 92;
-    for (const e of ctx.enemies) {
-      if (e.isAlive() && Math.abs(e.sprite.x - ctx.playerX) <= 380) {
-        e.body.x = Phaser.Math.Linear(e.body.x, pullCenter - e.body.width * 0.5, 0.55);
-        e.syncVisualFromBody();
-        e.applyVoidBrand(30000);
+    const originX = ctx.playerX;
+    ctx.performDashImpulse((-ctx.facing) as 1 | -1, 185, 620);
+    ctx.startAfterimageTrail(190, 42, 0xc084fc, 0.44);
+
+    ctx.playHeroAnim(
+      'atk2',
+      0,
+      {
+        1: () => {
+          const snapX = originX + ctx.facing * 48;
+          this.spawnScissorSlashVfx(ctx, snapX, ctx.playerCenterY - 6, 1.15, 22);
+          if (
+            ctx.checkAoeHitAt(snapX, ctx.playerCenterY - 6, 140, 90, 52, 17, ctx.facing * 110, -80, 42, (e) =>
+              this.checkBrandedKillReset(ctx, e, now)
+            )
+          ) {
+            this.sawRing = Math.min(100, this.sawRing + 20);
+          }
+        },
+        2: () => ctx.setAttackCancelable(true),
+      },
+      () => {
+        ctx.setAttacking(false);
+        if (this.actionState === 'SCISSOR_COMBO') this.actionState = 'IDLE_MOVE';
       }
-    }
-    ctx.spawnRingVfx(pullCenter, ctx.playerCenterY, 0xc084fc, 1.75);
-    ctx.checkAoeHitAt(pullCenter, ctx.playerCenterY, 180, 120, 64, 22, 0, -90, 52);
-
-    ctx.playHeroAnim('skill2', 0, undefined, () => ctx.setAttacking(false));
+    );
   }
 
-  private exitChainsawMode(_ctx: CharacterContext, fromFinisher: boolean): void {
-    this.mode = 'scissor';
-    this.chainsawHeatUntil = 0;
+  // ==================== Inner Action States (Chainsaw Stance) ====================
+
+  private startTransformVortex(ctx: CharacterContext): void {
+    this.vortexActive = true;
+    this.vortexElapsedMs = 0;
+    this.actionState = 'TRANSFORM_VORTEX';
+    ctx.autoFaceNearestEnemy(600);
+    ctx.setAttacking(true);
+    ctx.grantInvul(780);
+    ctx.playerBody.setVelocityX(0);
+    ctx.soundMgr.playBuzzsawTick(false);
+    ctx.setHeroStaticFrame('skill2', 1);
+    ctx.emitBanner('⚙ 齒軌聚怪漩渦中……鬆開按鍵啟動【鋸環電鋸】！');
+  }
+
+  private completeChainsawTransform(ctx: CharacterContext, now: number): void {
+    if (!this.vortexActive) return;
+    this.cleanupVortex();
+
+    this.stance = 'CHAINSAW';
+    this.actionState = 'IDLE_MOVE';
+    this.sawRing = 100;
+    this.sawConsumed = 0;
+    this.heatRemainMs = this.MAX_HEAT_MS;
+    this.sawWasHoldingAttack = false;
+    this.sawPhaseKick = false;
+    this.ensureSawRig(ctx);
+
+    ctx.grantInvul(360);
+    ctx.soundMgr.playBuzzsawTick(true);
+    ctx.cameraZoomPunch(1.1, 120);
+    ctx.emitBanner('⚙ 鋸環啟動！按住【普攻】一鍵狂鋸到底自動接護盾終結！');
+
+    const burstX = ctx.playerX + ctx.facing * 90;
+    ctx.spawnRingVfx(burstX, ctx.playerCenterY, 0xc084fc, 1.8);
+    ctx.checkAoeHitAt(burstX, ctx.playerCenterY, 190, 125, 68, 24, 0, -95, 54, (e) => {
+      e.applyVoidBrand(30000);
+      this.checkBrandedKillReset(ctx, e, now);
+    });
+
+    ctx.playHeroAnim('skill2', 0, undefined, () => {
+      if (this.actionState !== 'SAWING_LOOP') {
+        ctx.setAttacking(false);
+      }
+    });
+  }
+
+  private cleanupVortex(): void {
+    this.vortexActive = false;
+    this.vortexElapsedMs = 0;
+    if (this.vortexGfx) {
+      if (this.vortexGfx.scene) this.vortexGfx.destroy();
+      this.vortexGfx = null;
+    }
+  }
+
+  private performChainsawStartupBite(ctx: CharacterContext, now: number): void {
+    this.actionState = 'SAWING_STARTUP';
+    this.heatRemainMs = this.MAX_HEAT_MS;
+    ctx.autoFaceNearestEnemy();
+    ctx.setAttacking(true);
+    ctx.soundMgr.playBuzzsawTick(false);
+    ctx.playerBody.setVelocityX(ctx.facing * 105);
+
+    this.sawRing = Math.max(0, this.sawRing - 8);
+    this.sawConsumed = Math.min(100, this.sawConsumed + 8);
+    const mult = now < this.myriadEndUntil ? 2.1 : 1.0;
+
+    const sx = ctx.playerX + ctx.facing * 124;
+    const sy = ctx.playerCenterY - 4;
+    ctx.spawnSpriteVfx('vfx_chisa_chainsaw_sparks', 'vfx_chisa_chainsaw_sparks_anim', sx, sy, {
+      scale: 0.9,
+      flipX: ctx.facing < 0,
+      depth: 18,
+    });
+    ctx.checkAoeHitAt(sx, sy, 130, 88, Math.round(42 * mult), 14, -ctx.facing * 35, -35, 24, (e) =>
+      this.checkBrandedKillReset(ctx, e, now)
+    );
+
+    if (this.sawRing <= 0) {
+      this.performSawFinisher(ctx, now);
+      return;
+    }
+
+    ctx.playHeroAnim('saw_blitz', 0, undefined, () => {
+      if (this.actionState === 'SAWING_STARTUP') {
+        this.actionState = 'IDLE_MOVE';
+        ctx.setAttacking(false);
+      }
+    });
+  }
+
+  /**
+   * Core 100ms Tick of `Sawing_Loop` while holding Attack in Chainsaw Stance:
+   * - Local 28ms sprite-only freeze + ±3px buzzsaw vibration (visceral meat-grinding resistance without freezing controls!)
+   * - Magnetic enemy suction into the spinning teeth
+   * - Automatically triggers 《鋸環・終結》 the instant `sawRing` burns down to 0!
+   */
+  private tickSawingLoopHit(ctx: CharacterContext, now: number): void {
+    this.sawRing = Math.max(0, this.sawRing - 6.25);
+    this.sawConsumed = Math.min(100, this.sawConsumed + 6.25);
+    this.heatRemainMs = this.MAX_HEAT_MS;
+    ctx.soundMgr.playBuzzsawTick(false);
+
+    const sawX = Phaser.Math.Clamp(ctx.playerX + ctx.facing * 126, 65, 2335);
+    const sawY = ctx.playerCenterY - 5;
+    const myriadMult = now < this.myriadEndUntil ? 2.15 : 1.0;
+    const tickDmg = Math.round((this.sawPhaseKick ? 26 : 21) * myriadMult);
+
+    ctx.spawnSpriteVfx('vfx_chisa_chainsaw_sparks', 'vfx_chisa_chainsaw_sparks_anim', sawX, sawY, {
+      scale: this.sawPhaseKick ? 1.05 : 0.82,
+      flipX: ctx.facing < 0,
+      depth: 18,
+    });
+
+    const hit = ctx.checkAoeHitAt(sawX, sawY, 118, 86, tickDmg, 7, 0, -20, 0, (enemy) => {
+      const pinX = Phaser.Math.Clamp(sawX - enemy.body.width * 0.5, 60, 2340 - enemy.body.width);
+      enemy.body.x = Phaser.Math.Linear(enemy.body.x, pinX, 0.38);
+      enemy.syncVisualFromBody();
+      this.checkBrandedKillReset(ctx, enemy, now);
+    });
+
+    if (hit) {
+      this.sawAnimFreezeMs = 28;
+      if (ctx.playerSprite.anims.isPlaying) {
+        ctx.playerSprite.anims.pause();
+      }
+      ctx.scene.cameras.main.shake(45, 0.0035);
+    }
+
+    if (this.sawRing <= 0) {
+      this.sawWasHoldingAttack = false;
+      this.performSawFinisher(ctx, now);
+    }
+  }
+
+  private performZhemingReleaseSlash(ctx: CharacterContext, now: number): void {
+    this.actionState = 'IDLE_MOVE';
+    this.heatRemainMs = this.MAX_HEAT_MS;
+    ctx.soundMgr.playScissorSnip(false);
+    const sx = ctx.playerX + ctx.facing * 116;
+    const sy = ctx.playerCenterY - 6;
+    this.spawnScissorSlashVfx(ctx, sx, sy, 1.12, -16);
+    ctx.checkAoeHitAt(sx, sy, 135, 90, 44, 14, ctx.facing * 95, -60, 32, (e) =>
+      this.checkBrandedKillReset(ctx, e, now)
+    );
+    ctx.setAttackCancelable(true);
+    ctx.scene.time.delayedCall(120, () => {
+      if (this.actionState === 'IDLE_MOVE') ctx.setAttacking(false);
+    });
+  }
+
+  private performSawFinisher(ctx: CharacterContext, now: number): void {
+    this.actionState = 'SAW_FINISHER';
+    this.sawWasHoldingAttack = false;
+    ctx.autoFaceNearestEnemy();
+    ctx.setAttacking(true);
+    ctx.grantInvul(340);
+    ctx.soundMgr.playBuzzsawTick(true);
+
+    const consumedBonus = 1 + (this.sawConsumed / 100) * 0.95;
+    const myriadMult = now < this.myriadEndUntil ? 2.2 : 1.0;
+    const finalDmg = Math.round(122 * consumedBonus * myriadMult);
+    this.myriadEndUntil = 0;
+
+    ctx.emitBanner('⚙ 鋸環・終結！全隊獲得 25% 湮滅護盾！');
+    ctx.playerBody.setVelocity(ctx.facing * 125, -175);
+
+    ctx.playHeroAnim(
+      'saw_finisher',
+      0,
+      {
+        1: () => {
+          const ix = Phaser.Math.Clamp(ctx.playerX + ctx.facing * 118, 70, 2330);
+          const iy = ctx.groundY - 44;
+          ctx.cameraZoomPunch(1.12, 135);
+          ctx.scene.cameras.main.shake(220, 0.016);
+          this.playZeroFboSpaceSeverVfx(ctx, ix, iy, 1.35, false);
+          ctx.spawnRingVfx(ix, ctx.groundY - 10, 0xc084fc, 1.9);
+          ctx.checkAoeHitAt(ix, iy, 220, 135, finalDmg, 38, ctx.facing * 210, -210, 84, (e) => {
+            e.applyVoidBrand(30000);
+            this.checkBrandedKillReset(ctx, e, ctx.scene.time.now);
+          });
+          ctx.grantPartyShield(0.25, 30000);
+          this.exitChainsawStance(true);
+        },
+      },
+      () => {
+        this.actionState = 'IDLE_MOVE';
+        ctx.setAttacking(false);
+      }
+    );
+  }
+
+  private exitChainsawStance(clearEnergy: boolean): void {
+    this.stance = 'SCISSOR';
+    this.heatRemainMs = 0;
     this.threadFlow = 100;
-    if (fromFinisher) {
+    if (clearEnergy) {
       this.sawRing = 0;
     }
+    this.sawWasHoldingAttack = false;
     this.destroySawRig();
   }
 
   private ensureSawRig(ctx: CharacterContext): void {
     if (this.sawRig && this.sawRig.scene) return;
-    const rig = ctx.scene.add.container(ctx.playerX, ctx.playerCenterY).setDepth(11.2);
+    const rig = ctx.scene.add.container(ctx.playerX, ctx.playerCenterY).setDepth(11.3);
     const shaft = ctx.scene.add
       .image(0, 0, ctx.scene.textures.exists('vfx_chisa_saw_shaft') ? 'vfx_chisa_saw_shaft' : '__WHITE')
-      .setOrigin(0.18, 0.5)
-      .setScale(0.42);
+      .setOrigin(0.16, 0.5)
+      .setScale(0.45);
     const disc = ctx.scene.add
-      .image(112, 0, ctx.scene.textures.exists('vfx_chisa_saw_disc') ? 'vfx_chisa_saw_disc' : '__WHITE')
-      .setScale(0.32);
+      .image(118, 0, ctx.scene.textures.exists('vfx_chisa_saw_disc') ? 'vfx_chisa_saw_disc' : '__WHITE')
+      .setScale(0.35);
     const core = ctx.scene.add
-      .image(112, 0, ctx.scene.textures.exists('vfx_chisa_saw_core') ? 'vfx_chisa_saw_core' : '__WHITE')
-      .setScale(0.34)
+      .image(118, 0, ctx.scene.textures.exists('vfx_chisa_saw_core') ? 'vfx_chisa_saw_core' : '__WHITE')
+      .setScale(0.36)
       .setBlendMode(Phaser.BlendModes.ADD);
 
     rig.add([shaft, disc, core]);
@@ -883,19 +1445,26 @@ export class ChisaController implements CharacterController {
     this.sawCoreImg = core;
   }
 
-  private syncSawRig(ctx: CharacterContext, now: number, delta: number): void {
+  private syncSawRig(
+    ctx: CharacterContext,
+    now: number,
+    delta: number,
+    isGrinding: boolean
+  ): void {
     if (!this.sawRig || !this.sawDiscImg || !this.sawCoreImg || !this.sawShaftImg) return;
-    const grinding = ctx.inputManager.isAttackHeld();
-    const jitterX = grinding ? Phaser.Math.Between(-3, 3) : 0;
-    const jitterY = grinding ? Phaser.Math.Between(-3, 3) : 0;
+    const jitterX = isGrinding ? Phaser.Math.Between(-3, 3) : Phaser.Math.Between(-1, 1);
+    const jitterY = isGrinding ? Phaser.Math.Between(-3, 3) : 0;
     const dir = ctx.facing;
+    const tilt = this.sawPhaseKick && isGrinding ? -dir * 14 : dir * 4;
 
-    this.sawRig.setPosition(ctx.playerX + dir * 12 + jitterX, ctx.playerCenterY - 4 + jitterY);
-    this.sawRig.setScale(dir, 1);
-    // 60 FPS ultra-fast buzzsaw rotation!
-    this.sawDiscImg.angle += delta * (grinding ? 1.65 : 0.95);
-    const pulse = 0.32 + 0.06 * Math.sin(now * 0.025);
-    this.sawCoreImg.setScale(grinding ? pulse * 1.25 : pulse);
+    this.sawRig
+      .setPosition(ctx.playerX + dir * 10 + jitterX, ctx.playerCenterY - 4 + jitterY)
+      .setScale(dir, 1)
+      .setAngle(tilt);
+
+    this.sawDiscImg.angle += delta * (isGrinding ? 1.85 : 1.05);
+    const pulse = 0.34 + 0.06 * Math.sin(now * 0.026);
+    this.sawCoreImg.setScale(isGrinding ? pulse * 1.28 : pulse);
   }
 
   private destroySawRig(): void {
@@ -908,163 +1477,17 @@ export class ChisaController implements CharacterController {
     }
   }
 
-  private tickChainsawGrind(ctx: CharacterContext, now: number): void {
-    this.sawRing = Math.max(0, this.sawRing - 7);
-    this.sawConsumed = Math.min(100, this.sawConsumed + 7);
-    ctx.soundMgr.playBuzzsawTick(false);
+  // ==================== Aerial Lifethread Glide & Dive ====================
 
-    const sawX = ctx.playerX + ctx.facing * 124;
-    const sawY = ctx.playerCenterY - 4;
-    const myriadMult = now < this.myriadEndUntil ? 1.85 : 1.0;
-
-    ctx.spawnSpriteVfx('vfx_chisa_chainsaw_sparks', 'vfx_chisa_chainsaw_sparks_anim', sawX, sawY, {
-      scale: 0.78,
-      flipX: ctx.facing < 0,
-      depth: 18,
-    });
-
-    ctx.checkAoeHitAt(
-      sawX,
-      sawY,
-      105,
-      82,
-      Math.round(22 * myriadMult),
-      7,
-      -ctx.facing * 35,
-      -25,
-      16,
-      (enemy) => {
-        // Magnetic buzzsaw suction keeps enemies pinned against the grinding disc!
-        enemy.body.x = Phaser.Math.Linear(enemy.body.x, sawX - enemy.body.width * 0.5, 0.35);
-        enemy.syncVisualFromBody();
-        this.checkBrandedKillReset(ctx, enemy, now);
-      }
-    );
-
-    if (this.sawRing <= 0) {
-      this.performSawFinisher(ctx, now);
-    }
-  }
-
-  private performChainsawCombo(ctx: CharacterContext, now: number): void {
-    ctx.autoFaceNearestEnemy();
-    ctx.setAttacking(true);
-    this.chainsawHeatUntil = now + 2500;
-    this.sawComboStep = (this.sawComboStep % 3) + 1;
-
-    if (this.sawComboStep === 3 || this.sawRing <= 14) {
-      // Step 3: Signature High Side-Kick Spinning Saw Sweep -> chains into Finisher on next press!
-      this.sawRing = Math.max(0, this.sawRing - 16);
-      this.sawConsumed = Math.min(100, this.sawConsumed + 16);
-      const mult = now < this.myriadEndUntil ? 1.9 : 1.0;
-
-      ctx.soundMgr.playBuzzsawTick(true);
-      ctx.playerBody.setVelocityX(ctx.facing * 150);
-      ctx.playHeroAnim(
-        'saw_blitz',
-        0,
-        {
-          2: () => {
-            const sx = ctx.playerX + ctx.facing * 128;
-            const sy = ctx.playerCenterY - 8;
-            ctx.spawnSpriteVfx('vfx_chisa_chainsaw_sparks', 'vfx_chisa_chainsaw_sparks_anim', sx, sy, {
-              scale: 1.15,
-              flipX: ctx.facing < 0,
-              depth: 18,
-            });
-            ctx.checkAoeHitAt(sx, sy, 150, 100, Math.round(78 * mult), 24, ctx.facing * 140, -120, 48, (e) =>
-              this.checkBrandedKillReset(ctx, e, ctx.scene.time.now)
-            );
-          },
-          3: () => ctx.setAttackCancelable(true),
-        },
-        () => {
-          ctx.setAttacking(false);
-          if (this.sawRing <= 0 && this.mode === 'chainsaw') {
-            this.performSawFinisher(ctx, ctx.scene.time.now);
-          }
-        }
-      );
-      return;
-    }
-
-    // Steps 1-2: Press-forward Buzzsaw Grind + magnetic pull
-    this.sawRing = Math.max(0, this.sawRing - 12);
-    this.sawConsumed = Math.min(100, this.sawConsumed + 12);
-    const mult = now < this.myriadEndUntil ? 1.85 : 1.0;
-    ctx.playerBody.setVelocityX(ctx.facing * 95);
-    ctx.soundMgr.playBuzzsawTick(false);
-
-    ctx.playHeroAnim(
-      'saw_blitz',
-      0,
-      {
-        1: () => {
-          const sx = ctx.playerX + ctx.facing * 122;
-          const sy = ctx.playerCenterY - 4;
-          ctx.spawnSpriteVfx('vfx_chisa_chainsaw_sparks', 'vfx_chisa_chainsaw_sparks_anim', sx, sy, {
-            scale: 0.92,
-            flipX: ctx.facing < 0,
-            depth: 18,
-          });
-          ctx.checkAoeHitAt(sx, sy, 125, 88, Math.round(46 * mult), 15, -ctx.facing * 40, -40, 26, (e) =>
-            this.checkBrandedKillReset(ctx, e, ctx.scene.time.now)
-          );
-        },
-        2: () => ctx.setAttackCancelable(true),
-      },
-      () => ctx.setAttacking(false)
-    );
-  }
-
-  private performSawFinisher(ctx: CharacterContext, now: number): void {
-    ctx.autoFaceNearestEnemy();
-    ctx.setAttacking(true);
-    ctx.grantInvul(300);
-    ctx.soundMgr.playBuzzsawTick(true);
-
-    const consumedRatio = this.sawConsumed / 100;
-    const myriadMult = now < this.myriadEndUntil ? 2.0 : 1.0;
-    const finalDmg = Math.round(115 * (1 + consumedRatio * 0.85) * myriadMult);
-    this.myriadEndUntil = 0;
-
-    ctx.emitBanner('⚙ 鋸環・終結！全隊獲得 25% 湮滅護盾！');
-    ctx.playerBody.setVelocity(ctx.facing * 130, -180);
-
-    ctx.playHeroAnim(
-      'saw_finisher',
-      0,
-      {
-        1: () => {
-          const ix = ctx.playerX + ctx.facing * 116;
-          const iy = ctx.groundY - 42;
-          ctx.cameraZoomPunch(1.11, 130);
-          ctx.scene.cameras.main.shake(210, 0.015);
-          ctx.spawnSpriteVfx('vfx_chisa_space_cut', 'vfx_chisa_space_cut_anim', ix, iy, {
-            scale: 1.45,
-            depth: 19,
-          });
-          ctx.spawnRingVfx(ix, ctx.groundY - 12, 0xe11d48, 1.85);
-          ctx.checkAoeHitAt(ix, iy, 210, 130, finalDmg, 36, ctx.facing * 210, -200, 82, (e) => {
-            e.applyVoidBrand(30000);
-            this.checkBrandedKillReset(ctx, e, ctx.scene.time.now);
-          });
-          ctx.grantPartyShield(0.25, 30000);
-          this.exitChainsawMode(ctx, true);
-        },
-      },
-      () => ctx.setAttacking(false)
-    );
-  }
-
-  private startLifethreadGlide(ctx: CharacterContext, now: number): void {
-    this.threadFlow = Math.max(0, this.threadFlow - 45);
-    this.glideUntil = now + 950;
+  private startLifethreadGlide(ctx: CharacterContext): void {
+    this.threadFlow = Math.max(0, this.threadFlow - 50);
+    this.glideRemainMs = 920;
+    this.actionState = 'AIR_GLIDE';
     ctx.setAttacking(false);
     ctx.soundMgr.playDash();
     ctx.emitBanner('命弦・掠行！（滑翔中按攻施放《垂落終焉》）');
     ctx.setHeroStaticFrame('saw_finisher', 2);
-    ctx.startAfterimageTrail(900, 55, 0xe11d48, 0.4);
+    ctx.startAfterimageTrail(880, 55, 0xe11d48, 0.4);
     this.syncGlideBoard(ctx);
   }
 
@@ -1074,8 +1497,8 @@ export class ChisaController implements CharacterController {
       const bKey = ctx.scene.textures.exists('vfx_chisa_scissor_blade_top')
         ? 'vfx_chisa_scissor_blade_top'
         : '__WHITE';
-      const b1 = ctx.scene.add.image(0, 0, bKey).setScale(0.36, 0.28).setAngle(6);
-      const b2 = ctx.scene.add.image(0, 4, bKey).setScale(0.36, -0.28).setAngle(-6);
+      const b1 = ctx.scene.add.image(0, 0, bKey).setScale(0.38, 0.3).setAngle(6);
+      const b2 = ctx.scene.add.image(0, 4, bKey).setScale(0.38, -0.3).setAngle(-6);
       this.glideBoard.add([b1, b2]);
     }
     this.glideBoard
@@ -1084,76 +1507,181 @@ export class ChisaController implements CharacterController {
   }
 
   private stopGlide(): void {
-    this.glideUntil = 0;
+    this.glideRemainMs = 0;
     if (this.glideBoard) {
       if (this.glideBoard.scene) this.glideBoard.destroy(true);
       this.glideBoard = null;
     }
+    if (this.actionState === 'AIR_GLIDE') {
+      this.actionState = 'IDLE_MOVE';
+    }
   }
 
   private performAerialDiveCleave(ctx: CharacterContext, now: number): void {
-    this.pendingDiveCleave = true;
+    this.actionState = 'AIR_DIVE';
+    this.pendingDiveImpact = true;
     ctx.autoFaceNearestEnemy();
     ctx.setAttacking(true);
     ctx.soundMgr.playScissorSnip(true);
-    ctx.playerBody.setVelocity(ctx.facing * 145, 720);
+
+    // Mid-air open-scissor flash before plunging!
+    this.spawnColossalUltShears(ctx, ctx.playerX + ctx.facing * 54, ctx.playerCenterY, 0.62);
+    ctx.playerBody.setVelocity(ctx.facing * 150, 740);
     ctx.playHeroAnim('saw_finisher', 0, undefined, () => {
       ctx.setAttacking(false);
-      if (this.pendingDiveCleave && (ctx.playerBody.blocked.down || ctx.playerBody.touching.down)) {
-        this.pendingDiveCleave = false;
-        this.executeDiveCleaveImpact(ctx, now);
+      if (this.pendingDiveImpact && (ctx.playerBody.blocked.down || ctx.playerBody.touching.down)) {
+        this.pendingDiveImpact = false;
+        this.executeDiveImpact(ctx, now);
       }
     });
   }
 
-  private executeDiveCleaveImpact(ctx: CharacterContext, now: number): void {
+  private executeDiveImpact(ctx: CharacterContext, now: number): void {
+    this.actionState = 'IDLE_MOVE';
     ctx.soundMgr.playScissorSnip(true);
     ctx.scene.cameras.main.shake(125, 0.009);
-    const ix = ctx.playerX + ctx.facing * 56;
+    const ix = Phaser.Math.Clamp(ctx.playerX + ctx.facing * 56, 65, 2335);
     const iy = ctx.groundY - 36;
-    this.spawnQuickScissorSnap(ctx, ix, iy, 0.82);
+    this.spawnScissorSlashVfx(ctx, ix, iy, 1.25, 28);
     ctx.spawnRingVfx(ix, ctx.groundY - 10, 0xe11d48, 1.35);
     if (
-      ctx.checkAoeHitAt(ix, iy, 165, 115, 68, 22, ctx.facing * 130, -160, 52, (e) => {
+      ctx.checkAoeHitAt(ix, iy, 165, 115, 68, 22, ctx.facing * 110, -160, 52, (e) => {
         e.applyVoidBrand(30000);
         this.checkBrandedKillReset(ctx, e, now);
       })
     ) {
       this.sawRing = Math.min(100, this.sawRing + 18);
     }
+    // Canonical: Landing from 《垂落終焉》 primes instant skip to A4 《斷命之鋏》!
+    this.skipToA4Until = ctx.scene.time.now + 1800;
   }
 
-  private spawnQuickScissorSnap(
+  // ==================== Zero-FBO 3-Layer Space-Sever VFX Helpers ====================
+
+  /**
+   * Safe Zero-FBO Space-Sever Presentation (iOS WebGL memory safe — no GrabPass / RenderTexture):
+   * 1) 75ms 25% screen contrast dim
+   * 2) Obsidian-core crimson X-dimensional rift + snapping white/crimson fate filaments
+   * 3) Quadratic Bézier crimson life-orbs flying back into active hero's chest on heal!
+   */
+  private playZeroFboSpaceSeverVfx(
+    ctx: CharacterContext,
+    fx: number,
+    fy: number,
+    scale: number,
+    spawnHealOrbs: boolean
+  ): void {
+    const vp = getScreenSpaceViewport(ctx.scene);
+    const dim = ctx.scene.add
+      .rectangle(vp.centerX, vp.centerY, vp.width + 80, vp.height + 80, 0x050208, 0.26)
+      .setScrollFactor(0)
+      .setDepth(15.2);
+    ctx.scene.tweens.add({
+      targets: dim,
+      alpha: 0,
+      duration: 95,
+      onComplete: () => dim.destroy(),
+    });
+
+    ctx.spawnSpriteVfx('vfx_chisa_space_cut', 'vfx_chisa_space_cut_anim', fx, fy, {
+      scale: 1.25 * scale,
+      depth: 19.2,
+    });
+
+    // Crisp X-shaped black-core crimson dimensional rift + snapping white fate threads
+    const riftG = ctx.scene.add.graphics({ x: fx, y: fy }).setDepth(19.4);
+    const arm = 96 * scale;
+    riftG.lineStyle(9 * scale, 0xe11d48, 0.92);
+    riftG.lineBetween(-arm, -arm * 0.42, arm, arm * 0.42);
+    riftG.lineBetween(-arm, arm * 0.42, arm, -arm * 0.42);
+    riftG.lineStyle(4 * scale, 0x09040c, 0.98);
+    riftG.lineBetween(-arm * 0.92, -arm * 0.38, arm * 0.92, arm * 0.38);
+    riftG.lineBetween(-arm * 0.92, arm * 0.38, arm * 0.92, -arm * 0.38);
+    riftG.lineStyle(1.6, 0xffffff, 0.95);
+    for (let i = 0; i < 5; i++) {
+      const ang = -0.55 + i * 0.28;
+      const len = arm * (1.2 + (i % 2) * 0.35);
+      riftG.lineBetween(
+        -Math.cos(ang) * len,
+        -Math.sin(ang) * len,
+        Math.cos(ang) * len,
+        Math.sin(ang) * len
+      );
+    }
+
+    ctx.scene.tweens.add({
+      targets: riftG,
+      scaleX: 1.18,
+      scaleY: 0.78,
+      alpha: 0,
+      duration: 240,
+      ease: 'Cubic.easeOut',
+      onComplete: () => riftG.destroy(),
+    });
+
+    if (spawnHealOrbs) {
+      for (let i = 0; i < 5; i++) {
+        const orb = ctx.scene.add
+          .circle(fx, fy, 4.5, i % 2 === 0 ? 0xfb7185 : 0x34d399, 0.95)
+          .setDepth(20);
+        const ctrlOffsetY = (i % 2 === 0 ? -1 : 1) * (45 + i * 16);
+        const startX = fx + Phaser.Math.Between(-24, 24);
+        const startY = fy + Phaser.Math.Between(-18, 18);
+        const proxy = { t: 0 };
+        ctx.scene.tweens.add({
+          targets: proxy,
+          t: 1,
+          delay: i * 35,
+          duration: 340,
+          ease: 'Cubic.easeIn',
+          onUpdate: () => {
+            if (!orb.scene) return;
+            const u = proxy.t;
+            const inv = 1 - u;
+            const endX = ctx.playerX;
+            const endY = ctx.playerCenterY - 8;
+            const midX = (startX + endX) * 0.5;
+            const midY = Math.min(startY, endY) + ctrlOffsetY;
+            orb.x = inv * inv * startX + 2 * inv * u * midX + u * u * endX;
+            orb.y = inv * inv * startY + 2 * inv * u * midY + u * u * endY;
+          },
+          onComplete: () => orb.destroy(),
+        });
+      }
+    }
+  }
+
+  private spawnColossalUltShears(
     ctx: CharacterContext,
     x: number,
     y: number,
-    scale: number
+    scale = 1.75
   ): void {
     if (!ctx.scene.textures.exists('vfx_chisa_scissor_blade_top')) return;
-    const c = ctx.scene.add.container(x, y).setDepth(18.2);
+    const c = ctx.scene.add.container(x, y).setDepth(18.6);
     const dir = ctx.facing;
     const top = ctx.scene.add
       .image(0, 0, 'vfx_chisa_scissor_blade_top')
-      .setOrigin(0.27, 0.5)
+      .setOrigin(0.24, 0.5)
       .setScale(dir * scale, scale)
-      .setAngle(-dir * 38);
+      .setAngle(-dir * 46);
     const bot = ctx.scene.add
       .image(0, 0, 'vfx_chisa_scissor_blade_bot')
-      .setOrigin(0.27, 0.5)
+      .setOrigin(0.24, 0.5)
       .setScale(dir * scale, scale)
-      .setAngle(dir * 38);
+      .setAngle(dir * 46);
     c.add([top, bot]);
     ctx.scene.tweens.add({
       targets: [top, bot],
       angle: 0,
-      duration: 95,
-      ease: 'Cubic.easeIn',
+      duration: 90,
+      ease: 'Back.easeIn',
       onComplete: () => {
         ctx.scene.tweens.add({
           targets: c,
           alpha: 0,
           scale: 1.08,
-          duration: 120,
+          duration: 140,
           onComplete: () => c.destroy(true),
         });
       },

@@ -628,6 +628,9 @@ export class BattleScene extends Phaser.Scene {
     const onHudSkill1Release = () => {
       this.inputManager.releaseVirtualSkill1();
     };
+    const onHudSkill2Release = () => {
+      this.inputManager.releaseVirtualSkill2();
+    };
     const onHudDashRelease = () => {
       this.inputManager.releaseVirtualDash();
     };
@@ -652,6 +655,7 @@ export class BattleScene extends Phaser.Scene {
     this.game.events.on('hud:action', onHudAction);
     this.game.events.on('hud:attackRelease', onHudAttackRelease);
     this.game.events.on('hud:skill1Release', onHudSkill1Release);
+    this.game.events.on('hud:skill2Release', onHudSkill2Release);
     this.game.events.on('hud:dashRelease', onHudDashRelease);
     this.game.events.on('hud:selectWave', onHudSelectWave);
     this.game.events.on('hud:testAction', onHudTestAction);
@@ -677,6 +681,7 @@ export class BattleScene extends Phaser.Scene {
         this.game.events.off('hud:action', onHudAction);
         this.game.events.off('hud:attackRelease', onHudAttackRelease);
         this.game.events.off('hud:skill1Release', onHudSkill1Release);
+        this.game.events.off('hud:skill2Release', onHudSkill2Release);
         this.game.events.off('hud:dashRelease', onHudDashRelease);
         this.game.events.off('hud:selectWave', onHudSelectWave);
         this.game.events.off('hud:testAction', onHudTestAction);
@@ -1159,7 +1164,8 @@ export class BattleScene extends Phaser.Scene {
       }
     }
 
-    const speed = this.charCfg.baseStats.moveSpeed;
+    const speedMult = this.activeController.getMoveSpeedMultiplier?.(this.time.now) ?? 1;
+    const speed = this.charCfg.baseStats.moveSpeed * speedMult;
     const runKey = this.resolveHeroAnimKey('run');
     const idleKey = this.resolveHeroAnimKey('idle');
 
@@ -1270,13 +1276,21 @@ export class BattleScene extends Phaser.Scene {
       }
     }
 
+    if (this.inputManager.consumeSkill2Release()) {
+      this.activeController.onSkill2Release?.(this.charContext, now);
+    }
+
     if (this.inputManager.consumeAction('skill2', now)) {
       this.cancelActiveDash(false);
       this.activeController.onSkill2(this.charContext, now);
       return;
     }
 
-    if (!this.isDashing && this.inputManager.isHeavyAttackTriggered(now)) {
+    const suppressHeavy = Boolean(this.activeController.suppressHeavyAttack?.(now));
+    if (suppressHeavy) {
+      // Drain internal 300ms flag without firing onHeavyAttack so Chainsaw Sawing_Loop runs uninterrupted
+      this.inputManager.isHeavyAttackTriggered(now);
+    } else if (!this.isDashing && this.inputManager.isHeavyAttackTriggered(now)) {
       this.activeController.onHeavyAttack(this.charContext, now, onFloor);
       return;
     }
@@ -1387,62 +1401,67 @@ export class BattleScene extends Phaser.Scene {
       s2ReadyAt: this.s2ReadyAt,
     };
 
-    // P1: Spawn lingering on-field Outgoing Assist Phantom so outgoing hero finishes their Outro attack alongside incoming hero!
-    const outX = this.playerSprite.x;
-    const outY = this.playerSprite.y;
-    const outFlip = this.playerSprite.flipX;
-    const outTex = this.playerSprite.texture.key;
-    const outTheme = hexToNumber(charactersData[outgoingId].hud.themeColor);
-    const outAnimKey = this.anims.exists(`${outgoingId}_skill2`)
-      ? `${outgoingId}_skill2`
-      : `${outgoingId}_atk4`;
-
+    // P1 / Pillar-3: Allow outgoing controller to spawn a true hitbox-active Quick-Swap Phantom (e.g. Chisa A4 Death Snip / Saw Finisher)
     if (this.outgoingAssistSprite) {
       this.outgoingAssistSprite.destroy();
       this.outgoingAssistSprite = null;
     }
-    const assist = this.add
-      .sprite(outX, outY, outTex)
-      .setOrigin(0.5, this.FEET_ORIGIN_Y)
-      .setScale(this.BASE_SCALE * 1.03)
-      .setFlipX(outFlip)
-      .setAlpha(0.92)
-      .setDepth(9.6);
-    if (this.heroRimPipeline) {
-      assist.setPipeline(HERO_RIM_PIPELINE_KEY);
-    }
-    this.outgoingAssistSprite = assist;
-    if (this.anims.exists(outAnimKey)) {
-      assist.play(outAnimKey);
-    }
-    this.tweens.add({
-      targets: assist,
-      x: outX - this.facing * 46,
-      duration: 280,
-      ease: 'Cubic.easeOut',
-    });
-    this.time.delayedCall(460, () => {
-      if (!assist.scene) return;
-      assist.setTint(outTheme);
-      this.impactVfx.playHollowShockwave(assist.x, assist.y - 44, outTheme, 1.8, {
-        durationMs: 240,
-        shards: 5,
-      });
+    const handledByController = Boolean(
+      this.controllers[outgoingId].onPreTagOut?.(this.charContext, now)
+    );
+    if (!handledByController) {
+      const outX = this.playerSprite.x;
+      const outY = this.playerSprite.y;
+      const outFlip = this.playerSprite.flipX;
+      const outTex = this.playerSprite.texture.key;
+      const outTheme = hexToNumber(charactersData[outgoingId].hud.themeColor);
+      const outAnimKey = this.anims.exists(`${outgoingId}_skill2`)
+        ? `${outgoingId}_skill2`
+        : `${outgoingId}_atk4`;
+
+      const assist = this.add
+        .sprite(outX, outY, outTex)
+        .setOrigin(0.5, this.FEET_ORIGIN_Y)
+        .setScale(this.BASE_SCALE * 1.03)
+        .setFlipX(outFlip)
+        .setAlpha(0.92)
+        .setDepth(9.6);
+      if (this.heroRimPipeline) {
+        assist.setPipeline(HERO_RIM_PIPELINE_KEY);
+      }
+      this.outgoingAssistSprite = assist;
+      if (this.anims.exists(outAnimKey)) {
+        assist.play(outAnimKey);
+      }
       this.tweens.add({
         targets: assist,
-        alpha: 0,
-        scaleX: this.BASE_SCALE * 1.18,
-        scaleY: this.BASE_SCALE * 0.86,
-        duration: 210,
-        ease: 'Cubic.easeIn',
-        onComplete: () => {
-          if (this.outgoingAssistSprite === assist) {
-            this.outgoingAssistSprite = null;
-          }
-          if (assist.scene) assist.destroy();
-        },
+        x: outX - this.facing * 46,
+        duration: 280,
+        ease: 'Cubic.easeOut',
       });
-    });
+      this.time.delayedCall(460, () => {
+        if (!assist.scene) return;
+        assist.setTint(outTheme);
+        this.impactVfx.playHollowShockwave(assist.x, assist.y - 44, outTheme, 1.8, {
+          durationMs: 240,
+          shards: 5,
+        });
+        this.tweens.add({
+          targets: assist,
+          alpha: 0,
+          scaleX: this.BASE_SCALE * 1.18,
+          scaleY: this.BASE_SCALE * 0.86,
+          duration: 210,
+          ease: 'Cubic.easeIn',
+          onComplete: () => {
+            if (this.outgoingAssistSprite === assist) {
+              this.outgoingAssistSprite = null;
+            }
+            if (assist.scene) assist.destroy();
+          },
+        });
+      });
+    }
 
     // 2) Fire Outgoing Outro & clean up active visuals
     this.controllers[outgoingId].onOutro(this.charContext, now);

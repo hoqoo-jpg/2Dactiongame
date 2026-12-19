@@ -1255,6 +1255,8 @@ export class HUDScene extends Phaser.Scene {
           this.game.events.emit('hud:attackRelease');
         } else if (b.action === 'skill1') {
           this.game.events.emit('hud:skill1Release');
+        } else if (b.action === 'skill2') {
+          this.game.events.emit('hud:skill2Release');
         } else if (b.action === 'dash') {
           this.game.events.emit('hud:dashRelease');
         }

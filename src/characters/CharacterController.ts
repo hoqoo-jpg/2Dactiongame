@@ -24,6 +24,14 @@ export interface CharacterController {
   getHitSparkColors(): { primary: number; secondary: number };
   getDashTint(): number;
   getSwingTrailMode?(animKey: HeroAnimKey, now: number): { mode: SwingTrailMode; textureKey?: string };
+  /** Optional stance movement speed multiplier (e.g. 0.90 in heavy Chainsaw Stance). */
+  getMoveSpeedMultiplier?(now: number): number;
+  /** When true, suppresses BattleScene's global 300ms single heavy-attack trigger so controller can run continuous hold loops. */
+  suppressHeavyAttack?(now: number): boolean;
+  /** Optional callback when Skill 2 button/key is released (e.g. releasing Chisa's Gear-Vortex to engage Chainsaw Mode). */
+  onSkill2Release?(ctx: CharacterContext, now: number): void;
+  /** Optional quick-swap handoff hook right before tagging out; return true if controller spawned its own lingering hitbox phantom. */
+  onPreTagOut?(ctx: CharacterContext, now: number): boolean;
 
   onNormalAttack(ctx: CharacterContext, now: number, onFloor: boolean): void;
   onHeavyAttack(ctx: CharacterContext, now: number, onFloor: boolean): void;
