@@ -35,7 +35,7 @@ import {
 } from '../characters/types';
 import { BattleLaunchData, gameState } from '../core/GameState';
 import { getStageEntry } from '../data/rosterCatalog';
-import { Stage1MengzhouMap } from '../world/Stage1MengzhouMap';
+import { Stage1MengzhouMap, resolveRoomBiomeTheme } from '../world/Stage1MengzhouMap';
 import { Stage1Interactables } from '../world/Stage1Interactables';
 import { RouteGate } from '../world/RouteGate';
 import { MuramasaRoomProps } from '../world/MuramasaRoomProps';
@@ -2869,7 +2869,7 @@ export class BattleScene extends Phaser.Scene {
     this.cameras.main.setBounds(0, -topExtra, room.width, 740 + topExtra);
     this.waveManager.setWorldWidth(room.width);
 
-    this.stageMap = new Stage1MengzhouMap(this, this.GROUND_Y, room.width, room.updraftXs);
+    this.stageMap = new Stage1MengzhouMap(this, this.GROUND_Y, room.width, room.updraftXs, resolveRoomBiomeTheme(room.id));
     const isDusk = room.skyMood === 'dusk';
     this.stageMap.setDuskMode(isDusk, 0);
     this.battlePostFx?.setDuskMood(isDusk);

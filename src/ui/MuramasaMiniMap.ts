@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { HudRoomMapState, HudRoomNodeMini } from '../entities/EnemyTypes';
 import { FONT_MONO, FONT_TITLE, FONT_UI } from './fonts';
-import { FUSION_COLORS, drawChamferedRect } from './FusionUI';
+import { FUSION_COLORS, createObsidianNineSlicePanel, drawChamferedRect } from './FusionUI';
 
 /**
  * Muramasa-Style Translucent Room Grid Mini-Map + Instant Sanctuary Fast-Travel Overlay
@@ -228,8 +228,11 @@ export class MuramasaMiniMap {
     const pw = 680;
     const ph = 390;
 
-    const panel = this.scene.add.graphics();
-    drawChamferedRect(panel, cx, cy, pw, ph, 16, 0x071122, 0.96, FUSION_COLORS.gold, 0.92, 2.2);
+    const panel = createObsidianNineSlicePanel(this.scene, cx, cy, pw, ph, {
+      alpha: 0.98,
+      showCrest: true,
+      fallbackBorderColor: FUSION_COLORS.gold,
+    });
 
     const header = this.scene.add
       .text(cx, cy - ph / 2 + 28, '🗺 夢州箱庭地圖 · 信標瞬間傳送（點擊已探索房間立即躍遷）', {

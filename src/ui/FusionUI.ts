@@ -679,3 +679,51 @@ export function drawHexRadar(
     container.add(txt);
   });
 }
+
+export interface ObsidianNineSliceOptions {
+  alpha?: number;
+  tint?: number;
+  showCrest?: boolean;
+  fallbackCut?: number;
+  fallbackBorderColor?: number;
+}
+
+export function createObsidianNineSlicePanel(
+  scene: Phaser.Scene,
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  opts: ObsidianNineSliceOptions = {}
+): Phaser.GameObjects.Container {
+  const container = scene.add.container(cx, cy);
+  const alpha = opts.alpha ?? 0.96;
+
+  if (scene.textures.exists('ui_panel_obsidian_9slice')) {
+    const ns = scene.add
+      .nineslice(0, 0, 'ui_panel_obsidian_9slice', undefined, w + 18, h + 16, 148, 148, 86, 86)
+      .setAlpha(alpha);
+    if (opts.tint !== undefined) {
+      ns.setTint(opts.tint);
+    }
+    container.add(ns);
+
+    if (opts.showCrest && scene.textures.exists('ui_panel_obsidian_crest')) {
+      const crest = scene.add
+        .image(0, -h / 2 - 4, 'ui_panel_obsidian_crest')
+        .setDisplaySize(Math.min(220, w * 0.36), 44)
+        .setAlpha(alpha);
+      container.add(crest);
+    }
+    return container;
+  }
+
+  const g = scene.add.graphics();
+  drawOrnateFusionPanel(g, 0, 0, w, h, {
+    cut: opts.fallbackCut ?? 16,
+    fillAlpha: alpha,
+    borderColor: opts.fallbackBorderColor ?? FUSION_COLORS.gold,
+  });
+  container.add(g);
+  return container;
+}

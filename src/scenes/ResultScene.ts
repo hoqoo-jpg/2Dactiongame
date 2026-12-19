@@ -8,6 +8,7 @@ import {
   createFusionButton,
   drawChamferedRect,
   drawCosmicBackdrop,
+  createObsidianNineSlicePanel,
   drawHexRadar,
   drawOrnateFusionPanel,
 } from '../ui/FusionUI';
@@ -408,14 +409,10 @@ export class ResultScene extends Phaser.Scene {
     const modal = this.add.container(0, 0).setDepth(30).setVisible(false);
     const dim = this.add.rectangle(0, 0, 2200, 1400, 0x030712, 0.8).setInteractive();
 
-    const bgGfx = this.add.graphics();
-    drawOrnateFusionPanel(bgGfx, 0, 0, 796, 408, {
-      cut: 18,
-      fillColor: FUSION_COLORS.panelFill,
-      fillAlpha: 0.98,
-      borderColor: FUSION_COLORS.gold,
-      innerColor: FUSION_COLORS.cyan,
-      topAccentBar: true,
+    const bgGfx = createObsidianNineSlicePanel(this, 0, 0, 796, 408, {
+      alpha: 0.99,
+      showCrest: true,
+      fallbackBorderColor: FUSION_COLORS.gold,
     });
 
     const title = this.add

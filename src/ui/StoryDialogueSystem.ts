@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { CharacterId } from '../characters/types';
 import { DialogueLine } from '../data/storyDialogues';
-import { FUSION_COLORS, drawChamferedRect } from './FusionUI';
+import { FUSION_COLORS, createObsidianNineSlicePanel, drawChamferedRect } from './FusionUI';
 import { FONT_MONO, FONT_TITLE, FONT_UI } from './fonts';
 
 /**
@@ -64,6 +64,14 @@ export class StoryDialogueSystem {
       .image(boxX + boxW / 2 - 76, boxY - 38, '__WHITE')
       .setVisible(false);
 
+    const panelNineSlice = createObsidianNineSlicePanel(
+      this.scene,
+      boxX,
+      boxY,
+      boxW,
+      boxH,
+      { alpha: 0.96, showCrest: false }
+    );
     const panelGfx = this.scene.add.graphics();
     const speakerPillGfx = this.scene.add.graphics();
 
@@ -144,21 +152,8 @@ export class StoryDialogueSystem {
       }
 
       panelGfx.clear();
-      drawChamferedRect(
-        panelGfx,
-        boxX,
-        boxY,
-        boxW,
-        boxH,
-        14,
-        0x060d1d,
-        0.94,
-        line.accentColor,
-        0.9,
-        2.0
-      );
-      panelGfx.lineStyle(1, FUSION_COLORS.gold, 0.45);
-      panelGfx.lineBetween(boxX - boxW / 2 + 156, boxY - 30, boxX + boxW / 2 - 26, boxY - 30);
+      panelGfx.lineStyle(1.4, line.accentColor, 0.72);
+      panelGfx.lineBetween(boxX - boxW / 2 + 156, boxY - 30, boxX + boxW / 2 - 34, boxY - 30);
 
       const isLeft = line.side === 'left';
       const textLeft = isLeft ? boxX - boxW / 2 + 162 : boxX - boxW / 2 + 34;
@@ -216,6 +211,7 @@ export class StoryDialogueSystem {
       hitZone,
       leftPortrait,
       rightPortrait,
+      panelNineSlice,
       panelGfx,
       speakerPillGfx,
       speakerTxt,

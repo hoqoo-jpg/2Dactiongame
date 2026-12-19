@@ -1,11 +1,6 @@
 import Phaser from 'phaser';
 import { FONT_UI } from '../ui/fonts';
 
-/**
- * 天工陣眼 — B 路線 B4「守點 30 秒」目標物。
- * 純向量繪製（零 Blur），地面錨定；敵人會優先攻擊它。
- * 被破壞不會中斷戰鬥，只會讓 WaveManager 取消 B 線額外倍率（使用者定案選項 1）。
- */
 export class DefenseCore {
   public readonly x: number;
   public readonly maxHp: number;
@@ -14,7 +9,9 @@ export class DefenseCore {
   private readonly scene: Phaser.Scene;
   private readonly groundY: number;
   private readonly baseGfx: Phaser.GameObjects.Graphics;
-  private readonly crystalGfx: Phaser.GameObjects.Graphics;
+  private readonly coreContainer: Phaser.GameObjects.Container;
+  private readonly coreImg: Phaser.GameObjects.Image | null;
+  private readonly hpBarGfx: Phaser.GameObjects.Graphics;
   private readonly label: Phaser.GameObjects.Text;
   private clock = Math.random() * 1000;
   private flashMs = 0;
@@ -30,11 +27,23 @@ export class DefenseCore {
     this.hp = maxHp;
 
     this.baseGfx = scene.add.graphics().setDepth(3.2);
-    this.crystalGfx = scene.add.graphics().setDepth(4.2);
+    this.coreContainer = scene.add.container(x, groundY).setDepth(4.2);
+
+    if (scene.textures.exists('prop_defense_core')) {
+      this.coreImg = scene.add
+        .image(0, 6, 'prop_defense_core')
+        .setOrigin(0.5, 1)
+        .setDisplaySize(166, 185);
+      this.coreContainer.add(this.coreImg);
+    } else {
+      this.coreImg = null;
+    }
+
+    this.hpBarGfx = scene.add.graphics().setDepth(21.5);
     this.label = scene.add
-      .text(x, groundY - 168, name, {
+      .text(x, groundY - 202, name, {
         fontFamily: FONT_UI,
-        fontSize: '12px',
+        fontSize: '12.5px',
         fontStyle: 'bold',
         color: '#ccfbf1',
         stroke: '#04121a',
@@ -43,11 +52,9 @@ export class DefenseCore {
       .setOrigin(0.5)
       .setDepth(22);
 
-    // Materialize pop-in
-    this.crystalGfx.setScale(0.2, 0.2).setAlpha(0);
-    this.crystalGfx.setPosition(x, groundY);
+    this.coreContainer.setScale(0.25, 0.25).setAlpha(0);
     scene.tweens.add({
-      targets: this.crystalGfx,
+      targets: this.coreContainer,
       scaleX: 1,
       scaleY: 1,
       alpha: 1,
@@ -58,14 +65,13 @@ export class DefenseCore {
   }
 
   public get centerY(): number {
-    return this.groundY - 70;
+    return this.groundY - 82;
   }
 
   public isDestroyed(): boolean {
     return this.destroyedFlag;
   }
 
-  /** Returns true when this hit destroyed the core */
   public takeDamage(amount: number): boolean {
     if (this.destroyedFlag || this.disposed) return false;
     this.hp = Math.max(0, this.hp - Math.max(1, Math.round(amount)));
@@ -76,9 +82,9 @@ export class DefenseCore {
       this.label.setText('陣眼崩毀').setColor('#fca5a5');
       this.scene.cameras.main.shake(180, 0.008);
       this.scene.tweens.add({
-        targets: this.crystalGfx,
-        scaleY: 0.25,
-        alpha: 0.35,
+        targets: this.coreContainer,
+        scaleY: 0.45,
+        alpha: 0.38,
         duration: 260,
         ease: 'Cubic.easeIn',
       });
@@ -91,6 +97,19 @@ export class DefenseCore {
     if (this.disposed) return;
     this.clock += delta;
     if (this.flashMs > 0) this.flashMs = Math.max(0, this.flashMs - delta);
+
+    const t = this.clock * 0.001;
+    if (!this.destroyedFlag) {
+      const bob = Math.sin(t * 2.1) * 4;
+      this.coreContainer.setY(this.groundY + bob);
+      if (this.coreImg) {
+        this.coreImg.setTint(this.flashMs > 0 ? 0xffffff : 0xeffefb);
+        this.coreImg.setAlpha(this.flashMs > 0 ? 1 : 0.96);
+      }
+    } else if (this.coreImg) {
+      this.coreImg.setTint(0x475569);
+    }
+
     this.redrawAccum += delta;
     if (this.redrawAccum >= 33) {
       this.redrawAccum = 0;
@@ -106,61 +125,37 @@ export class DefenseCore {
     const alive = !this.destroyedFlag;
     const ratio = this.hp / Math.max(1, this.maxHp);
 
-    // Ground seal (behind actors)
     g.clear();
     const ringCol = alive ? 0x38f2d1 : 0x64748b;
-    g.fillStyle(ringCol, alive ? 0.1 : 0.05);
-    g.fillEllipse(x, gy - 3, 190, 190 * 0.3);
-    g.lineStyle(2.4, ringCol, alive ? 0.75 : 0.35);
-    g.strokeEllipse(x, gy - 3, 190, 190 * 0.3);
-    g.lineStyle(1.4, 0xe8c77b, alive ? 0.7 : 0.25);
-    g.strokeEllipse(x, gy - 3, 132, 132 * 0.3);
-    // Rotating rune ticks
-    for (let i = 0; i < 8; i++) {
-      const a = t * 0.9 + (i * Math.PI) / 4;
-      const px = x + Math.cos(a) * 80;
-      const py = gy - 3 + Math.sin(a) * 80 * 0.3;
-      g.fillStyle(0xe8c77b, alive ? 0.85 : 0.3);
-      g.fillRect(px - 2, py - 2, 4, 4);
+    g.fillStyle(ringCol, alive ? 0.12 : 0.05);
+    g.fillEllipse(x, gy - 2, 196, 52);
+    g.lineStyle(2.2, ringCol, alive ? 0.72 : 0.32);
+    g.strokeEllipse(x, gy - 2, 196, 52);
+    g.lineStyle(1.4, 0xe8c77b, alive ? 0.65 : 0.25);
+    g.strokeEllipse(x, gy - 2, 138, 36);
+
+    const hg = this.hpBarGfx;
+    hg.clear();
+    const bob = alive ? Math.sin(t * 2.1) * 1.5 : 0;
+    const barY = gy - 190 + bob;
+    hg.fillStyle(0x04121a, 0.88);
+    hg.fillRoundedRect(x - 46, barY, 92, 7, 3);
+    hg.fillStyle(ratio > 0.35 ? 0x38f2d1 : 0xf43f5e, alive ? 1 : 0.4);
+    if (ratio > 0) {
+      hg.fillRoundedRect(x - 45, barY + 1, Math.max(4, 90 * ratio), 5, 2);
     }
-
-    // Floating jade crystal (drawn in local space around its own position)
-    const c = this.crystalGfx;
-    c.clear();
-    const bob = alive ? Math.sin(t * 2.2) * 5 : 0;
-    const topY = -150 + bob;
-    const midY = -92 + bob;
-    const botY = -40 + bob;
-    const flash = this.flashMs > 0;
-    const body = flash ? 0xffffff : alive ? 0x7ee8d6 : 0x475569;
-    const face = flash ? 0xf1f5f9 : alive ? 0x2aa999 : 0x334155;
-    c.fillStyle(face, 0.95);
-    c.fillTriangle(0, topY, -26, midY, 0, botY);
-    c.fillStyle(body, 0.95);
-    c.fillTriangle(0, topY, 26, midY, 0, botY);
-    c.lineStyle(2, 0xe8c77b, alive ? 0.95 : 0.4);
-    c.strokeTriangle(0, topY, -26, midY, 0, botY);
-    c.strokeTriangle(0, topY, 26, midY, 0, botY);
-    c.lineStyle(1.2, 0xffffff, alive ? 0.8 : 0.25);
-    c.lineBetween(0, topY + 8, 0, botY - 8);
-    // Orbiting bronze ring
-    c.lineStyle(2, 0xe8c77b, alive ? 0.8 : 0.3);
-    c.strokeEllipse(0, midY, 84, 22);
-
-    // HP arc (world-space micro bar under the label)
-    c.fillStyle(0x04121a, 0.85);
-    c.fillRect(-42, -178 + bob * 0.2, 84, 6);
-    c.fillStyle(ratio > 0.35 ? 0x38f2d1 : 0xf43f5e, alive ? 1 : 0.4);
-    c.fillRect(-41, -177 + bob * 0.2, 82 * ratio, 4);
-    this.label.setY(gy - 188 + bob * 0.2);
+    hg.lineStyle(1, 0xe8c77b, 0.7);
+    hg.strokeRoundedRect(x - 46, barY, 92, 7, 3);
+    this.label.setY(barY - 12);
   }
 
   public destroy(): void {
     if (this.disposed) return;
     this.disposed = true;
-    this.scene.tweens.killTweensOf(this.crystalGfx);
+    this.scene.tweens.killTweensOf(this.coreContainer);
     this.baseGfx.destroy();
-    this.crystalGfx.destroy();
+    this.coreContainer.destroy(true);
+    this.hpBarGfx.destroy();
     this.label.destroy();
   }
 }

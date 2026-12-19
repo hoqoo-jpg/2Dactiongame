@@ -1,6 +1,188 @@
 import Phaser from 'phaser';
 import { getScreenSpaceViewport } from '../core/DisplayScale';
 
+export type MengzhouBiomeTheme =
+  | 'bamboo_bridge'
+  | 'xuanfang_city'
+  | 'wind_shaft'
+  | 'tea_sanctuary'
+  | 'mirror_corridor'
+  | 'crimson_den'
+  | 'aha_vault'
+  | 'boss_tianluo';
+
+interface BiomeVisualPreset {
+  skyKey: string;
+  midKey: string | null;
+  floorKey: string;
+  showSunbeams: boolean;
+  showArmillary: boolean;
+  armillaryScale: number;
+  showSkyLanterns: boolean;
+  showBaguaMedallions: boolean;
+  showStoneLanterns: boolean;
+  fgKind: 'bamboo' | 'sakura' | 'none';
+  mistRgbaTop: string;
+  mistRgbaMid: string;
+  mistRgbaBot: string;
+  motePalette: [number, number, number];
+}
+
+const BIOME_PRESETS: Record<MengzhouBiomeTheme, BiomeVisualPreset> = {
+  bamboo_bridge: {
+    skyKey: 'stage1_sky_peaks',
+    midKey: 'stage1_mid_bamboo_cliffs',
+    floorKey: 'stage1_terrace_floor',
+    showSunbeams: true,
+    showArmillary: false,
+    armillaryScale: 0.62,
+    showSkyLanterns: false,
+    showBaguaMedallions: false,
+    showStoneLanterns: true,
+    fgKind: 'bamboo',
+    mistRgbaTop: 'rgba(218, 240, 228, 0)',
+    mistRgbaMid: 'rgba(206, 232, 218, 0.44)',
+    mistRgbaBot: 'rgba(182, 214, 198, 0.84)',
+    motePalette: [0xa7f3d0, 0xfef08a, 0x5eead4],
+  },
+  xuanfang_city: {
+    skyKey: 'stage1_sky_peaks',
+    midKey: 'stage1_xuanfang_city',
+    floorKey: 'stage1_terrace_floor',
+    showSunbeams: true,
+    showArmillary: true,
+    armillaryScale: 0.66,
+    showSkyLanterns: true,
+    showBaguaMedallions: true,
+    showStoneLanterns: true,
+    fgKind: 'bamboo',
+    mistRgbaTop: 'rgba(242, 226, 194, 0)',
+    mistRgbaMid: 'rgba(232, 218, 188, 0.56)',
+    mistRgbaBot: 'rgba(216, 206, 184, 0.86)',
+    motePalette: [0xffd1e3, 0xfef08a, 0x5eead4],
+  },
+  wind_shaft: {
+    skyKey: 'stage1_sky_peaks',
+    midKey: 'stage1_mid_wind_shaft',
+    floorKey: 'stage1_terrace_floor',
+    showSunbeams: true,
+    showArmillary: false,
+    armillaryScale: 0.64,
+    showSkyLanterns: true,
+    showBaguaMedallions: true,
+    showStoneLanterns: false,
+    fgKind: 'bamboo',
+    mistRgbaTop: 'rgba(186, 242, 234, 0)',
+    mistRgbaMid: 'rgba(153, 230, 218, 0.38)',
+    mistRgbaBot: 'rgba(110, 196, 188, 0.72)',
+    motePalette: [0x99f6e4, 0x5eead4, 0xfef08a],
+  },
+  tea_sanctuary: {
+    skyKey: 'stage1_sky_starry_nebula',
+    midKey: 'stage1_mid_mirror_corridor',
+    floorKey: 'stage1_terrace_floor',
+    showSunbeams: false,
+    showArmillary: false,
+    armillaryScale: 0.6,
+    showSkyLanterns: true,
+    showBaguaMedallions: true,
+    showStoneLanterns: true,
+    fgKind: 'sakura',
+    mistRgbaTop: 'rgba(38, 28, 68, 0)',
+    mistRgbaMid: 'rgba(54, 42, 92, 0.36)',
+    mistRgbaBot: 'rgba(30, 26, 58, 0.68)',
+    motePalette: [0xffd1e3, 0xfef08a, 0xc4b5fd],
+  },
+  mirror_corridor: {
+    skyKey: 'stage1_sky_starry_nebula',
+    midKey: 'stage1_mid_mirror_corridor',
+    floorKey: 'stage1_terrace_floor',
+    showSunbeams: false,
+    showArmillary: true,
+    armillaryScale: 0.6,
+    showSkyLanterns: true,
+    showBaguaMedallions: true,
+    showStoneLanterns: true,
+    fgKind: 'bamboo',
+    mistRgbaTop: 'rgba(22, 38, 64, 0)',
+    mistRgbaMid: 'rgba(26, 48, 78, 0.42)',
+    mistRgbaBot: 'rgba(16, 32, 56, 0.74)',
+    motePalette: [0x99f6e4, 0xbae6fd, 0xfef08a],
+  },
+  crimson_den: {
+    skyKey: 'stage1_sky_thunder_storm',
+    midKey: 'stage1_mid_crimson_den',
+    floorKey: 'stage1_floor_obsidian_astral',
+    showSunbeams: false,
+    showArmillary: false,
+    armillaryScale: 0.7,
+    showSkyLanterns: false,
+    showBaguaMedallions: false,
+    showStoneLanterns: false,
+    fgKind: 'none',
+    mistRgbaTop: 'rgba(48, 8, 18, 0)',
+    mistRgbaMid: 'rgba(68, 12, 26, 0.42)',
+    mistRgbaBot: 'rgba(28, 6, 14, 0.78)',
+    motePalette: [0xf43f5e, 0xfb7185, 0xc084fc],
+  },
+  aha_vault: {
+    skyKey: 'stage1_sky_starry_nebula',
+    midKey: 'stage1_mid_aha_vault',
+    floorKey: 'stage1_floor_obsidian_astral',
+    showSunbeams: false,
+    showArmillary: false,
+    armillaryScale: 0.66,
+    showSkyLanterns: false,
+    showBaguaMedallions: true,
+    showStoneLanterns: false,
+    fgKind: 'none',
+    mistRgbaTop: 'rgba(58, 14, 68, 0)',
+    mistRgbaMid: 'rgba(86, 20, 84, 0.36)',
+    mistRgbaBot: 'rgba(36, 10, 48, 0.72)',
+    motePalette: [0xfb7185, 0xfacc15, 0xe879f9],
+  },
+  boss_tianluo: {
+    skyKey: 'stage1_sky_thunder_storm',
+    midKey: null,
+    floorKey: 'stage1_floor_obsidian_astral',
+    showSunbeams: false,
+    showArmillary: true,
+    armillaryScale: 1.18,
+    showSkyLanterns: false,
+    showBaguaMedallions: true,
+    showStoneLanterns: true,
+    fgKind: 'none',
+    mistRgbaTop: 'rgba(24, 18, 32, 0)',
+    mistRgbaMid: 'rgba(38, 24, 36, 0.42)',
+    mistRgbaBot: 'rgba(16, 14, 24, 0.78)',
+    motePalette: [0xfacc15, 0xff7a3d, 0x5eead4],
+  },
+};
+
+export function resolveRoomBiomeTheme(roomId: string): MengzhouBiomeTheme {
+  switch (roomId) {
+    case 'r01_bridge':
+      return 'bamboo_bridge';
+    case 'r02_outer':
+      return 'xuanfang_city';
+    case 'r03_shaft':
+      return 'wind_shaft';
+    case 'r04_sanctuary':
+      return 'tea_sanctuary';
+    case 'r05_den':
+      return 'crimson_den';
+    case 'r06_corridor':
+      return 'mirror_corridor';
+    case 'r06b_aha_vault':
+      return 'aha_vault';
+    case 'r07_courtyard':
+    case 'r08_boss':
+      return 'boss_tianluo';
+    default:
+      return 'xuanfang_city';
+  }
+}
+
 interface CloudWisp {
   gfx: Phaser.GameObjects.Graphics;
   baseX: number;
@@ -39,17 +221,19 @@ export class Stage1MengzhouMap {
   private readonly scene: Phaser.Scene;
   private readonly groundY: number;
   private readonly worldWidth: number;
+  private readonly biome: MengzhouBiomeTheme;
+  private readonly preset: BiomeVisualPreset;
   private readonly objects: Phaser.GameObjects.GameObject[] = [];
 
   private skyTile!: Phaser.GameObjects.TileSprite;
-  private sunbeams!: Phaser.GameObjects.Graphics;
+  private sunbeams: Phaser.GameObjects.Graphics | null = null;
   private armillary: Phaser.GameObjects.Image | null = null;
-  private armillaryHalo!: Phaser.GameObjects.Graphics;
+  private armillaryHalo: Phaser.GameObjects.Graphics | null = null;
   private armillaryBaseY = 230;
   private readonly clouds: CloudWisp[] = [];
   private readonly lanterns: SkyLantern[] = [];
 
-  private medallionGfx!: Phaser.GameObjects.Graphics;
+  private medallionGfx: Phaser.GameObjects.Graphics | null = null;
   private readonly pillars: UpdraftPillar[] = [];
 
   private playerShadow!: Phaser.GameObjects.Image;
@@ -60,32 +244,28 @@ export class Stage1MengzhouMap {
   private vignetteOverlay: Phaser.GameObjects.Image | null = null;
   private readonly motes: AmbientMote[] = [];
   private pillarRedrawAccumMs = 99;
-
-  // B 路線金紅黃昏裂隙 sky mood
-  private readonly duskTintTargets: Array<{
-    obj: Phaser.GameObjects.Image | Phaser.GameObjects.TileSprite;
-    duskTint: number;
-  }> = [];
-  private duskOverlay: Phaser.GameObjects.Rectangle | null = null;
   private duskMode = false;
 
   constructor(
     scene: Phaser.Scene,
     groundY: number,
     worldWidth = 2400,
-    updraftXs: readonly number[] = [760, 1640]
+    updraftXs: readonly number[] = [760, 1640],
+    biome: MengzhouBiomeTheme = 'xuanfang_city'
   ) {
     this.scene = scene;
     this.groundY = groundY;
     this.worldWidth = worldWidth;
+    this.biome = biome;
+    this.preset = BIOME_PRESETS[biome];
 
     this.buildSkyAndSunbeams();
     this.buildArmillaryAndClouds();
-    this.buildXuanfangHorizon();
+    this.buildMidgroundHorizon();
     this.buildTerraceAndMedallions();
     this.buildUpdraftPillars(updraftXs);
     this.buildShadows();
-    this.buildForegroundBamboo();
+    this.buildForegroundFoliage();
     this.buildAtmosphereAndVignette();
 
     this.scene.scale.on('resize', this.handleResize);
@@ -98,7 +278,8 @@ export class Stage1MengzhouMap {
 
     if (this.skyTile) {
       this.skyTile.setPosition(vp.left - 16, vp.top);
-      if (this.scene.textures.exists('stage1_sky_peaks')) {
+      const texKey = this.resolveSkyTextureKey();
+      if (texKey !== '__WHITE') {
         this.skyTile.setSize(viewW + 32, 720).setScale(1, Math.max(1, vp.height / 720));
       } else {
         this.skyTile.setSize(viewW + 32, viewH);
@@ -109,12 +290,6 @@ export class Stage1MengzhouMap {
       this.vignetteOverlay
         .setPosition(vp.centerX, vp.centerY)
         .setDisplaySize(vp.width + 8, vp.height + 8);
-    }
-
-    if (this.duskOverlay) {
-      this.duskOverlay
-        .setPosition(vp.centerX, vp.centerY)
-        .setSize(vp.width + 80, vp.height + 80);
     }
 
     if (this.bambooLeft) {
@@ -129,7 +304,14 @@ export class Stage1MengzhouMap {
     }
   };
 
+  private resolveSkyTextureKey(): string {
+    if (this.scene.textures.exists(this.preset.skyKey)) return this.preset.skyKey;
+    if (this.scene.textures.exists('stage1_sky_peaks')) return 'stage1_sky_peaks';
+    return '__WHITE';
+  }
+
   private redrawSunbeams(vp: { left: number; top: number; width: number; height: number }): void {
+    if (!this.sunbeams) return;
     this.sunbeams.clear();
     const beams = [
       { x1: vp.left + vp.width * 0.62, w1: 120, x2: vp.left + vp.width * 0.28, w2: 260, a: 0.045 },
@@ -157,17 +339,17 @@ export class Stage1MengzhouMap {
     const vp = getScreenSpaceViewport(this.scene);
     const viewW = Math.max(1280, vp.width);
     const viewH = Math.max(720, vp.height);
+    const skyKey = this.resolveSkyTextureKey();
 
-    if (this.scene.textures.exists('stage1_sky_peaks')) {
+    if (skyKey !== '__WHITE') {
       this.skyTile = this.track(
         this.scene.add
-          .tileSprite(vp.left - 16, vp.top, viewW + 32, 720, 'stage1_sky_peaks')
+          .tileSprite(vp.left - 16, vp.top, viewW + 32, 720, skyKey)
           .setOrigin(0, 0)
           .setScrollFactor(0)
           .setScale(1, Math.max(1, vp.height / 720))
           .setDepth(-30)
       );
-      this.duskTintTargets.push({ obj: this.skyTile, duskTint: 0xff9f78 });
     } else {
       this.skyTile = this.track(
         this.scene.add
@@ -179,171 +361,195 @@ export class Stage1MengzhouMap {
       );
     }
 
-    this.sunbeams = this.track(
-      this.scene.add.graphics().setScrollFactor(0).setBlendMode(Phaser.BlendModes.ADD).setDepth(-28)
-    );
-    this.redrawSunbeams(vp);
+    if (this.preset.showSunbeams) {
+      this.sunbeams = this.track(
+        this.scene.add
+          .graphics()
+          .setScrollFactor(0)
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setDepth(-28)
+      );
+      this.redrawSunbeams(vp);
+    }
   }
 
   private buildArmillaryAndClouds(): void {
-    this.armillaryBaseY = this.groundY - 392;
-    const armX = 1045;
+    if (this.preset.showArmillary && this.scene.textures.exists('stage1_armillary')) {
+      const isColossal = this.biome === 'boss_tianluo';
+      this.armillaryBaseY = isColossal ? this.groundY - 318 : this.groundY - 392;
+      const armX = isColossal ? Math.round(this.worldWidth * 0.5 * 0.18 + 640 * 0.82) : 1045;
+      const scale = this.preset.armillaryScale;
 
-    this.armillaryHalo = this.track(
-      this.scene.add
-        .graphics({ x: armX, y: this.armillaryBaseY })
-        .setScrollFactor(0.2)
-        .setBlendMode(Phaser.BlendModes.ADD)
-        .setDepth(-25)
-    );
-    this.armillaryHalo.lineStyle(2, 0xfde68a, 0.24);
-    this.armillaryHalo.strokeCircle(0, 0, 152);
-    this.armillaryHalo.lineStyle(1.4, 0x2dd4bf, 0.28);
-    this.armillaryHalo.strokeCircle(0, 0, 174);
+      this.armillaryHalo = this.track(
+        this.scene.add
+          .graphics({ x: armX, y: this.armillaryBaseY })
+          .setScrollFactor(0.18)
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setDepth(-25)
+      );
+      const r1 = Math.round(230 * scale);
+      const r2 = Math.round(262 * scale);
+      this.armillaryHalo.lineStyle(2.2, isColossal ? 0xff9a5a : 0xfde68a, 0.28);
+      this.armillaryHalo.strokeCircle(0, 0, r1);
+      this.armillaryHalo.lineStyle(1.5, isColossal ? 0xfacc15 : 0x2dd4bf, 0.26);
+      this.armillaryHalo.strokeCircle(0, 0, r2);
 
-    if (this.scene.textures.exists('stage1_armillary')) {
       this.armillary = this.track(
         this.scene.add
           .image(armX, this.armillaryBaseY, 'stage1_armillary')
           .setScrollFactor(0.18)
-          .setScale(0.66)
-          .setAlpha(0.78)
+          .setScale(scale)
+          .setAlpha(isColossal ? 0.92 : 0.78)
           .setDepth(-24)
       );
-      this.duskTintTargets.push({ obj: this.armillary, duskTint: 0xffc9a0 });
+
+      if (isColossal && this.scene.textures.exists('stage1_jade_obelisk')) {
+        for (const ox of [340, 960, 1520]) {
+          this.track(
+            this.scene.add
+              .image(ox, this.groundY - 220 - (ox % 3) * 32, 'stage1_jade_obelisk')
+              .setScrollFactor(0.24)
+              .setScale(1.15)
+              .setAlpha(0.76)
+              .setDepth(-22)
+          );
+        }
+      }
     }
 
-    // Drifting mist & cloud wisps between far mountains and Xuanfang spires
-    for (let i = 0; i < 7; i++) {
-      const wSpan = 260 + (i % 3) * 90;
-      const g = this.track(
-        this.scene.add.graphics().setScrollFactor(0.24).setDepth(-21)
-      );
-      g.fillStyle(0xe2f7f5, 0.11);
-      g.fillEllipse(0, 0, wSpan, 44);
-      g.fillStyle(0xfef3c7, 0.07);
-      g.fillEllipse(-wSpan * 0.22, -8, wSpan * 0.6, 30);
-      g.fillEllipse(wSpan * 0.24, 6, wSpan * 0.55, 26);
+    const cloudCol =
+      this.biome === 'crimson_den'
+        ? 0xf43f5e
+        : this.biome === 'aha_vault'
+          ? 0xe879f9
+          : this.biome === 'boss_tianluo'
+            ? 0x94a3b8
+            : 0xe2f7f5;
+    const cloudAlpha =
+      this.biome === 'crimson_den' || this.biome === 'boss_tianluo' ? 0.07 : 0.1;
 
-      const bx = i * 280;
+    for (let i = 0; i < 6; i++) {
+      const wSpan = 260 + (i % 3) * 90;
+      const g = this.track(this.scene.add.graphics().setScrollFactor(0.22).setDepth(-21));
+      g.fillStyle(cloudCol, cloudAlpha);
+      g.fillEllipse(0, 0, wSpan, 42);
+      const bx = i * 310;
       const by = this.groundY - 295 + (i % 3) * 52;
       g.setPosition(bx, by);
       this.clouds.push({
         gfx: g,
         baseX: bx,
         baseY: by,
-        speed: 9 + (i % 3) * 4.5,
+        speed: 8 + (i % 3) * 4,
         widthSpan: 1960,
       });
     }
   }
 
-  private buildXuanfangHorizon(): void {
-    const horizonBottomY = this.groundY + 36;
-    if (this.scene.textures.exists('stage1_xuanfang_city')) {
+  private buildMidgroundHorizon(): void {
+    const midKey =
+      this.preset.midKey && this.scene.textures.exists(this.preset.midKey)
+        ? this.preset.midKey
+        : null;
+
+    if (midKey) {
+      const isTallShaft = this.biome === 'wind_shaft';
+      const horizonBottomY = isTallShaft
+        ? this.groundY + 48
+        : this.biome === 'aha_vault'
+          ? this.groundY - 12
+          : this.groundY + 34;
+      const baseScale = isTallShaft ? 1.06 : 0.95;
       const specs = [
-        { x: 260, y: horizonBottomY, scaleX: 0.94, scaleY: 0.94, flip: false, depth: -18.2 },
-        { x: 1060, y: horizonBottomY + 8, scaleX: 0.96, scaleY: 0.92, flip: true, depth: -18.0 },
-        { x: 1860, y: horizonBottomY + 2, scaleX: 0.94, scaleY: 0.94, flip: false, depth: -18.2 },
+        { x: 280, y: horizonBottomY, scaleX: baseScale, scaleY: baseScale, flip: false, depth: -18.2 },
+        { x: 1120, y: horizonBottomY + 6, scaleX: baseScale * 1.02, scaleY: baseScale * 0.98, flip: true, depth: -18.0 },
+        { x: 1960, y: horizonBottomY + 2, scaleX: baseScale, scaleY: baseScale, flip: false, depth: -18.2 },
       ];
       for (const sp of specs) {
-        const city = this.track(
+        this.track(
           this.scene.add
-            .image(sp.x, sp.y, 'stage1_xuanfang_city')
+            .image(sp.x, sp.y, midKey)
             .setOrigin(0.5, 1)
             .setScale(sp.scaleX, sp.scaleY)
             .setFlipX(sp.flip)
             .setScrollFactor(0.26)
             .setDepth(sp.depth)
         );
-        this.duskTintTargets.push({ obj: city, duskTint: 0xd99a82 });
       }
     }
 
-    const mistKey = 'stage1_horizon_mist_v2';
+    const mistKey = `stage1_horizon_mist_${this.biome}_v3`;
     if (!this.scene.textures.exists(mistKey)) {
       const mTex = this.scene.textures.createCanvas(mistKey, 64, 240);
       if (mTex) {
         const mCtx = mTex.getContext();
         const grad = mCtx.createLinearGradient(0, 0, 0, 240);
-        grad.addColorStop(0, 'rgba(242, 226, 194, 0)');
-        grad.addColorStop(0.38, 'rgba(242, 226, 194, 0.45)');
-        grad.addColorStop(0.68, 'rgba(232, 218, 188, 0.82)');
-        grad.addColorStop(1, 'rgba(216, 206, 184, 0.92)');
+        grad.addColorStop(0, this.preset.mistRgbaTop);
+        grad.addColorStop(0.45, this.preset.mistRgbaMid);
+        grad.addColorStop(1, this.preset.mistRgbaBot);
         mCtx.fillStyle = grad;
         mCtx.fillRect(0, 0, 64, 240);
         mTex.refresh();
       }
     }
     if (this.scene.textures.exists(mistKey)) {
-      const mistBand = this.track(
+      this.track(
         this.scene.add
-          .tileSprite(this.worldWidth / 2, this.groundY - 76, this.worldWidth + 1200, 240, mistKey)
+          .tileSprite(this.worldWidth / 2, this.groundY - 74, this.worldWidth + 1200, 240, mistKey)
           .setScrollFactor(0.3)
           .setDepth(-16.8)
       );
-      this.duskTintTargets.push({ obj: mistBand, duskTint: 0xffab76 });
     }
 
-    // Swaying warm sky lanterns floating over Xuanfang mist valley
-    const lanternPositions = [
-      { x: 240, y: this.groundY - 260 },
-      { x: 460, y: this.groundY - 215 },
-      { x: 740, y: this.groundY - 275 },
-      { x: 1020, y: this.groundY - 205 },
-      { x: 1290, y: this.groundY - 268 },
-      { x: 1540, y: this.groundY - 220 },
-      { x: 1790, y: this.groundY - 255 },
-    ];
-    const usePaintedLantern = this.scene.textures.exists('stage1_sky_lantern');
-    lanternPositions.forEach((lp, idx) => {
-      const container = this.track(
-        this.scene.add
-          .container(lp.x, lp.y)
-          .setScrollFactor(0.45)
-          .setDepth(-15)
-      );
-      const halo = this.scene.add.circle(0, 0, 16, 0xfb923c, 0.2).setBlendMode(Phaser.BlendModes.ADD);
-      if (usePaintedLantern) {
+    if (this.preset.showSkyLanterns && this.scene.textures.exists('stage1_sky_lantern')) {
+      const lanternPositions = [
+        { x: 240, y: this.groundY - 260 },
+        { x: 520, y: this.groundY - 215 },
+        { x: 840, y: this.groundY - 275 },
+        { x: 1160, y: this.groundY - 208 },
+        { x: 1480, y: this.groundY - 265 },
+        { x: 1780, y: this.groundY - 225 },
+      ];
+      lanternPositions.forEach((lp, idx) => {
+        const container = this.track(
+          this.scene.add.container(lp.x, lp.y).setScrollFactor(0.45).setDepth(-15)
+        );
+        const halo = this.scene.add
+          .circle(0, 0, 16, 0xfb923c, 0.2)
+          .setBlendMode(Phaser.BlendModes.ADD);
         const depthScale = 0.14 + (idx % 3) * 0.045;
         const img = this.scene.add
           .image(0, 0, 'stage1_sky_lantern')
           .setScale(depthScale)
-          .setAlpha(0.68 + (idx % 3) * 0.08);
+          .setAlpha(0.7 + (idx % 3) * 0.08);
         container.add([halo, img]);
-      } else {
-        const body = this.scene.add.graphics();
-        body.fillStyle(0xdc2626, 0.9);
-        body.fillRoundedRect(-5, -8, 10, 14, 3);
-        body.fillStyle(0xfef08a, 0.95);
-        body.fillRect(-2.5, -5, 5, 7);
-        body.lineStyle(1.4, 0xfacc15, 0.9);
-        body.lineBetween(-6, -8, 6, -8);
-        body.lineBetween(-4, 6, 4, 6);
-        body.lineStyle(1, 0xfef08a, 0.7);
-        body.lineBetween(0, 6, 0, 13);
-        container.add([halo, body]);
-      }
 
-      this.lanterns.push({
-        container,
-        baseY: lp.y,
-        phase: idx * 0.95,
-        bobAmp: 4.5 + (idx % 3) * 1.8,
+        this.lanterns.push({
+          container,
+          baseY: lp.y,
+          phase: idx * 0.95,
+          bobAmp: 4.5 + (idx % 3) * 1.8,
+        });
       });
-    });
+    }
   }
 
   private buildTerraceAndMedallions(): void {
     const padW = this.worldWidth + 160;
-    if (this.scene.textures.exists('stage1_terrace_floor')) {
-      const terrace = this.track(
+    const floorKey = this.scene.textures.exists(this.preset.floorKey)
+      ? this.preset.floorKey
+      : this.scene.textures.exists('stage1_terrace_floor')
+        ? 'stage1_terrace_floor'
+        : '';
+
+    if (floorKey) {
+      const yOffset = floorKey === 'stage1_floor_obsidian_astral' ? -18 : -122;
+      this.track(
         this.scene.add
-          .tileSprite(-80, this.groundY - 122, padW, 300, 'stage1_terrace_floor')
+          .tileSprite(-80, this.groundY + yOffset, padW, 300, floorKey)
           .setOrigin(0, 0)
           .setDepth(-6)
       );
-      this.duskTintTargets.push({ obj: terrace, duskTint: 0xf2c6b0 });
     } else {
       this.track(
         this.scene.add
@@ -353,37 +559,32 @@ export class Stage1MengzhouMap {
       );
     }
 
-    // Engraved Xuanfang Taiji-Bagua stone courtyard medallions
-    const centers: number[] = [];
-    for (let mx = 480; mx <= this.worldWidth - 340; mx += 720) centers.push(mx);
-    if (centers.length === 0) centers.push(Math.round(this.worldWidth * 0.5));
-    if (this.scene.textures.exists('stage1_bagua_medallion')) {
-      for (const cx of centers) {
-        this.track(
-          this.scene.add
-            .image(cx, this.groundY + 14, 'stage1_bagua_medallion')
-            .setDisplaySize(296, 132)
-            .setAlpha(0.86)
-            .setDepth(-5)
-        );
-      }
-    } else {
-      this.medallionGfx = this.track(this.scene.add.graphics().setDepth(-5));
-      for (const cx of centers) {
-        const cy = this.groundY + 12;
-        this.medallionGfx.lineStyle(2.2, 0x2dd4bf, 0.28);
-        this.medallionGfx.strokeEllipse(cx, cy, 132 * 2, 132 * 0.56);
-        this.medallionGfx.lineStyle(1.8, 0xfacc15, 0.24);
-        this.medallionGfx.strokeEllipse(cx, cy, 108 * 2, 108 * 0.56);
-        this.medallionGfx.lineStyle(1.3, 0x5eead4, 0.22);
-        this.medallionGfx.strokeEllipse(cx, cy, 62 * 2, 62 * 0.56);
+    if (this.preset.showBaguaMedallions) {
+      const centers: number[] = [];
+      for (let mx = 480; mx <= this.worldWidth - 340; mx += 720) centers.push(mx);
+      if (centers.length === 0) centers.push(Math.round(this.worldWidth * 0.5));
+      if (this.scene.textures.exists('stage1_bagua_medallion')) {
+        for (const cx of centers) {
+          this.track(
+            this.scene.add
+              .image(cx, this.groundY + 14, 'stage1_bagua_medallion')
+              .setDisplaySize(296, 132)
+              .setAlpha(this.biome === 'boss_tianluo' ? 0.94 : 0.84)
+              .setDepth(-5)
+          );
+        }
+      } else {
+        this.medallionGfx = this.track(this.scene.add.graphics().setDepth(-5));
+        for (const cx of centers) {
+          this.medallionGfx.lineStyle(2, 0x2dd4bf, 0.25);
+          this.medallionGfx.strokeEllipse(cx, this.groundY + 12, 240, 68);
+        }
       }
     }
 
-    // Carved Mengzhou stone terrace lanterns lining the courtyard balustrade
-    if (this.scene.textures.exists('stage1_stone_lantern')) {
+    if (this.preset.showStoneLanterns && this.scene.textures.exists('stage1_stone_lantern')) {
       const stoneXs: number[] = [];
-      for (let sx = 180; sx <= this.worldWidth - 160; sx += 510) stoneXs.push(sx);
+      for (let sx = 200; sx <= this.worldWidth - 180; sx += 540) stoneXs.push(sx);
       for (const sx of stoneXs) {
         this.track(
           this.scene.add
@@ -393,7 +594,7 @@ export class Stage1MengzhouMap {
         );
         this.track(
           this.scene.add
-            .image(sx, this.groundY - 40, 'stage1_stone_lantern')
+            .image(sx, this.groundY - 36, 'stage1_stone_lantern')
             .setOrigin(0.5, 1)
             .setScale(0.46)
             .setAlpha(0.92)
@@ -483,11 +684,11 @@ export class Stage1MengzhouMap {
     );
   }
 
-  private buildForegroundBamboo(): void {
+  private buildForegroundFoliage(): void {
+    if (this.preset.fgKind === 'none') return;
     const vp = getScreenSpaceViewport(this.scene);
 
-    const useSakura = this.scene.textures.exists('stage1_fg_sakura_left');
-    if (useSakura) {
+    if (this.preset.fgKind === 'sakura' && this.scene.textures.exists('stage1_fg_sakura_left')) {
       this.bambooLeft = this.track(
         this.scene.add
           .image(vp.left - 16, vp.bottom + 14, 'stage1_fg_sakura_left')
@@ -521,7 +722,6 @@ export class Stage1MengzhouMap {
           .setDepth(34)
       );
     }
-
     if (this.scene.textures.exists('stage1_fg_bamboo_right')) {
       this.bambooRight = this.track(
         this.scene.add
@@ -536,8 +736,6 @@ export class Stage1MengzhouMap {
   }
 
   private buildAtmosphereAndVignette(): void {
-
-    // Pre-baked vignette CanvasTexture (zero runtime gradient cost)
     const vigKey = 'stage1_vignette_tex';
     if (!this.scene.textures.exists(vigKey)) {
       const cw = 512;
@@ -558,12 +756,6 @@ export class Stage1MengzhouMap {
         rad.addColorStop(1.0, 'rgba(3, 8, 16, 0.46)');
         ctx.fillStyle = rad;
         ctx.fillRect(0, 0, cw, ch);
-
-        const topMist = ctx.createLinearGradient(0, 0, 0, ch * 0.25);
-        topMist.addColorStop(0, 'rgba(45, 212, 191, 0.06)');
-        topMist.addColorStop(1, 'rgba(45, 212, 191, 0)');
-        ctx.fillStyle = topMist;
-        ctx.fillRect(0, 0, cw, ch * 0.25);
         canvasTex.refresh();
       }
     }
@@ -579,13 +771,14 @@ export class Stage1MengzhouMap {
       );
     }
 
-    // Drifting golden, jade, and pale-pink sakura petals/motes
-    for (let i = 0; i < 24; i++) {
+    const [c0, c1, c2] = this.preset.motePalette;
+    const isFallingPetals = this.biome === 'tea_sanctuary' || this.biome === 'bamboo_bridge';
+    for (let i = 0; i < 22; i++) {
       const bx = Phaser.Math.Between(Math.round(vp.left), Math.round(vp.right));
       const by = Phaser.Math.Between(Math.round(vp.top + 30), Math.round(vp.bottom - 30));
-      const isSakura = i % 3 === 0;
-      const isGold = i % 3 === 1;
-      const baseAlpha = isSakura
+      const col = i % 3 === 0 ? c0 : i % 3 === 1 ? c1 : c2;
+      const isPetal = isFallingPetals && i % 3 === 0;
+      const baseAlpha = isPetal
         ? Phaser.Math.FloatBetween(0.45, 0.72)
         : Phaser.Math.FloatBetween(0.24, 0.52);
       const dot = this.track(
@@ -593,83 +786,32 @@ export class Stage1MengzhouMap {
           .circle(
             bx,
             by,
-            isSakura ? Phaser.Math.FloatBetween(2.4, 3.8) : Phaser.Math.FloatBetween(1.6, 3.0),
-            isSakura ? 0xffd1e3 : isGold ? 0xfef08a : 0x5eead4,
+            isPetal ? Phaser.Math.FloatBetween(2.4, 3.8) : Phaser.Math.FloatBetween(1.6, 3.0),
+            col,
             baseAlpha
           )
           .setScrollFactor(0)
-          .setBlendMode(isSakura ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD)
+          .setBlendMode(isPetal ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD)
           .setDepth(37)
       );
-      if (isSakura) dot.setScale(1.4, 0.72);
+      if (isPetal) dot.setScale(1.4, 0.72);
       this.motes.push({
         dot,
         baseX: bx,
         baseY: by,
-        driftX: isSakura ? Phaser.Math.FloatBetween(-24, -10) : Phaser.Math.FloatBetween(-10, 14),
-        driftY: isSakura ? Phaser.Math.FloatBetween(14, 28) : Phaser.Math.FloatBetween(-22, -10),
+        driftX: isPetal ? Phaser.Math.FloatBetween(-22, -9) : Phaser.Math.FloatBetween(-10, 14),
+        driftY: isPetal ? Phaser.Math.FloatBetween(12, 26) : Phaser.Math.FloatBetween(-24, -10),
         phase: Math.random() * Math.PI * 2,
         baseAlpha,
       });
     }
   }
 
-  /**
-   * 金紅黃昏裂隙 sky mood toggle (idempotent). Screen-space warm wash sits between the far
-   * parallax (-18) and gameplay layers, so glowing VFX & telegraphs stay crisp.
-   */
-  public setDuskMode(on: boolean, durationMs = 900): void {
+  public setDuskMode(on: boolean, _durationMs = 900): void {
     if (this.duskMode === on) return;
     this.duskMode = on;
-
-    for (const t of this.duskTintTargets) {
-      if (on) {
-        t.obj.setTint(t.duskTint);
-      } else {
-        t.obj.clearTint();
-      }
-    }
-
-    if (!this.duskOverlay) {
-      const vp = getScreenSpaceViewport(this.scene);
-      this.duskOverlay = this.track(
-        this.scene.add
-          .rectangle(vp.centerX, vp.centerY, vp.width + 80, vp.height + 80, 0xb4361a, 1)
-          .setScrollFactor(0)
-          .setAlpha(0)
-          .setDepth(-16.5)
-      );
-    }
-    this.scene.tweens.killTweensOf(this.duskOverlay);
-    this.scene.tweens.add({
-      targets: this.duskOverlay,
-      alpha: on ? 0.2 : 0,
-      duration: durationMs,
-      ease: 'Sine.easeInOut',
-    });
     if (this.sunbeams) {
-      this.sunbeams.setVisible(!on);
-    }
-
-    // Petals & motes become drifting embers
-    for (let i = 0; i < this.motes.length; i++) {
-      const m = this.motes[i];
-      const isSakura = i % 3 === 0;
-      const isGold = i % 3 === 1;
-      const col = on
-        ? isSakura
-          ? 0xff7a3d
-          : isGold
-          ? 0xfacc15
-          : 0xff9a5a
-        : isSakura
-        ? 0xffd1e3
-        : isGold
-        ? 0xfef08a
-        : 0x5eead4;
-      m.dot.setFillStyle(col, m.dot.fillAlpha);
-      if (on && m.driftY > 0) m.driftY = -m.driftY;
-      if (!on && isSakura && m.driftY < 0) m.driftY = -m.driftY;
+      this.sunbeams.setVisible(!on && this.preset.showSunbeams);
     }
   }
 
@@ -687,23 +829,22 @@ export class Stage1MengzhouMap {
     const cam = this.scene.cameras.main;
     const vp = getScreenSpaceViewport(this.scene);
 
-    // 1. Scroll distant seamless mountain sky
     if (this.skyTile) {
       this.skyTile.tilePositionX = Math.max(0, cam.worldView.x) * 0.08;
     }
 
-    // 2. Rotate & bob celestial armillary sphere + shimmer sunbeams
     if (this.armillary) {
       this.armillary.rotation += 0.00018 * delta;
       this.armillary.y = this.armillaryBaseY + Math.sin(now * 0.0011) * 8;
-      this.armillaryHalo.y = this.armillary.y;
-      this.armillaryHalo.setAlpha(0.75 + Math.sin(now * 0.0018) * 0.25);
+      if (this.armillaryHalo) {
+        this.armillaryHalo.y = this.armillary.y;
+        this.armillaryHalo.setAlpha(0.75 + Math.sin(now * 0.0018) * 0.25);
+      }
     }
     if (this.sunbeams) {
       this.sunbeams.setAlpha(0.82 + Math.sin(now * 0.0013) * 0.18);
     }
 
-    // 3. Drift cloud wisps
     for (const c of this.clouds) {
       c.baseX += c.speed * dt;
       if (c.baseX > c.widthSpan) c.baseX = -260;
@@ -711,13 +852,11 @@ export class Stage1MengzhouMap {
       c.gfx.y = c.baseY + Math.sin(now * 0.0008 + c.baseX * 0.01) * 5;
     }
 
-    // 4. Gently sway sky lanterns
     for (const l of this.lanterns) {
       l.container.y = l.baseY + Math.sin(now * 0.0015 + l.phase) * l.bobAmp;
       l.container.rotation = Math.sin(now * 0.0019 + l.phase) * 0.06;
     }
 
-    // 5. Animate & check 巡霄環上升氣流柱 (airborne/jumping only, 1200ms cooldown)
     this.pillarRedrawAccumMs += delta;
     const shouldRedrawPillars = this.pillarRedrawAccumMs >= 33;
     if (shouldRedrawPillars) this.pillarRedrawAccumMs = 0;
@@ -744,7 +883,6 @@ export class Stage1MengzhouMap {
       }
     }
 
-    // 6. Update dynamic L2 soft AO contact shadow + elemental ground bounce light
     const playerAlt = Math.max(0, this.groundY - playerBottomY);
     const pScale = Phaser.Math.Clamp(1 - playerAlt / 340, 0.42, 1.04);
     const pAlpha = Phaser.Math.Clamp(0.88 - playerAlt / 380, 0.2, 0.88);
@@ -763,7 +901,6 @@ export class Stage1MengzhouMap {
       .setScale(pScale * (auraBoost ? 1.28 : 1.0), pScale * 0.95)
       .setAlpha(bounceAlpha);
 
-    // 7. Gentle foreground bamboo parallax drift & wind sway
     const scrollNorm = Phaser.Math.Clamp(
       cam.worldView.x / Math.max(1, this.worldWidth - vp.width),
       0,
@@ -780,7 +917,6 @@ export class Stage1MengzhouMap {
       this.bambooRight.rotation = Math.sin(now * 0.0016 + 1.4) * 0.024;
     }
 
-    // 8. Drifting foreground motes
     for (const m of this.motes) {
       m.baseX += m.driftX * dt;
       m.baseY += m.driftY * dt;
@@ -793,10 +929,7 @@ export class Stage1MengzhouMap {
       }
       if (m.baseX < vp.left - 10) m.baseX = vp.right + 10;
       if (m.baseX > vp.right + 10) m.baseX = vp.left - 10;
-      m.dot.setPosition(
-        m.baseX + Math.sin(now * 0.002 + m.phase) * 6,
-        m.baseY
-      );
+      m.dot.setPosition(m.baseX + Math.sin(now * 0.002 + m.phase) * 6, m.baseY);
       m.dot.setAlpha(m.baseAlpha * (0.65 + 0.35 * Math.sin(now * 0.003 + m.phase)));
     }
   }
@@ -806,7 +939,6 @@ export class Stage1MengzhouMap {
     const pulse = 0.78 + Math.sin(now * 0.004 + p.phase) * 0.22;
     const baseAlpha = ready ? 0.56 + flashRatio * 0.36 : 0.24;
 
-    // Ground ring emitter (explicit ellipse geometry, zero matrix stack)
     p.baseRing.clear();
     const outerR = 58 + flashRatio * 14;
     p.baseRing.fillStyle(0x2dd4bf, ready ? 0.14 + flashRatio * 0.14 : 0.06);
@@ -818,7 +950,6 @@ export class Stage1MengzhouMap {
     p.baseRing.lineStyle(1.4, 0x99f6e4, baseAlpha * 0.72);
     p.baseRing.strokeEllipse(0, 0, 72 * 2, 72 * 0.56);
 
-    // Stacked translucent additive vertical air column (zero blur)
     p.columnGfx.clear();
     const colAlpha = (ready ? 0.42 : 0.18) * pulse + flashRatio * 0.45;
     p.columnGfx.fillStyle(0x2dd4bf, colAlpha * 0.16);
@@ -828,7 +959,6 @@ export class Stage1MengzhouMap {
     p.columnGfx.fillStyle(0xccfbf1, colAlpha * 0.22);
     p.columnGfx.fillRect(-8, -260, 16, 260);
 
-    // 6 ascending helical cyan/gold wind ribbons
     for (let i = 0; i < 6; i++) {
       const t = (now * 0.0013 + i / 6 + p.phase * 0.1) % 1;
       const ry = -t * 245;
@@ -841,7 +971,6 @@ export class Stage1MengzhouMap {
       p.columnGfx.lineBetween(rx, ry, rxTop, ry - segLen);
     }
 
-    // Floating concentric guide chevron rings
     for (let r = 0; r < 2; r++) {
       const ringT = (now * 0.0016 + r * 0.5 + p.phase * 0.2) % 1;
       const ringY = -ringT * 225;
@@ -882,8 +1011,6 @@ export class Stage1MengzhouMap {
       }
     }
     this.objects.length = 0;
-    this.duskTintTargets.length = 0;
-    this.duskOverlay = null;
     this.clouds.length = 0;
     this.lanterns.length = 0;
     this.pillars.length = 0;

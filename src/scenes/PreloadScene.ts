@@ -105,6 +105,8 @@ export class PreloadScene extends Phaser.Scene {
     this.load.image('ui_frame_skill_btn', 'assets/ui/frames/skill_btn_frame.png');
     this.load.image('ui_frame_ult_btn', 'assets/ui/frames/ult_btn_frame.png');
     this.load.image('ui_dual_pedestal', 'assets/ui/frames/dual_pedestal.png');
+    this.load.image('ui_panel_obsidian_9slice', 'assets/ui/frames/panel_obsidian_9slice.png');
+    this.load.image('ui_panel_obsidian_crest', 'assets/ui/frames/panel_obsidian_crest.png');
     this.load.atlas(
       'skill_icons_atlas',
       'assets/ui/skill_icons_atlas.png',
@@ -124,6 +126,55 @@ export class PreloadScene extends Phaser.Scene {
     this.load.image('stage1_sky_lantern', 'assets/parallax/stage1/sky_lantern.png');
     this.load.image('stage1_floating_platform', 'assets/parallax/stage1/floating_platform.png');
     this.load.image('stage1_jade_obelisk', 'assets/parallax/stage1/jade_obelisk.png');
+
+    // Load Stage 1 Multi-Biome 7-Layer Parallax Extensions (skies, cutout midgrounds, seamless floors)
+    this.load.image('stage1_sky_starry_nebula', 'assets/parallax/stage1/sky_starry_nebula.jpg');
+    this.load.image('stage1_sky_thunder_storm', 'assets/parallax/stage1/sky_thunder_storm.jpg');
+    this.load.image('stage1_mid_bamboo_cliffs', 'assets/parallax/stage1/mid_bamboo_cliffs.png');
+    this.load.image('stage1_mid_wind_shaft', 'assets/parallax/stage1/mid_wind_shaft.png');
+    this.load.image('stage1_mid_mirror_corridor', 'assets/parallax/stage1/mid_mirror_corridor.png');
+    this.load.image('stage1_mid_crimson_den', 'assets/parallax/stage1/mid_crimson_den.png');
+    this.load.image('stage1_mid_aha_vault', 'assets/parallax/stage1/mid_aha_vault.png');
+    this.load.image('stage1_floor_obsidian_astral', 'assets/parallax/stage1/floor_obsidian_astral.png');
+
+    // Load Stage 1 Painterly World Props & 4-Frame Animated Barrier/Steam Sprite Sheets
+    this.load.image('prop_tea_pavilion', 'assets/props/stage1/prop_tea_pavilion.png');
+    this.load.image('prop_paifang_hollow', 'assets/props/stage1/prop_paifang_hollow.png');
+    this.load.image('prop_defense_core', 'assets/props/stage1/prop_defense_core.png');
+    this.load.image('prop_sword_stele', 'assets/props/stage1/prop_sword_stele.png');
+
+    this.load.spritesheet('prop_portal_vortex_strip', 'assets/props/stage1/portal_vortex_strip.png', {
+      frameWidth: 256,
+      frameHeight: 256,
+    });
+    this.load.spritesheet('prop_tea_steam_strip', 'assets/props/stage1/tea_steam_strip.png', {
+      frameWidth: 256,
+      frameHeight: 256,
+    });
+    this.load.spritesheet(
+      'prop_barrier_chisa_strip',
+      'assets/props/stage1/barrier_chisa_threads_strip.png',
+      {
+        frameWidth: 256,
+        frameHeight: 256,
+      }
+    );
+    this.load.spritesheet(
+      'prop_barrier_huohua_strip',
+      'assets/props/stage1/barrier_huohua_neon_strip.png',
+      {
+        frameWidth: 256,
+        frameHeight: 256,
+      }
+    );
+    this.load.spritesheet(
+      'prop_barrier_white_qi_strip',
+      'assets/props/stage1/barrier_white_qi_strip.png',
+      {
+        frameWidth: 256,
+        frameHeight: 256,
+      }
+    );
 
     // Load Stage 1 Mengzhou automaton enemy & Boss sprites (static fallback + 4-frame animated sheets)
     this.load.image('enemy_stage1_swarm', 'assets/enemies/stage1/swarm.png');

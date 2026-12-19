@@ -10,6 +10,7 @@ import {
   FUSION_COLORS,
   FusionButtonHandle,
   createFusionButton,
+  createObsidianNineSlicePanel,
   drawChamferedRect,
 } from './FusionUI';
 import { FONT_MONO, FONT_TITLE, FONT_UI } from './fonts';
@@ -71,33 +72,26 @@ export class CombatManualModal {
   }
 
   private buildFrame(): void {
-    const bgGfx = this.scene.add.graphics();
+    const bgGfx = createObsidianNineSlicePanel(this.scene, 0, 0, this.CARD_W, this.CARD_H, {
+      alpha: 0.98,
+      showCrest: true,
+      fallbackBorderColor: FUSION_COLORS.gold,
+    });
+    const innerLine = this.scene.add.graphics();
     drawChamferedRect(
-      bgGfx,
+      innerLine,
       0,
       0,
-      this.CARD_W,
-      this.CARD_H,
-      18,
-      FUSION_COLORS.panelFill,
-      0.97,
-      FUSION_COLORS.gold,
-      0.95,
-      2.5
-    );
-    drawChamferedRect(
-      bgGfx,
-      0,
-      0,
-      this.CARD_W - 10,
-      this.CARD_H - 10,
-      14,
+      this.CARD_W - 28,
+      this.CARD_H - 28,
+      12,
       undefined,
       0,
       FUSION_COLORS.cyan,
-      0.38,
-      1.2
+      0.24,
+      1.1
     );
+    bgGfx.add(innerLine);
 
     // Absorb pointer taps inside the modal padding
     const cardBlocker = this.scene.add

@@ -1584,23 +1584,17 @@ export class ChisaController implements CharacterController {
     });
 
     ctx.spawnSpriteVfx('vfx_chisa_space_cut', 'vfx_chisa_space_cut_anim', fx, fy, {
-      scale: 1.25 * scale,
+      scale: 1.45 * scale,
       depth: 19.2,
     });
 
-    // Crisp X-shaped black-core crimson dimensional rift + snapping white fate threads
+    // Subtle thin razor-white snapping thread glints complementing the hand-painted space_cut sheet
     const riftG = ctx.scene.add.graphics({ x: fx, y: fy }).setDepth(19.4);
-    const arm = 96 * scale;
-    riftG.lineStyle(9 * scale, 0xe11d48, 0.92);
-    riftG.lineBetween(-arm, -arm * 0.42, arm, arm * 0.42);
-    riftG.lineBetween(-arm, arm * 0.42, arm, -arm * 0.42);
-    riftG.lineStyle(4 * scale, 0x09040c, 0.98);
-    riftG.lineBetween(-arm * 0.92, -arm * 0.38, arm * 0.92, arm * 0.38);
-    riftG.lineBetween(-arm * 0.92, arm * 0.38, arm * 0.92, -arm * 0.38);
-    riftG.lineStyle(1.6, 0xffffff, 0.95);
-    for (let i = 0; i < 5; i++) {
-      const ang = -0.55 + i * 0.28;
-      const len = arm * (1.2 + (i % 2) * 0.35);
+    const arm = 92 * scale;
+    riftG.lineStyle(1.4, 0xffe4e6, 0.72);
+    for (let i = 0; i < 3; i++) {
+      const ang = -0.42 + i * 0.42;
+      const len = arm * (1.05 + (i % 2) * 0.25);
       riftG.lineBetween(
         -Math.cos(ang) * len,
         -Math.sin(ang) * len,
