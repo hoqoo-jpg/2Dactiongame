@@ -14,6 +14,7 @@ export type MengzhouBiomeTheme =
 interface BiomeVisualPreset {
   skyKey: string;
   midKey: string | null;
+  midIsSinglePanorama: boolean;
   floorKey: string;
   showSunbeams: boolean;
   showArmillary: boolean;
@@ -32,6 +33,7 @@ const BIOME_PRESETS: Record<MengzhouBiomeTheme, BiomeVisualPreset> = {
   bamboo_bridge: {
     skyKey: 'stage1_sky_peaks',
     midKey: 'stage1_mid_bamboo_cliffs',
+    midIsSinglePanorama: true,
     floorKey: 'stage1_terrace_floor',
     showSunbeams: true,
     showArmillary: false,
@@ -41,13 +43,14 @@ const BIOME_PRESETS: Record<MengzhouBiomeTheme, BiomeVisualPreset> = {
     showStoneLanterns: true,
     fgKind: 'bamboo',
     mistRgbaTop: 'rgba(218, 240, 228, 0)',
-    mistRgbaMid: 'rgba(206, 232, 218, 0.44)',
-    mistRgbaBot: 'rgba(182, 214, 198, 0.84)',
+    mistRgbaMid: 'rgba(206, 232, 218, 0.42)',
+    mistRgbaBot: 'rgba(182, 214, 198, 0.82)',
     motePalette: [0xa7f3d0, 0xfef08a, 0x5eead4],
   },
   xuanfang_city: {
     skyKey: 'stage1_sky_peaks',
     midKey: 'stage1_xuanfang_city',
+    midIsSinglePanorama: false,
     floorKey: 'stage1_terrace_floor',
     showSunbeams: true,
     showArmillary: true,
@@ -57,13 +60,14 @@ const BIOME_PRESETS: Record<MengzhouBiomeTheme, BiomeVisualPreset> = {
     showStoneLanterns: true,
     fgKind: 'bamboo',
     mistRgbaTop: 'rgba(242, 226, 194, 0)',
-    mistRgbaMid: 'rgba(232, 218, 188, 0.56)',
-    mistRgbaBot: 'rgba(216, 206, 184, 0.86)',
+    mistRgbaMid: 'rgba(232, 218, 188, 0.54)',
+    mistRgbaBot: 'rgba(216, 206, 184, 0.84)',
     motePalette: [0xffd1e3, 0xfef08a, 0x5eead4],
   },
   wind_shaft: {
     skyKey: 'stage1_sky_peaks',
     midKey: 'stage1_mid_wind_shaft',
+    midIsSinglePanorama: true,
     floorKey: 'stage1_terrace_floor',
     showSunbeams: true,
     showArmillary: false,
@@ -73,13 +77,14 @@ const BIOME_PRESETS: Record<MengzhouBiomeTheme, BiomeVisualPreset> = {
     showStoneLanterns: false,
     fgKind: 'bamboo',
     mistRgbaTop: 'rgba(186, 242, 234, 0)',
-    mistRgbaMid: 'rgba(153, 230, 218, 0.38)',
-    mistRgbaBot: 'rgba(110, 196, 188, 0.72)',
+    mistRgbaMid: 'rgba(153, 230, 218, 0.36)',
+    mistRgbaBot: 'rgba(110, 196, 188, 0.68)',
     motePalette: [0x99f6e4, 0x5eead4, 0xfef08a],
   },
   tea_sanctuary: {
     skyKey: 'stage1_sky_starry_nebula',
     midKey: 'stage1_mid_mirror_corridor',
+    midIsSinglePanorama: true,
     floorKey: 'stage1_terrace_floor',
     showSunbeams: false,
     showArmillary: false,
@@ -89,13 +94,14 @@ const BIOME_PRESETS: Record<MengzhouBiomeTheme, BiomeVisualPreset> = {
     showStoneLanterns: true,
     fgKind: 'sakura',
     mistRgbaTop: 'rgba(38, 28, 68, 0)',
-    mistRgbaMid: 'rgba(54, 42, 92, 0.36)',
-    mistRgbaBot: 'rgba(30, 26, 58, 0.68)',
+    mistRgbaMid: 'rgba(54, 42, 92, 0.34)',
+    mistRgbaBot: 'rgba(30, 26, 58, 0.66)',
     motePalette: [0xffd1e3, 0xfef08a, 0xc4b5fd],
   },
   mirror_corridor: {
     skyKey: 'stage1_sky_starry_nebula',
     midKey: 'stage1_mid_mirror_corridor',
+    midIsSinglePanorama: true,
     floorKey: 'stage1_terrace_floor',
     showSunbeams: false,
     showArmillary: true,
@@ -105,13 +111,14 @@ const BIOME_PRESETS: Record<MengzhouBiomeTheme, BiomeVisualPreset> = {
     showStoneLanterns: true,
     fgKind: 'bamboo',
     mistRgbaTop: 'rgba(22, 38, 64, 0)',
-    mistRgbaMid: 'rgba(26, 48, 78, 0.42)',
-    mistRgbaBot: 'rgba(16, 32, 56, 0.74)',
+    mistRgbaMid: 'rgba(26, 48, 78, 0.4)',
+    mistRgbaBot: 'rgba(16, 32, 56, 0.72)',
     motePalette: [0x99f6e4, 0xbae6fd, 0xfef08a],
   },
   crimson_den: {
     skyKey: 'stage1_sky_thunder_storm',
     midKey: 'stage1_mid_crimson_den',
+    midIsSinglePanorama: true,
     floorKey: 'stage1_floor_obsidian_astral',
     showSunbeams: false,
     showArmillary: false,
@@ -121,40 +128,42 @@ const BIOME_PRESETS: Record<MengzhouBiomeTheme, BiomeVisualPreset> = {
     showStoneLanterns: false,
     fgKind: 'none',
     mistRgbaTop: 'rgba(48, 8, 18, 0)',
-    mistRgbaMid: 'rgba(68, 12, 26, 0.42)',
-    mistRgbaBot: 'rgba(28, 6, 14, 0.78)',
+    mistRgbaMid: 'rgba(68, 12, 26, 0.38)',
+    mistRgbaBot: 'rgba(28, 6, 14, 0.74)',
     motePalette: [0xf43f5e, 0xfb7185, 0xc084fc],
   },
   aha_vault: {
     skyKey: 'stage1_sky_starry_nebula',
     midKey: 'stage1_mid_aha_vault',
+    midIsSinglePanorama: true,
     floorKey: 'stage1_floor_obsidian_astral',
     showSunbeams: false,
     showArmillary: false,
     armillaryScale: 0.66,
     showSkyLanterns: false,
-    showBaguaMedallions: true,
+    showBaguaMedallions: false,
     showStoneLanterns: false,
     fgKind: 'none',
     mistRgbaTop: 'rgba(58, 14, 68, 0)',
-    mistRgbaMid: 'rgba(86, 20, 84, 0.36)',
-    mistRgbaBot: 'rgba(36, 10, 48, 0.72)',
+    mistRgbaMid: 'rgba(86, 20, 84, 0.34)',
+    mistRgbaBot: 'rgba(36, 10, 48, 0.68)',
     motePalette: [0xfb7185, 0xfacc15, 0xe879f9],
   },
   boss_tianluo: {
     skyKey: 'stage1_sky_thunder_storm',
     midKey: null,
+    midIsSinglePanorama: false,
     floorKey: 'stage1_floor_obsidian_astral',
     showSunbeams: false,
     showArmillary: true,
-    armillaryScale: 1.18,
+    armillaryScale: 1.16,
     showSkyLanterns: false,
-    showBaguaMedallions: true,
-    showStoneLanterns: true,
+    showBaguaMedallions: false,
+    showStoneLanterns: false,
     fgKind: 'none',
     mistRgbaTop: 'rgba(24, 18, 32, 0)',
-    mistRgbaMid: 'rgba(38, 24, 36, 0.42)',
-    mistRgbaBot: 'rgba(16, 14, 24, 0.78)',
+    mistRgbaMid: 'rgba(38, 24, 36, 0.36)',
+    mistRgbaBot: 'rgba(16, 14, 24, 0.72)',
     motePalette: [0xfacc15, 0xff7a3d, 0x5eead4],
   },
 };
@@ -235,6 +244,7 @@ export class Stage1MengzhouMap {
 
   private medallionGfx: Phaser.GameObjects.Graphics | null = null;
   private readonly pillars: UpdraftPillar[] = [];
+  private updraftsActive: boolean;
 
   private playerShadow!: Phaser.GameObjects.Image;
   private playerBounceGlow!: Phaser.GameObjects.Image;
@@ -251,13 +261,15 @@ export class Stage1MengzhouMap {
     groundY: number,
     worldWidth = 2400,
     updraftXs: readonly number[] = [760, 1640],
-    biome: MengzhouBiomeTheme = 'xuanfang_city'
+    biome: MengzhouBiomeTheme = 'xuanfang_city',
+    updraftsInitiallyActive = false
   ) {
     this.scene = scene;
     this.groundY = groundY;
     this.worldWidth = worldWidth;
     this.biome = biome;
     this.preset = BIOME_PRESETS[biome];
+    this.updraftsActive = updraftsInitiallyActive;
 
     this.buildSkyAndSunbeams();
     this.buildArmillaryAndClouds();
@@ -271,18 +283,24 @@ export class Stage1MengzhouMap {
     this.scene.scale.on('resize', this.handleResize);
   }
 
+  public setUpdraftsActive(active: boolean): void {
+    if (this.updraftsActive === active) return;
+    this.updraftsActive = active;
+    this.pillarRedrawAccumMs = 99;
+  }
+
   private handleResize = (_size: Phaser.Structs.Size): void => {
     const vp = getScreenSpaceViewport(this.scene);
     const viewW = Math.max(1280, vp.width);
     const viewH = Math.max(720, vp.height);
 
     if (this.skyTile) {
-      this.skyTile.setPosition(vp.left - 16, vp.top);
+      this.skyTile.setPosition(vp.left - 16, vp.top - 4);
       const texKey = this.resolveSkyTextureKey();
       if (texKey !== '__WHITE') {
-        this.skyTile.setSize(viewW + 32, 720).setScale(1, Math.max(1, vp.height / 720));
+        this.skyTile.setSize(viewW + 32, 720).setScale(1, Math.max(1.02, (vp.height + 8) / 720));
       } else {
-        this.skyTile.setSize(viewW + 32, viewH);
+        this.skyTile.setSize(viewW + 32, viewH + 8);
       }
     }
 
@@ -344,16 +362,16 @@ export class Stage1MengzhouMap {
     if (skyKey !== '__WHITE') {
       this.skyTile = this.track(
         this.scene.add
-          .tileSprite(vp.left - 16, vp.top, viewW + 32, 720, skyKey)
+          .tileSprite(vp.left - 16, vp.top - 4, viewW + 32, 720, skyKey)
           .setOrigin(0, 0)
           .setScrollFactor(0)
-          .setScale(1, Math.max(1, vp.height / 720))
+          .setScale(1, Math.max(1.02, (vp.height + 8) / 720))
           .setDepth(-30)
       );
     } else {
       this.skyTile = this.track(
         this.scene.add
-          .tileSprite(vp.left - 16, vp.top, viewW + 32, viewH, '__WHITE')
+          .tileSprite(vp.left - 16, vp.top - 4, viewW + 32, viewH + 8, '__WHITE')
           .setOrigin(0, 0)
           .setScrollFactor(0)
           .setTint(0x0b1d2e)
@@ -376,7 +394,7 @@ export class Stage1MengzhouMap {
   private buildArmillaryAndClouds(): void {
     if (this.preset.showArmillary && this.scene.textures.exists('stage1_armillary')) {
       const isColossal = this.biome === 'boss_tianluo';
-      this.armillaryBaseY = isColossal ? this.groundY - 318 : this.groundY - 392;
+      this.armillaryBaseY = isColossal ? this.groundY - 298 : this.groundY - 392;
       const armX = isColossal ? Math.round(this.worldWidth * 0.5 * 0.18 + 640 * 0.82) : 1045;
       const scale = this.preset.armillaryScale;
 
@@ -389,9 +407,9 @@ export class Stage1MengzhouMap {
       );
       const r1 = Math.round(230 * scale);
       const r2 = Math.round(262 * scale);
-      this.armillaryHalo.lineStyle(2.2, isColossal ? 0xff9a5a : 0xfde68a, 0.28);
+      this.armillaryHalo.lineStyle(2.0, isColossal ? 0xff9a5a : 0xfde68a, 0.24);
       this.armillaryHalo.strokeCircle(0, 0, r1);
-      this.armillaryHalo.lineStyle(1.5, isColossal ? 0xfacc15 : 0x2dd4bf, 0.26);
+      this.armillaryHalo.lineStyle(1.4, isColossal ? 0xfacc15 : 0x2dd4bf, 0.22);
       this.armillaryHalo.strokeCircle(0, 0, r2);
 
       this.armillary = this.track(
@@ -399,22 +417,9 @@ export class Stage1MengzhouMap {
           .image(armX, this.armillaryBaseY, 'stage1_armillary')
           .setScrollFactor(0.18)
           .setScale(scale)
-          .setAlpha(isColossal ? 0.92 : 0.78)
+          .setAlpha(isColossal ? 0.9 : 0.78)
           .setDepth(-24)
       );
-
-      if (isColossal && this.scene.textures.exists('stage1_jade_obelisk')) {
-        for (const ox of [340, 960, 1520]) {
-          this.track(
-            this.scene.add
-              .image(ox, this.groundY - 220 - (ox % 3) * 32, 'stage1_jade_obelisk')
-              .setScrollFactor(0.24)
-              .setScale(1.15)
-              .setAlpha(0.76)
-              .setDepth(-22)
-          );
-        }
-      }
     }
 
     const cloudCol =
@@ -426,14 +431,14 @@ export class Stage1MengzhouMap {
             ? 0x94a3b8
             : 0xe2f7f5;
     const cloudAlpha =
-      this.biome === 'crimson_den' || this.biome === 'boss_tianluo' ? 0.07 : 0.1;
+      this.biome === 'crimson_den' || this.biome === 'boss_tianluo' ? 0.05 : 0.09;
 
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 5; i++) {
       const wSpan = 260 + (i % 3) * 90;
       const g = this.track(this.scene.add.graphics().setScrollFactor(0.22).setDepth(-21));
       g.fillStyle(cloudCol, cloudAlpha);
-      g.fillEllipse(0, 0, wSpan, 42);
-      const bx = i * 310;
+      g.fillEllipse(0, 0, wSpan, 40);
+      const bx = i * 360;
       const by = this.groundY - 295 + (i % 3) * 52;
       g.setPosition(bx, by);
       this.clouds.push({
@@ -457,45 +462,63 @@ export class Stage1MengzhouMap {
       const horizonBottomY = isTallShaft
         ? this.groundY + 48
         : this.biome === 'aha_vault'
-          ? this.groundY - 12
+          ? this.groundY - 8
           : this.groundY + 34;
-      const baseScale = isTallShaft ? 1.06 : 0.95;
-      const specs = [
-        { x: 280, y: horizonBottomY, scaleX: baseScale, scaleY: baseScale, flip: false, depth: -18.2 },
-        { x: 1120, y: horizonBottomY + 6, scaleX: baseScale * 1.02, scaleY: baseScale * 0.98, flip: true, depth: -18.0 },
-        { x: 1960, y: horizonBottomY + 2, scaleX: baseScale, scaleY: baseScale, flip: false, depth: -18.2 },
-      ];
-      for (const sp of specs) {
+
+      if (this.preset.midIsSinglePanorama) {
+        // Single 2240px continuous mirror-blended panorama Image:
+        // spans [-356, +1996] in scrollFactor(0.26) space — ZERO overlapping edges = ZERO vertical cuts!
+        const panoScale = isTallShaft ? 1.05 : 1.0;
         this.track(
           this.scene.add
-            .image(sp.x, sp.y, midKey)
+            .image(820, horizonBottomY, midKey)
             .setOrigin(0.5, 1)
-            .setScale(sp.scaleX, sp.scaleY)
-            .setFlipX(sp.flip)
+            .setScale(panoScale)
             .setScrollFactor(0.26)
-            .setDepth(sp.depth)
+            .setDepth(-18.1)
         );
+      } else {
+        const specs = [
+          { x: 260, y: horizonBottomY, scaleX: 0.94, scaleY: 0.94, flip: false, depth: -18.2 },
+          { x: 1060, y: horizonBottomY + 8, scaleX: 0.96, scaleY: 0.92, flip: true, depth: -18.0 },
+          { x: 1860, y: horizonBottomY + 2, scaleX: 0.94, scaleY: 0.94, flip: false, depth: -18.2 },
+        ];
+        for (const sp of specs) {
+          this.track(
+            this.scene.add
+              .image(sp.x, sp.y, midKey)
+              .setOrigin(0.5, 1)
+              .setScale(sp.scaleX, sp.scaleY)
+              .setFlipX(sp.flip)
+              .setScrollFactor(0.26)
+              .setDepth(sp.depth)
+          );
+        }
       }
     }
 
-    const mistKey = `stage1_horizon_mist_${this.biome}_v3`;
+    // Use a regular CLAMP_TO_EDGE Image (NOT TileSprite!) with 6px transparent top pad
+    // so WebGL GL_REPEAT NEVER bleeds bottom opaque mist pixels onto the mid-screen y=336 top edge!
+    const mistKey = `stage1_horizon_mist_${this.biome}_v4`;
     if (!this.scene.textures.exists(mistKey)) {
-      const mTex = this.scene.textures.createCanvas(mistKey, 64, 240);
+      const mTex = this.scene.textures.createCanvas(mistKey, 32, 248);
       if (mTex) {
         const mCtx = mTex.getContext();
-        const grad = mCtx.createLinearGradient(0, 0, 0, 240);
+        mCtx.clearRect(0, 0, 32, 248);
+        const grad = mCtx.createLinearGradient(0, 8, 0, 244);
         grad.addColorStop(0, this.preset.mistRgbaTop);
-        grad.addColorStop(0.45, this.preset.mistRgbaMid);
+        grad.addColorStop(0.48, this.preset.mistRgbaMid);
         grad.addColorStop(1, this.preset.mistRgbaBot);
         mCtx.fillStyle = grad;
-        mCtx.fillRect(0, 0, 64, 240);
+        mCtx.fillRect(0, 8, 32, 240);
         mTex.refresh();
       }
     }
     if (this.scene.textures.exists(mistKey)) {
       this.track(
         this.scene.add
-          .tileSprite(this.worldWidth / 2, this.groundY - 74, this.worldWidth + 1200, 240, mistKey)
+          .image(this.worldWidth * 0.5, this.groundY - 72, mistKey)
+          .setDisplaySize(this.worldWidth + 1800, 248)
           .setScrollFactor(0.3)
           .setDepth(-16.8)
       );
@@ -535,7 +558,6 @@ export class Stage1MengzhouMap {
   }
 
   private buildTerraceAndMedallions(): void {
-    const padW = this.worldWidth + 160;
     const floorKey = this.scene.textures.exists(this.preset.floorKey)
       ? this.preset.floorKey
       : this.scene.textures.exists('stage1_terrace_floor')
@@ -543,17 +565,21 @@ export class Stage1MengzhouMap {
         : '';
 
     if (floorKey) {
+      // Render seamless 1024px Image segments side-by-side (CLAMP_TO_EDGE, 1 batched WebGL draw call)
+      // so vertical GL_REPEAT NEVER creates a horizontal white seam line along the top balustrade/slab edge!
       const yOffset = floorKey === 'stage1_floor_obsidian_astral' ? -18 : -122;
-      this.track(
-        this.scene.add
-          .tileSprite(-80, this.groundY + yOffset, padW, 300, floorKey)
-          .setOrigin(0, 0)
-          .setDepth(-6)
-      );
+      for (let fx = -240; fx < this.worldWidth + 240; fx += 1024) {
+        this.track(
+          this.scene.add
+            .image(fx, this.groundY + yOffset, floorKey)
+            .setOrigin(0, 0)
+            .setDepth(-6)
+        );
+      }
     } else {
       this.track(
         this.scene.add
-          .rectangle(this.worldWidth / 2, this.groundY + 75, padW, 150, 0x112432, 1)
+          .rectangle(this.worldWidth / 2, this.groundY + 75, this.worldWidth + 320, 150, 0x112432, 1)
           .setStrokeStyle(2, 0x2dd4bf, 0.5)
           .setDepth(-6)
       );
@@ -569,7 +595,7 @@ export class Stage1MengzhouMap {
             this.scene.add
               .image(cx, this.groundY + 14, 'stage1_bagua_medallion')
               .setDisplaySize(296, 132)
-              .setAlpha(this.biome === 'boss_tianluo' ? 0.94 : 0.84)
+              .setAlpha(0.84)
               .setDepth(-5)
           );
         }
@@ -608,7 +634,7 @@ export class Stage1MengzhouMap {
     pillarXs.forEach((px, idx) => {
       const baseRing = this.track(
         this.scene.add
-          .graphics({ x: px, y: this.groundY + 6 })
+          .graphics({ x: px, y: this.groundY + 5 })
           .setDepth(-4)
           .setBlendMode(Phaser.BlendModes.ADD)
       );
@@ -823,7 +849,8 @@ export class Stage1MengzhouMap {
     playerBody: Phaser.Physics.Arcade.Body,
     onFloor: boolean,
     heroThemeColor = 0x38f2d1,
-    auraBoost = false
+    auraBoost = false,
+    isDashing = false
   ): void {
     const dt = delta / 1000;
     const cam = this.scene.cameras.main;
@@ -863,16 +890,25 @@ export class Stage1MengzhouMap {
 
     for (const p of this.pillars) {
       p.boostFlashTimer = Math.max(0, p.boostFlashTimer - delta);
-      const dx = Math.abs(playerX - p.x);
-      const withinX = dx <= 54;
-      const inColumn = playerBottomY <= this.groundY + 12 && playerBottomY >= this.groundY - 460;
-      const airborneOrAscending = !onFloor || playerBody.velocity.y < -40;
-      const ready = now - p.lastBoostMs >= 1200;
 
-      if (withinX && inColumn && airborneOrAscending && ready) {
+      if (!this.updraftsActive) {
+        if (shouldRedrawPillars) {
+          this.redrawDormantUpdraftRing(p, now);
+        }
+        continue;
+      }
+
+      const dx = Math.abs(playerX - p.x);
+      const withinX = dx <= 42;
+      const inColumn = playerBottomY <= this.groundY + 8 && playerBottomY >= this.groundY - 460;
+      // Only trigger boost on an intentional upward jump (never during horizontal dash or falling!)
+      const intentionalJumpAscending = !isDashing && !onFloor && playerBody.velocity.y < -85;
+      const ready = now - p.lastBoostMs >= 1300;
+
+      if (withinX && inColumn && intentionalJumpAscending && ready) {
         p.lastBoostMs = now;
         p.boostFlashTimer = 340;
-        playerBody.setVelocityY(-690);
+        playerBody.setVelocityY(-685);
         this.spawnUpdraftBurst(p.x, playerBottomY);
         this.redrawUpdraftPillar(p, now, false);
         continue;
@@ -934,50 +970,42 @@ export class Stage1MengzhouMap {
     }
   }
 
+  private redrawDormantUpdraftRing(p: UpdraftPillar, now: number): void {
+    const pulse = 0.65 + 0.35 * Math.sin(now * 0.0025 + p.phase);
+    p.columnGfx.clear();
+    p.baseRing.clear();
+    p.baseRing.lineStyle(1.5, 0x5eead4, 0.16 * pulse);
+    p.baseRing.strokeEllipse(0, 0, 82, 22);
+  }
+
   private redrawUpdraftPillar(p: UpdraftPillar, now: number, ready: boolean): void {
     const flashRatio = p.boostFlashTimer / 340;
     const pulse = 0.78 + Math.sin(now * 0.004 + p.phase) * 0.22;
-    const baseAlpha = ready ? 0.56 + flashRatio * 0.36 : 0.24;
+    const baseAlpha = ready ? 0.46 + flashRatio * 0.34 : 0.2;
 
     p.baseRing.clear();
-    const outerR = 58 + flashRatio * 14;
-    p.baseRing.fillStyle(0x2dd4bf, ready ? 0.14 + flashRatio * 0.14 : 0.06);
-    p.baseRing.fillEllipse(0, 0, outerR * 1.95, outerR * 0.54);
-    p.baseRing.lineStyle(2.8, 0x5eead4, baseAlpha);
-    p.baseRing.strokeEllipse(0, 0, outerR * 2, outerR * 0.56);
-    p.baseRing.lineStyle(2, 0xfef08a, baseAlpha * 0.88);
-    p.baseRing.strokeEllipse(0, 0, 36 * 2, 36 * 0.56);
-    p.baseRing.lineStyle(1.4, 0x99f6e4, baseAlpha * 0.72);
-    p.baseRing.strokeEllipse(0, 0, 72 * 2, 72 * 0.56);
+    const outerR = 52 + flashRatio * 12;
+    p.baseRing.fillStyle(0x2dd4bf, ready ? 0.1 + flashRatio * 0.12 : 0.04);
+    p.baseRing.fillEllipse(0, 0, outerR * 1.9, outerR * 0.48);
+    p.baseRing.lineStyle(2.2, 0x5eead4, baseAlpha);
+    p.baseRing.strokeEllipse(0, 0, outerR * 1.95, outerR * 0.5);
+    p.baseRing.lineStyle(1.6, 0xfef08a, baseAlpha * 0.8);
+    p.baseRing.strokeEllipse(0, 0, 64, 18);
 
+    // Clean flowing wind ribbons only (removed the boxy solid vertical column rectangles!)
     p.columnGfx.clear();
-    const colAlpha = (ready ? 0.42 : 0.18) * pulse + flashRatio * 0.45;
-    p.columnGfx.fillStyle(0x2dd4bf, colAlpha * 0.16);
-    p.columnGfx.fillRect(-34, -245, 68, 245);
-    p.columnGfx.fillStyle(0x5eead4, colAlpha * 0.2);
-    p.columnGfx.fillRect(-20, -255, 40, 255);
-    p.columnGfx.fillStyle(0xccfbf1, colAlpha * 0.22);
-    p.columnGfx.fillRect(-8, -260, 16, 260);
+    const colAlpha = (ready ? 0.38 : 0.16) * pulse + flashRatio * 0.42;
 
-    for (let i = 0; i < 6; i++) {
-      const t = (now * 0.0013 + i / 6 + p.phase * 0.1) % 1;
-      const ry = -t * 245;
-      const rx = Math.sin(t * Math.PI * 3.4 + i * 1.15 + p.phase) * 30;
-      const rxTop = Math.sin((t + 0.12) * Math.PI * 3.4 + i * 1.15 + p.phase) * 24;
-      const segLen = 34 + Math.sin(t * Math.PI) * 32;
+    for (let i = 0; i < 5; i++) {
+      const t = (now * 0.0012 + i / 5 + p.phase * 0.1) % 1;
+      const ry = -t * 235;
+      const rx = Math.sin(t * Math.PI * 3.2 + i * 1.25 + p.phase) * 26;
+      const rxTop = Math.sin((t + 0.11) * Math.PI * 3.2 + i * 1.25 + p.phase) * 20;
+      const segLen = 30 + Math.sin(t * Math.PI) * 28;
       const fade = Math.sin(t * Math.PI);
-      const col = i === 0 || i === 3 ? 0xfef08a : i % 2 === 0 ? 0x99f6e4 : 0x2dd4bf;
-      p.columnGfx.lineStyle(i % 2 === 0 ? 2.8 : 2.0, col, Math.min(0.95, colAlpha * 1.35 * fade));
+      const col = i === 0 ? 0xfef08a : i % 2 === 0 ? 0x99f6e4 : 0x2dd4bf;
+      p.columnGfx.lineStyle(i % 2 === 0 ? 2.4 : 1.8, col, Math.min(0.88, colAlpha * 1.25 * fade));
       p.columnGfx.lineBetween(rx, ry, rxTop, ry - segLen);
-    }
-
-    for (let r = 0; r < 2; r++) {
-      const ringT = (now * 0.0016 + r * 0.5 + p.phase * 0.2) % 1;
-      const ringY = -ringT * 225;
-      const ringRadius = 46 - ringT * 14;
-      const ringFade = Math.sin(ringT * Math.PI) * colAlpha * 1.35;
-      p.columnGfx.lineStyle(2.4, r === 0 ? 0x99f6e4 : 0x5eead4, Math.min(0.92, ringFade));
-      p.columnGfx.strokeEllipse(0, ringY, ringRadius * 2, ringRadius * 0.56);
     }
   }
 
@@ -986,16 +1014,16 @@ export class Stage1MengzhouMap {
       .graphics({ x, y })
       .setDepth(16)
       .setBlendMode(Phaser.BlendModes.ADD);
-    burst.lineStyle(3, 0x5eead4, 0.95);
-    burst.strokeEllipse(0, 0, 84, 24);
-    burst.lineStyle(2, 0xfef08a, 0.9);
-    burst.strokeEllipse(0, 0, 56, 16);
+    burst.lineStyle(2.8, 0x5eead4, 0.92);
+    burst.strokeEllipse(0, 0, 82, 22);
+    burst.lineStyle(1.8, 0xfef08a, 0.88);
+    burst.strokeEllipse(0, 0, 54, 15);
 
     this.scene.tweens.add({
       targets: burst,
-      y: y - 76,
-      scaleX: 1.55,
-      scaleY: 1.35,
+      y: y - 74,
+      scaleX: 1.5,
+      scaleY: 1.3,
       alpha: 0,
       duration: 320,
       ease: 'Cubic.easeOut',

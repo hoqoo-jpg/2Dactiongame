@@ -216,7 +216,7 @@ export const STAGE1_MENGZHOU_ROOMS: readonly RoomNodeSpec[] = [
       { x: 540, heightAboveGround: 375, width: 240 },
       { x: 960, heightAboveGround: 495, width: 320 },
     ],
-    jadeStoneXs: [],
+    jadeStoneXs: [820],
     waves: [],
     exits: [
       {

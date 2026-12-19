@@ -871,6 +871,11 @@ export class BattleScene extends Phaser.Scene {
 
   private onJadeStoneShattered(x: number, y: number): void {
     this.soundMgr.playBreak();
+    const awakenedPlatforms = this.stageProps?.activateFloatingPlatforms() ?? false;
+    this.stageMap?.setUpdraftsActive(true);
+    if (awakenedPlatforms || this.currentRoom.updraftXs.length > 0) {
+      this.game.events.emit('hud:banner', '✦ 共鳴陣石擊破 · 浮空機關台與巡霄氣流已啟動！');
+    }
     this.cameras.main.shake(160, 0.007);
     this.impactVfx.playEnemyDefeatBurst(x, y, 0x38f2d1, false);
     this.impactVfx.playHollowShockwave(x, y, 0x38f2d1, 2.6, {
@@ -1180,7 +1185,8 @@ export class BattleScene extends Phaser.Scene {
       this.playerBody,
       onFloor,
       heroThemeNum,
-      auraBoost
+      auraBoost,
+      this.isDashing
     );
     this.emitHudSnapshot();
   }
@@ -2869,7 +2875,17 @@ export class BattleScene extends Phaser.Scene {
     this.cameras.main.setBounds(0, -topExtra, room.width, 740 + topExtra);
     this.waveManager.setWorldWidth(room.width);
 
-    this.stageMap = new Stage1MengzhouMap(this, this.GROUND_Y, room.width, room.updraftXs, resolveRoomBiomeTheme(room.id));
+    const requireStoneActivation =
+      room.jadeStoneXs.length > 0 && (room.platforms.length > 0 || room.updraftXs.length > 0);
+
+    this.stageMap = new Stage1MengzhouMap(
+      this,
+      this.GROUND_Y,
+      room.width,
+      room.updraftXs,
+      resolveRoomBiomeTheme(room.id),
+      !requireStoneActivation
+    );
     const isDusk = room.skyMood === 'dusk';
     this.stageMap.setDuskMode(isDusk, 0);
     this.battlePostFx?.setDuskMood(isDusk);
@@ -2879,7 +2895,8 @@ export class BattleScene extends Phaser.Scene {
       this.GROUND_Y,
       { onJadeStoneShattered: (x, y) => this.onJadeStoneShattered(x, y) },
       room.platforms,
-      room.jadeStoneXs
+      room.jadeStoneXs,
+      requireStoneActivation
     );
     this.platformCollider = this.physics.add.collider(
       this.playerCollider,

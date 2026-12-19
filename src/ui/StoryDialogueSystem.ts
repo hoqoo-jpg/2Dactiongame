@@ -172,12 +172,12 @@ export class StoryDialogueSystem {
         this.lineIdx >= this.activeLines.length - 1 ? '點擊開戰 ⚔' : `點擊繼續 (${this.lineIdx + 1}/${this.activeLines.length}) ▾`
       );
 
-      // Show high-res card or bust portrait on active side
-      const cardKey = line.speakerId !== 'director' ? `card_${line.speakerId}` : '';
+      // Prefer transparent RGBA stand/bust portraits over opaque rectangular JPG cards
+      const standKey = line.speakerId !== 'director' ? `stand_${line.speakerId}` : '';
       const bustKey = line.speakerId !== 'director' ? `portrait_${line.speakerId}` : '';
       const chosenKey =
-        cardKey && this.scene.textures.exists(cardKey)
-          ? cardKey
+        standKey && this.scene.textures.exists(standKey)
+          ? standKey
           : bustKey && this.scene.textures.exists(bustKey)
             ? bustKey
             : '';
@@ -185,10 +185,10 @@ export class StoryDialogueSystem {
       if (chosenKey) {
         const activeImg = isLeft ? leftPortrait : rightPortrait;
         const idleImg = isLeft ? rightPortrait : leftPortrait;
-        const isCard = chosenKey.startsWith('card_');
+        const isStand = chosenKey.startsWith('stand_');
         activeImg
           .setTexture(chosenKey)
-          .setDisplaySize(isCard ? 124 : 132, isCard ? 208 : 132)
+          .setDisplaySize(isStand ? 136 : 132, isStand ? 176 : 132)
           .setAlpha(1)
           .setTint(0xffffff)
           .setVisible(true);
