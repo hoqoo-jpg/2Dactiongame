@@ -107,6 +107,7 @@ export class BattleScene extends Phaser.Scene {
   private platformCollider: Phaser.Physics.Arcade.Collider | null = null;
   private roomProps: MuramasaRoomProps | null = null;
   private currentRoom!: RoomNodeSpec;
+  private readonly runClearedRooms = new Set<string>();
   private roomAmbushPending = false;
   private roomAmbushLocked = false;
   private roomTransitioning = false;
@@ -217,6 +218,7 @@ export class BattleScene extends Phaser.Scene {
     };
     this.partyShieldHp = 0;
     this.partyShieldUntil = 0;
+    this.runClearedRooms.clear();
     this.currentRoom = getRoomSpec('r01_bridge');
     this.roomAmbushPending = false;
     this.roomAmbushLocked = false;
@@ -1155,7 +1157,7 @@ export class BattleScene extends Phaser.Scene {
       (rx, ry, col) => this.spawnRingVfx(rx, ry, col)
     );
     if (this.roomAmbushPending && !this.roomTransitioning) {
-      const triggerLine = this.currentRoom.kind === 'boss' ? 240 : Math.min(460, this.currentRoom.width * 0.24);
+      const triggerLine = this.currentRoom.id === 'r01_bridge' ? 480 : this.currentRoom.kind === 'boss' ? 240 : Math.min(440, this.currentRoom.width * 0.23);
       if (this.playerX >= triggerLine && this.playerX <= this.currentRoom.width - 200) {
         this.roomAmbushPending = false;
         this.roomAmbushLocked = true;
@@ -1994,6 +1996,7 @@ export class BattleScene extends Phaser.Scene {
         break;
       }
       case 'resetExploration':
+        this.runClearedRooms.clear();
         gameState.resetStage1Exploration();
         this.transitionToMuramasaRoom('r01_bridge', 220, 0, 1);
         break;
@@ -2890,13 +2893,24 @@ export class BattleScene extends Phaser.Scene {
     this.stageMap.setDuskMode(isDusk, 0);
     this.battlePostFx?.setDuskMood(isDusk);
 
+    const resolvedPlatforms = room.platforms.map((plat) => {
+      const supportsElevatedDoor = room.exits.some(
+        (ex) =>
+          (ex.heightAboveGround ?? 0) > 20 &&
+          Math.abs(ex.x - plat.x) <= plat.width * 0.65 &&
+          Math.abs((ex.heightAboveGround ?? 0) - plat.heightAboveGround) <= 48
+      );
+      return supportsElevatedDoor ? { ...plat, alwaysActive: true } : plat;
+    });
+
     this.stageProps = new Stage1Interactables(
       this,
       this.GROUND_Y,
       { onJadeStoneShattered: (x, y) => this.onJadeStoneShattered(x, y) },
-      room.platforms,
+      resolvedPlatforms,
       room.jadeStoneXs,
-      requireStoneActivation
+      requireStoneActivation,
+      room.updraftXs.length > 0
     );
     this.platformCollider = this.physics.add.collider(
       this.playerCollider,
@@ -2932,7 +2946,7 @@ export class BattleScene extends Phaser.Scene {
     this.cameras.main.startFollow(this.playerCollider, true, 0.14, 0.14);
     this.cameras.main.centerOn(clampedX, spawnY);
 
-    const alreadyCleared = gameState.clearedRooms.has(room.id);
+    const alreadyCleared = this.runClearedRooms.has(room.id);
     let wavesToLoad = room.waves;
 
     if (room.kind === 'boss' && gameState.stage1BRouteCleared && room.waves.length > 0) {
@@ -3008,6 +3022,7 @@ export class BattleScene extends Phaser.Scene {
     this.wavesClearedCount += 1;
 
     const room = this.currentRoom;
+    this.runClearedRooms.add(room.id);
     if (room.kind === 'boss') {
       gameState.markRoomCleared(room.id, room.firstClearBonus ?? 0);
       this.finishBattleAndShowResult(true);
@@ -3149,7 +3164,7 @@ export class BattleScene extends Phaser.Scene {
         col: r.mapCol,
         row: r.mapRow,
         visited: gameState.visitedRooms.has(r.id),
-        cleared: gameState.clearedRooms.has(r.id),
+        cleared: this.runClearedRooms.has(r.id),
         current: this.currentRoom.id === r.id,
         lockedBarrier,
       };

@@ -701,7 +701,7 @@ export function createObsidianNineSlicePanel(
 
   if (scene.textures.exists('ui_panel_obsidian_9slice')) {
     const ns = scene.add
-      .nineslice(0, 0, 'ui_panel_obsidian_9slice', undefined, w + 18, h + 16, 136, 136, 46, 46)
+      .nineslice(0, 0, 'ui_panel_obsidian_9slice', undefined, w + 18, h + 16, 178, 178, 46, 46)
       .setAlpha(alpha);
     if (opts.tint !== undefined) {
       ns.setTint(opts.tint);

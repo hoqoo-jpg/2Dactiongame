@@ -9,6 +9,8 @@ export interface RoomPlatformSpec {
   x: number;
   heightAboveGround: number;
   width: number;
+  /** Keep solid & physically enabled at all times (e.g., platform supporting an elevated portal) */
+  alwaysActive?: boolean;
 }
 
 export interface RoomExitSpec {
@@ -48,7 +50,7 @@ export interface RoomNodeSpec {
   subtitle: string;
   kind: RoomKind;
   width: number;
-  /** Extra vertical camera headroom above standard 720px ceiling (e.g. 460 for vertical shaft R03) */
+  /** Extra vertical camera headroom above standard 720px ceiling (e.g. 420 for vertical shaft R03) */
   extraTopHeight?: number;
   skyMood: 'dawn' | 'dusk';
   /** 2D Mini-map grid coordinates (col 0..5, row 0..2) */
@@ -62,7 +64,7 @@ export interface RoomNodeSpec {
   waves: WaveDefinition[];
   /** Reward currency on first room clear */
   firstClearBonus?: number;
-  /** Exclusive relic awarded upon clearing Trial Den (`R05_DEN`)! */
+  /** Exclusive relic awarded upon clearing Trial Den / Secret Vault / Defense Courtyard */
   relicRewardId?: string;
   exits: RoomExitSpec[];
 }
@@ -98,8 +100,8 @@ export const STAGE1_MENGZHOU_ROOMS: readonly RoomNodeSpec[] = [
     id: 'r01_bridge',
     code: 'R01',
     name: '雲海棧橋',
-    subtitle: '夢州外廓・風景導入區（斬破右側素白氣障推進）',
-    kind: 'scenic',
+    subtitle: '夢州外廓・竹林前哨戰（肅清斥候並斬破右側素白氣障推進）',
+    kind: 'ambush',
     width: 1680,
     skyMood: 'dawn',
     mapCol: 0,
@@ -107,15 +109,29 @@ export const STAGE1_MENGZHOU_ROOMS: readonly RoomNodeSpec[] = [
     updraftXs: [],
     platforms: [{ x: 840, heightAboveGround: 135, width: 240 }],
     jadeStoneXs: [1120],
+    firstClearBonus: 80,
     loreTablet: {
       x: 640,
       title: '玄方劍碑・殘響',
       lines: [
         '「星軌裂隙貫穿夢州雲海，天工機傀盡染異界弦音。」',
-        '提示：重擊或戰技可擊破前方【素白氣障】；右上小地圖可隨時查看箱庭探索進度。',
+        '提示：擊碎青玉共鳴石可啟動浮空雲台；重擊或戰技可擊破右側【素白氣障】。',
       ],
     },
-    waves: [],
+    waves: [
+      {
+        id: 1,
+        waveLabel: '1/1',
+        title: '雲海前哨 · 失控斥候',
+        subtitle: '外廓斥候機傀攔路！肅清前哨後斬破右側素白氣障',
+        tip: '抓準劍傀金光閃爍瞬間攻擊可觸發「彈刀破韌」，擊碎右側陣石可啟動浮空台',
+        spawns: [
+          { archetype: 'swarm', offsetX: -220 },
+          { archetype: 'swarm', offsetX: 200 },
+          { archetype: 'duelist', offsetX: 320 },
+        ],
+      },
+    ],
     exits: [
       {
         id: 'r01_to_r02',
@@ -153,7 +169,7 @@ export const STAGE1_MENGZHOU_ROOMS: readonly RoomNodeSpec[] = [
         waveLabel: '1/2',
         title: '遭遇結界 · 解形煞包夾',
         subtitle: '左右出口已封鎖！全滅敵群以瓦解玄方結界',
-        tip: '擊碎中央青玉陣石可引發爆波並補充全隊 20% 共鳴能量',
+        tip: '擊碎中央青玉共鳴石可引發爆波並喚醒浮空雲台與上升氣流',
         spawns: [
           { archetype: 'swarm', offsetX: -320 },
           { archetype: 'swarm', offsetX: -190 },
@@ -166,7 +182,7 @@ export const STAGE1_MENGZHOU_ROOMS: readonly RoomNodeSpec[] = [
         waveLabel: '2/2',
         title: '遭遇結界 · 巡宵立體陣',
         subtitle: '高空巡宵槍衛進場支援！',
-        tip: '踏入中央上升氣流柱或使用對空招式擊落巡宵槍衛',
+        tip: '利用浮空雲台或對空招式擊落巡宵槍衛',
         spawns: [
           { archetype: 'aerial', offsetX: -180, hoverAltitude: 215 },
           { archetype: 'aerial', offsetX: 200, hoverAltitude: 235 },
@@ -201,7 +217,7 @@ export const STAGE1_MENGZHOU_ROOMS: readonly RoomNodeSpec[] = [
     id: 'r03_shaft',
     code: 'R03',
     name: '巡霄豎井',
-    subtitle: '立體氣流樞紐・上方藏有【猩紅命弦封印（魔窟入口）】',
+    subtitle: '立體風塔守衛戰・擊碎陣石喚醒上升氣流直達上方【魔窟封印】',
     kind: 'vertical',
     width: 1640,
     extraTopHeight: 420,
@@ -214,10 +230,24 @@ export const STAGE1_MENGZHOU_ROOMS: readonly RoomNodeSpec[] = [
       { x: 820, heightAboveGround: 245, width: 250 },
       { x: 1280, heightAboveGround: 155, width: 220 },
       { x: 540, heightAboveGround: 375, width: 240 },
-      { x: 960, heightAboveGround: 495, width: 320 },
+      { x: 960, heightAboveGround: 495, width: 320, alwaysActive: true },
     ],
     jadeStoneXs: [820],
-    waves: [],
+    firstClearBonus: 110,
+    waves: [
+      {
+        id: 1,
+        waveLabel: '1/1',
+        title: '巡霄風塔 · 制空封鎖陣',
+        subtitle: '重盾機樞與巡宵空衛鎮守風塔底層！',
+        tip: '擊碎中央共鳴石即可喚醒全塔階梯浮空台與巡霄氣流柱，攀上頂層魔窟門',
+        spawns: [
+          { archetype: 'shield', offsetX: 210 },
+          { archetype: 'aerial', offsetX: -190, hoverAltitude: 205 },
+          { archetype: 'aerial', offsetX: 260, hoverAltitude: 230 },
+        ],
+      },
+    ],
     exits: [
       {
         id: 'r03_to_r02',
@@ -380,7 +410,7 @@ export const STAGE1_MENGZHOU_ROOMS: readonly RoomNodeSpec[] = [
     id: 'r06_corridor',
     code: 'R06',
     name: '鏡影長廊',
-    subtitle: '重盾玄壇遭遇戰・高台藏有【愚戲幻造塗鴉牆（火花暗室）】',
+    subtitle: '重盾玄壇遭遇戰・高台常駐承托【歡愉霓虹封條（火花暗室）】',
     kind: 'ambush',
     width: 2240,
     skyMood: 'dawn',
@@ -389,7 +419,7 @@ export const STAGE1_MENGZHOU_ROOMS: readonly RoomNodeSpec[] = [
     updraftXs: [760, 1520],
     platforms: [
       { x: 560, heightAboveGround: 150, width: 230 },
-      { x: 1140, heightAboveGround: 245, width: 280 },
+      { x: 1140, heightAboveGround: 245, width: 280, alwaysActive: true },
       { x: 1720, heightAboveGround: 150, width: 230 },
     ],
     jadeStoneXs: [920, 1420],
@@ -417,6 +447,7 @@ export const STAGE1_MENGZHOU_ROOMS: readonly RoomNodeSpec[] = [
           { archetype: 'duelist', offsetX: 250 },
           { archetype: 'aerial', offsetX: -180, hoverAltitude: 225 },
           { archetype: 'swarm', offsetX: -280 },
+          { archetype: 'swarm', offsetX: 330 },
         ],
       },
     ],
@@ -459,26 +490,42 @@ export const STAGE1_MENGZHOU_ROOMS: readonly RoomNodeSpec[] = [
     id: 'r06b_aha_vault',
     code: '暗室',
     name: '阿哈暗室・世界盡頭分店',
-    subtitle: '隱藏秘寶房・擊碎歡愉驚喜陣石領取【火花專屬遺物】！',
-    kind: 'scenic',
+    subtitle: '歡愉後台彩蛋戰・擊退驚喜派對機傀奪取【火花專屬遺物】！',
+    kind: 'ambush',
     width: 1480,
     skyMood: 'dusk',
     mapCol: 4,
     mapRow: 2,
     updraftXs: [],
     platforms: [{ x: 740, heightAboveGround: 130, width: 260 }],
-    jadeStoneXs: [740, 960],
+    jadeStoneXs: [960],
     relicRewardId: 'huohua_aha_lens',
     firstClearBonus: 220,
     loreTablet: {
       x: 520,
       title: '阿哈導演的場刊批註',
       lines: [
-        '「恭喜找到後台彩蛋房！把仙俠古城牆炸出一個霓虹洞，這很歡愉！」',
-        '已自動收錄秘寶：【愚戲黃金廣角鏡】（火花聚光光線炮傷害 +22%＆開局滿強化彈）！',
+        '「恭喜炸開後台彩蛋房！先收下這波驚喜派對熱場禮炮吧，這很歡愉！」',
+        '清場即授予秘寶：【愚戲黃金廣角鏡】（火花聚光光線炮傷害 +22%＆開局滿強化彈）！',
       ],
     },
-    waves: [],
+    waves: [
+      {
+        id: 1,
+        waveLabel: '彩蛋 1/1',
+        skyMood: 'dusk',
+        title: '世界盡頭分店 · 歡愉驚喜派對',
+        subtitle: '阿哈安排的後台慶典機傀登場！清場即奪火花專屬遺物',
+        tip: '切換火花施放煙火與聚光光束可瞬間橫掃整排派對機傀！',
+        spawns: [
+          { archetype: 'swarm', offsetX: -220 },
+          { archetype: 'swarm', offsetX: 180 },
+          { archetype: 'backline', offsetX: -320 },
+          { archetype: 'backline', offsetX: 310 },
+          { archetype: 'duelist', offsetX: 240 },
+        ],
+      },
+    ],
     exits: [
       {
         id: 'vault_to_r06',
@@ -497,7 +544,7 @@ export const STAGE1_MENGZHOU_ROOMS: readonly RoomNodeSpec[] = [
     id: 'r07_courtyard',
     code: 'R07',
     name: '匣林前庭',
-    subtitle: '決戰前哨・30 秒天工陣眼守護檢定（守住立得【清宵專屬遺物】）',
+    subtitle: '決戰前哨・24 秒天工陣眼守護檢定（守住立得【清宵專屬遺物】）',
     kind: 'ambush',
     width: 2100,
     skyMood: 'dusk',

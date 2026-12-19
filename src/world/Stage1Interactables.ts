@@ -1,24 +1,24 @@
 import Phaser from 'phaser';
 import { FONT_UI } from '../ui/fonts';
 
-interface PlatformSpec {
+export interface PlatformSpec {
   x: number;
   heightAboveGround: number;
   width: number;
+  alwaysActive?: boolean;
 }
 
 interface PlatformEntry {
   visual: Phaser.GameObjects.Image | Phaser.GameObjects.Graphics;
   bodyRect: Phaser.GameObjects.Rectangle;
   baseY: number;
+  active: boolean;
 }
 
 interface JadeStone {
   x: number;
   hits: number;
   broken: boolean;
-  respawnsLeft: number;
-  respawnInMs: number;
   flashMs: number;
   sprite: Phaser.GameObjects.Image | null;
   crackGfx: Phaser.GameObjects.Graphics;
@@ -58,7 +58,8 @@ export class Stage1Interactables {
     callbacks: Stage1InteractableCallbacks,
     customPlatforms?: readonly PlatformSpec[],
     customStoneXs?: readonly number[],
-    startDormant = false
+    startDormant = false,
+    hasDormantUpdrafts = false
   ) {
     this.scene = scene;
     this.groundY = groundY;
@@ -72,8 +73,12 @@ export class Stage1Interactables {
     for (const spec of plats) {
       this.buildPlatform(spec);
     }
+
+    const anyDormantPlat = this.platformEntries.some((p) => !p.active);
+    const shouldShowMechanismTag = !this.floatingActive && (anyDormantPlat || hasDormantUpdrafts);
+
     stones.forEach((x, idx) => {
-      this.buildStone(x, !this.floatingActive && idx === 0 && plats.length > 0);
+      this.buildStone(x, shouldShowMechanismTag && idx === 0);
     });
   }
 
@@ -82,7 +87,8 @@ export class Stage1Interactables {
   }
 
   /**
-   * Awakens all dormant floating platforms in the room when a Jade Resonance Crystal is shattered!
+   * Awakens all dormant stepping-stone platforms when a Jade Resonance Crystal is shattered.
+   * Platforms marked `alwaysActive` (such as platforms underneath mid-air portals) remain rock-steady.
    */
   public activateFloatingPlatforms(): boolean {
     if (this.floatingActive) return false;
@@ -92,7 +98,12 @@ export class Stage1Interactables {
       tag.setVisible(false);
     }
 
+    let awakenedCount = 0;
     for (const entry of this.platformEntries) {
+      if (entry.active) continue;
+      entry.active = true;
+      awakenedCount += 1;
+
       const sb = entry.bodyRect.body as Phaser.Physics.Arcade.StaticBody | null;
       if (sb) {
         sb.enable = true;
@@ -113,12 +124,13 @@ export class Stage1Interactables {
         entry.visual.setAlpha(1);
       }
     }
-    return this.platformEntries.length > 0;
+    return awakenedCount > 0;
   }
 
   private buildPlatform(spec: PlatformSpec): void {
     const topY = this.groundY - spec.heightAboveGround;
     const w = spec.width;
+    const isActiveNow = this.floatingActive || Boolean(spec.alwaysActive);
     let visual: Phaser.GameObjects.Image | Phaser.GameObjects.Graphics;
     const baseY = topY - 4;
 
@@ -126,8 +138,8 @@ export class Stage1Interactables {
       visual = this.scene.add
         .image(spec.x, baseY, 'stage1_floating_platform')
         .setOrigin(0.5, 0)
-        .setDisplaySize(w + 22, 52)
-        .setAlpha(this.floatingActive ? 1 : 0.16)
+        .setDisplaySize(w + 26, 54)
+        .setAlpha(isActiveNow ? 1 : 0.18)
         .setDepth(4);
     } else {
       const half = w / 2;
@@ -136,7 +148,7 @@ export class Stage1Interactables {
       g.fillRoundedRect(spec.x - half, topY, w, 22, 5);
       g.lineStyle(2, 0xc9a35a, 0.95);
       g.strokeRoundedRect(spec.x - half, topY, w, 22, 5);
-      g.setAlpha(this.floatingActive ? 1 : 0.16);
+      g.setAlpha(isActiveNow ? 1 : 0.18);
       visual = g;
     }
     this.visuals.push(visual);
@@ -147,29 +159,30 @@ export class Stage1Interactables {
     sb.checkCollision.down = false;
     sb.checkCollision.left = false;
     sb.checkCollision.right = false;
-    sb.enable = this.floatingActive;
+    sb.enable = isActiveNow;
     this.platforms.add(body);
     this.visuals.push(body);
 
-    this.platformEntries.push({ visual, bodyRect: body, baseY });
+    this.platformEntries.push({ visual, bodyRect: body, baseY, active: isActiveNow });
   }
 
   private buildStone(x: number, showTriggerHint: boolean): void {
     const shadow = this.scene.add
-      .ellipse(x, this.groundY + 1, 74, 14, 0x020617, 0.42)
+      .ellipse(x, this.groundY + 2, 68, 14, 0x020617, 0.44)
       .setDepth(1);
 
+    // Genuine painted 136x254 emerald-cyan bronze ring crystal obelisk -> crisp 66x124 in-game scale
     const sprite = this.scene.textures.exists('stage1_jade_obelisk')
       ? this.scene.add
-          .image(x, this.groundY + 4, 'stage1_jade_obelisk')
+          .image(x, this.groundY + 5, 'stage1_jade_obelisk')
           .setOrigin(0.5, 1)
-          .setDisplaySize(78, 106)
+          .setDisplaySize(66, 124)
           .setDepth(5)
       : null;
 
     if (showTriggerHint) {
       const tag = this.scene.add
-        .text(x, this.groundY - 118, '✦ 擊破啟動浮空陣', {
+        .text(x, this.groundY - 134, '✦ 擊破啟動浮空陣', {
           fontFamily: FONT_UI,
           fontSize: '11.5px',
           fontStyle: 'bold',
@@ -188,8 +201,6 @@ export class Stage1Interactables {
       x,
       hits: this.STONE_HITS,
       broken: false,
-      respawnsLeft: 1,
-      respawnInMs: 0,
       flashMs: 0,
       sprite,
       crackGfx,
@@ -205,12 +216,9 @@ export class Stage1Interactables {
     const g = stone.crackGfx;
     g.clear();
     if (stone.broken) {
+      // Permanently shattered: clean floor, no auto-respawn, no grey geometric triangles!
       stone.sprite?.setVisible(false);
-      g.fillStyle(0x2a3f44, 0.86);
-      g.fillTriangle(-18, 0, -5, -13, 4, 0);
-      g.fillTriangle(2, 0, 11, -10, 20, 0);
-      g.lineStyle(1.2, 0xc9a35a, 0.72);
-      g.lineBetween(-20, -1, 20, -1);
+      stone.shadow.setVisible(false);
       return;
     }
 
@@ -220,36 +228,33 @@ export class Stage1Interactables {
     const crack = this.STONE_HITS - stone.hits;
 
     if (stone.sprite) {
-      stone.sprite.setVisible(true).setY(this.groundY + 4 + bob * 0.35);
+      stone.sprite.setVisible(true).setY(this.groundY + 5 + bob * 0.35);
       if (flash) {
         stone.sprite.setTintFill(0xffffff);
       } else {
         stone.sprite.clearTint();
       }
-    } else {
-      g.fillStyle(flash ? 0xffffff : 0x2aa999, 1);
-      g.fillTriangle(-20, -12, 0, -86 + bob, 20, -12);
     }
 
     if (crack >= 1) {
       g.lineStyle(1.8, 0x06151c, 0.92);
-      g.lineBetween(-9, -26, 4, -48);
-      g.lineBetween(4, -48, -3, -68);
+      g.lineBetween(-8, -34, 4, -58);
+      g.lineBetween(4, -58, -3, -82);
       g.lineStyle(1, 0x99f6e4, 0.85);
-      g.lineBetween(-8, -26, 5, -48);
+      g.lineBetween(-7, -34, 5, -58);
     }
     if (crack >= 2) {
       g.lineStyle(1.8, 0x06151c, 0.92);
-      g.lineBetween(11, -24, 1, -40);
-      g.lineBetween(-5, -56, 7, -76);
+      g.lineBetween(10, -30, 1, -48);
+      g.lineBetween(-5, -66, 7, -92);
       g.lineStyle(1, 0xfef08a, 0.9);
-      g.lineBetween(-4, -56, 8, -76);
+      g.lineBetween(-4, -66, 8, -92);
     }
 
     for (let i = 0; i < 3; i++) {
       const k = (t * 0.65 + i / 3) % 1;
       g.fillStyle(0x99f6e4, 0.72 * Math.sin(k * Math.PI));
-      g.fillCircle(-12 + i * 12, -24 - k * 70, 2);
+      g.fillCircle(-11 + i * 11, -28 - k * 78, 2);
     }
   }
 
@@ -263,8 +268,8 @@ export class Stage1Interactables {
     let any = false;
     for (const stone of this.stones) {
       if (stone.broken) continue;
-      const stoneCy = this.groundY - 48;
-      if (Math.abs(stone.x - cx) > radiusX + 26 || Math.abs(stoneCy - cy) > radiusY + 46) continue;
+      const stoneCy = this.groundY - 56;
+      if (Math.abs(stone.x - cx) > radiusX + 28 || Math.abs(stoneCy - cy) > radiusY + 52) continue;
       any = true;
       stone.hits -= damage >= 110 ? this.STONE_HITS : 1;
       stone.flashMs = 90;
@@ -283,7 +288,6 @@ export class Stage1Interactables {
       if (stone.hits <= 0) {
         stone.broken = true;
         stone.hits = 0;
-        stone.respawnInMs = stone.respawnsLeft > 0 ? 20000 : 0;
         this.spawnShards(stone.x, stoneCy);
         this.callbacks.onJadeStoneShattered(stone.x, stoneCy);
       }
@@ -320,32 +324,13 @@ export class Stage1Interactables {
         stone.flashMs = Math.max(0, stone.flashMs - delta);
         needsRedraw = true;
       }
-      if (stone.broken && stone.respawnInMs > 0) {
-        stone.respawnInMs -= delta;
-        if (stone.respawnInMs <= 0) {
-          stone.respawnInMs = 0;
-          stone.respawnsLeft -= 1;
-          stone.broken = false;
-          stone.hits = this.STONE_HITS;
-          if (stone.sprite) {
-            stone.sprite.setVisible(true).setDisplaySize(24, 32).setAlpha(0);
-            this.scene.tweens.add({
-              targets: stone.sprite,
-              displayWidth: 78,
-              displayHeight: 106,
-              alpha: 1,
-              duration: 380,
-              ease: 'Back.easeOut',
-            });
-          }
-          needsRedraw = true;
-        }
-      }
     }
     this.stoneRedrawAccum += delta;
     if (needsRedraw || this.stoneRedrawAccum >= 50) {
       this.stoneRedrawAccum = 0;
-      for (const stone of this.stones) this.drawStone(stone);
+      for (const stone of this.stones) {
+        if (!stone.broken) this.drawStone(stone);
+      }
     }
   }
 
