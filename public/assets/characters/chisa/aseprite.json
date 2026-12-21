@@ -1,11 +1,11 @@
 {
   "frames": [
     {
-      "filename": "idle_0",
+      "filename": "chisa_idle_0",
       "frame": {
         "x": 0,
         "y": 0,
-        "w": 384,
+        "w": 512,
         "h": 256
       },
       "rotated": false,
@@ -13,21 +13,21 @@
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 384,
+        "w": 512,
         "h": 256
       },
       "sourceSize": {
-        "w": 384,
+        "w": 512,
         "h": 256
       },
-      "duration": 160
+      "duration": 220
     },
     {
-      "filename": "idle_1",
+      "filename": "chisa_idle_1",
       "frame": {
-        "x": 384,
+        "x": 512,
         "y": 0,
-        "w": 384,
+        "w": 512,
         "h": 256
       },
       "rotated": false,
@@ -35,21 +35,21 @@
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 384,
+        "w": 512,
         "h": 256
       },
       "sourceSize": {
-        "w": 384,
+        "w": 512,
         "h": 256
       },
-      "duration": 160
+      "duration": 180
     },
     {
-      "filename": "idle_2",
+      "filename": "chisa_idle_2",
       "frame": {
-        "x": 768,
+        "x": 1024,
         "y": 0,
-        "w": 384,
+        "w": 512,
         "h": 256
       },
       "rotated": false,
@@ -57,21 +57,21 @@
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 384,
+        "w": 512,
         "h": 256
       },
       "sourceSize": {
-        "w": 384,
+        "w": 512,
         "h": 256
       },
-      "duration": 160
+      "duration": 180
     },
     {
-      "filename": "idle_3",
+      "filename": "chisa_idle_3",
       "frame": {
-        "x": 1152,
+        "x": 1536,
         "y": 0,
-        "w": 384,
+        "w": 512,
         "h": 256
       },
       "rotated": false,
@@ -79,21 +79,21 @@
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 384,
+        "w": 512,
         "h": 256
       },
       "sourceSize": {
-        "w": 384,
+        "w": 512,
         "h": 256
       },
-      "duration": 160
+      "duration": 220
     },
     {
-      "filename": "run_0",
+      "filename": "chisa_run_0",
       "frame": {
         "x": 0,
         "y": 256,
-        "w": 384,
+        "w": 512,
         "h": 256
       },
       "rotated": false,
@@ -101,21 +101,21 @@
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 384,
+        "w": 512,
         "h": 256
       },
       "sourceSize": {
-        "w": 384,
+        "w": 512,
         "h": 256
       },
-      "duration": 74
+      "duration": 76
     },
     {
-      "filename": "run_1",
+      "filename": "chisa_run_1",
       "frame": {
-        "x": 384,
+        "x": 512,
         "y": 256,
-        "w": 384,
+        "w": 512,
         "h": 256
       },
       "rotated": false,
@@ -123,21 +123,21 @@
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 384,
+        "w": 512,
         "h": 256
       },
       "sourceSize": {
-        "w": 384,
+        "w": 512,
         "h": 256
       },
-      "duration": 74
+      "duration": 70
     },
     {
-      "filename": "run_2",
+      "filename": "chisa_run_2",
       "frame": {
-        "x": 768,
+        "x": 1024,
         "y": 256,
-        "w": 384,
+        "w": 512,
         "h": 256
       },
       "rotated": false,
@@ -145,43 +145,21 @@
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 384,
+        "w": 512,
         "h": 256
       },
       "sourceSize": {
-        "w": 384,
+        "w": 512,
         "h": 256
       },
-      "duration": 74
+      "duration": 68
     },
     {
-      "filename": "run_3",
-      "frame": {
-        "x": 1152,
-        "y": 256,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 74
-    },
-    {
-      "filename": "run_4",
+      "filename": "chisa_run_3",
       "frame": {
         "x": 1536,
         "y": 256,
-        "w": 384,
+        "w": 512,
         "h": 256
       },
       "rotated": false,
@@ -189,21 +167,21 @@
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 384,
+        "w": 512,
         "h": 256
       },
       "sourceSize": {
-        "w": 384,
+        "w": 512,
         "h": 256
       },
-      "duration": 74
+      "duration": 76
     },
     {
-      "filename": "run_5",
+      "filename": "chisa_run_4",
       "frame": {
-        "x": 1920,
+        "x": 2048,
         "y": 256,
-        "w": 384,
+        "w": 512,
         "h": 256
       },
       "rotated": false,
@@ -211,835 +189,21 @@
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 384,
+        "w": 512,
         "h": 256
       },
       "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 74
-    },
-    {
-      "filename": "jump_0",
-      "frame": {
-        "x": 0,
-        "y": 512,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 95
-    },
-    {
-      "filename": "jump_1",
-      "frame": {
-        "x": 384,
-        "y": 512,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 95
-    },
-    {
-      "filename": "jump_2",
-      "frame": {
-        "x": 768,
-        "y": 512,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 95
-    },
-    {
-      "filename": "jump_3",
-      "frame": {
-        "x": 1152,
-        "y": 512,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 95
-    },
-    {
-      "filename": "dash_0",
-      "frame": {
-        "x": 0,
-        "y": 768,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 58
-    },
-    {
-      "filename": "dash_1",
-      "frame": {
-        "x": 384,
-        "y": 768,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 58
-    },
-    {
-      "filename": "dash_2",
-      "frame": {
-        "x": 768,
-        "y": 768,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 58
-    },
-    {
-      "filename": "dash_3",
-      "frame": {
-        "x": 1152,
-        "y": 768,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 58
-    },
-    {
-      "filename": "atk1_0",
-      "frame": {
-        "x": 0,
-        "y": 1024,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 85
-    },
-    {
-      "filename": "atk1_1",
-      "frame": {
-        "x": 384,
-        "y": 1024,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 85
-    },
-    {
-      "filename": "atk1_2",
-      "frame": {
-        "x": 768,
-        "y": 1024,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 85
-    },
-    {
-      "filename": "atk1_3",
-      "frame": {
-        "x": 1152,
-        "y": 1024,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 85
-    },
-    {
-      "filename": "atk2_0",
-      "frame": {
-        "x": 0,
-        "y": 1280,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 85
-    },
-    {
-      "filename": "atk2_1",
-      "frame": {
-        "x": 384,
-        "y": 1280,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 85
-    },
-    {
-      "filename": "atk2_2",
-      "frame": {
-        "x": 768,
-        "y": 1280,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 85
-    },
-    {
-      "filename": "atk2_3",
-      "frame": {
-        "x": 1152,
-        "y": 1280,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 85
-    },
-    {
-      "filename": "atk3_0",
-      "frame": {
-        "x": 0,
-        "y": 1536,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 95
-    },
-    {
-      "filename": "atk3_1",
-      "frame": {
-        "x": 384,
-        "y": 1536,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 95
-    },
-    {
-      "filename": "atk3_2",
-      "frame": {
-        "x": 768,
-        "y": 1536,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 95
-    },
-    {
-      "filename": "atk3_3",
-      "frame": {
-        "x": 1152,
-        "y": 1536,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 95
-    },
-    {
-      "filename": "atk4_0",
-      "frame": {
-        "x": 0,
-        "y": 1792,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 105
-    },
-    {
-      "filename": "atk4_1",
-      "frame": {
-        "x": 384,
-        "y": 1792,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 105
-    },
-    {
-      "filename": "atk4_2",
-      "frame": {
-        "x": 768,
-        "y": 1792,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 105
-    },
-    {
-      "filename": "atk4_3",
-      "frame": {
-        "x": 1152,
-        "y": 1792,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 105
-    },
-    {
-      "filename": "skill1_0",
-      "frame": {
-        "x": 0,
-        "y": 2048,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 95
-    },
-    {
-      "filename": "skill1_1",
-      "frame": {
-        "x": 384,
-        "y": 2048,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 95
-    },
-    {
-      "filename": "skill1_2",
-      "frame": {
-        "x": 768,
-        "y": 2048,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 95
-    },
-    {
-      "filename": "skill1_3",
-      "frame": {
-        "x": 1152,
-        "y": 2048,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 95
-    },
-    {
-      "filename": "skill2_0",
-      "frame": {
-        "x": 0,
-        "y": 2304,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 110
-    },
-    {
-      "filename": "skill2_1",
-      "frame": {
-        "x": 384,
-        "y": 2304,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 110
-    },
-    {
-      "filename": "skill2_2",
-      "frame": {
-        "x": 768,
-        "y": 2304,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 110
-    },
-    {
-      "filename": "skill2_3",
-      "frame": {
-        "x": 1152,
-        "y": 2304,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 110
-    },
-    {
-      "filename": "ult_0",
-      "frame": {
-        "x": 0,
-        "y": 2560,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 160
-    },
-    {
-      "filename": "ult_1",
-      "frame": {
-        "x": 384,
-        "y": 2560,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 160
-    },
-    {
-      "filename": "ult_2",
-      "frame": {
-        "x": 768,
-        "y": 2560,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 160
-    },
-    {
-      "filename": "ult_3",
-      "frame": {
-        "x": 1152,
-        "y": 2560,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 160
-    },
-    {
-      "filename": "hurt_0",
-      "frame": {
-        "x": 0,
-        "y": 2816,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
+        "w": 512,
         "h": 256
       },
       "duration": 70
     },
     {
-      "filename": "hurt_1",
+      "filename": "chisa_run_5",
       "frame": {
-        "x": 384,
-        "y": 2816,
-        "w": 384,
+        "x": 2560,
+        "y": 256,
+        "w": 512,
         "h": 256
       },
       "rotated": false,
@@ -1047,21 +211,1385 @@
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 384,
+        "w": 512,
         "h": 256
       },
       "sourceSize": {
-        "w": 384,
+        "w": 512,
+        "h": 256
+      },
+      "duration": 68
+    },
+    {
+      "filename": "chisa_jump_0",
+      "frame": {
+        "x": 0,
+        "y": 512,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 75
+    },
+    {
+      "filename": "chisa_jump_1",
+      "frame": {
+        "x": 512,
+        "y": 512,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 110
+    },
+    {
+      "filename": "chisa_jump_2",
+      "frame": {
+        "x": 1024,
+        "y": 512,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 110
+    },
+    {
+      "filename": "chisa_jump_3",
+      "frame": {
+        "x": 1536,
+        "y": 512,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 90
+    },
+    {
+      "filename": "chisa_dash_0",
+      "frame": {
+        "x": 0,
+        "y": 768,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 46
+    },
+    {
+      "filename": "chisa_dash_1",
+      "frame": {
+        "x": 512,
+        "y": 768,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 68
+    },
+    {
+      "filename": "chisa_dash_2",
+      "frame": {
+        "x": 1024,
+        "y": 768,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 65
+    },
+    {
+      "filename": "chisa_dash_3",
+      "frame": {
+        "x": 1536,
+        "y": 768,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 55
+    },
+    {
+      "filename": "chisa_atk1_0",
+      "frame": {
+        "x": 0,
+        "y": 1024,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 50
+    },
+    {
+      "filename": "chisa_atk1_1",
+      "frame": {
+        "x": 512,
+        "y": 1024,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 48
+    },
+    {
+      "filename": "chisa_atk1_2",
+      "frame": {
+        "x": 1024,
+        "y": 1024,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 120
+    },
+    {
+      "filename": "chisa_atk1_3",
+      "frame": {
+        "x": 1536,
+        "y": 1024,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 145
+    },
+    {
+      "filename": "chisa_atk2_0",
+      "frame": {
+        "x": 0,
+        "y": 1280,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 50
+    },
+    {
+      "filename": "chisa_atk2_1",
+      "frame": {
+        "x": 512,
+        "y": 1280,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 48
+    },
+    {
+      "filename": "chisa_atk2_2",
+      "frame": {
+        "x": 1024,
+        "y": 1280,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 120
+    },
+    {
+      "filename": "chisa_atk2_3",
+      "frame": {
+        "x": 1536,
+        "y": 1280,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 150
+    },
+    {
+      "filename": "chisa_atk3_0",
+      "frame": {
+        "x": 0,
+        "y": 1536,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 58
+    },
+    {
+      "filename": "chisa_atk3_1",
+      "frame": {
+        "x": 512,
+        "y": 1536,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 52
+    },
+    {
+      "filename": "chisa_atk3_2",
+      "frame": {
+        "x": 1024,
+        "y": 1536,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 135
+    },
+    {
+      "filename": "chisa_atk3_3",
+      "frame": {
+        "x": 1536,
+        "y": 1536,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 155
+    },
+    {
+      "filename": "chisa_atk4_0",
+      "frame": {
+        "x": 0,
+        "y": 1792,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 68
+    },
+    {
+      "filename": "chisa_atk4_1",
+      "frame": {
+        "x": 512,
+        "y": 1792,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 58
+    },
+    {
+      "filename": "chisa_atk4_2",
+      "frame": {
+        "x": 1024,
+        "y": 1792,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 150
+    },
+    {
+      "filename": "chisa_atk4_3",
+      "frame": {
+        "x": 1536,
+        "y": 1792,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 170
+    },
+    {
+      "filename": "chisa_skill1_0",
+      "frame": {
+        "x": 0,
+        "y": 2048,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 64
+    },
+    {
+      "filename": "chisa_skill1_1",
+      "frame": {
+        "x": 512,
+        "y": 2048,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 58
+    },
+    {
+      "filename": "chisa_skill1_2",
+      "frame": {
+        "x": 1024,
+        "y": 2048,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 56
+    },
+    {
+      "filename": "chisa_skill1_3",
+      "frame": {
+        "x": 1536,
+        "y": 2048,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 135
+    },
+    {
+      "filename": "chisa_skill1_4",
+      "frame": {
+        "x": 2048,
+        "y": 2048,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 105
+    },
+    {
+      "filename": "chisa_skill1_5",
+      "frame": {
+        "x": 2560,
+        "y": 2048,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 115
+    },
+    {
+      "filename": "chisa_skill2_0",
+      "frame": {
+        "x": 0,
+        "y": 2304,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 75
+    },
+    {
+      "filename": "chisa_skill2_1",
+      "frame": {
+        "x": 512,
+        "y": 2304,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 75
+    },
+    {
+      "filename": "chisa_skill2_2",
+      "frame": {
+        "x": 1024,
+        "y": 2304,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 85
+    },
+    {
+      "filename": "chisa_skill2_3",
+      "frame": {
+        "x": 1536,
+        "y": 2304,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 145
+    },
+    {
+      "filename": "chisa_ult_0",
+      "frame": {
+        "x": 0,
+        "y": 2560,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 115
+    },
+    {
+      "filename": "chisa_ult_1",
+      "frame": {
+        "x": 512,
+        "y": 2560,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 95
+    },
+    {
+      "filename": "chisa_ult_2",
+      "frame": {
+        "x": 1024,
+        "y": 2560,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 120
+    },
+    {
+      "filename": "chisa_ult_3",
+      "frame": {
+        "x": 1536,
+        "y": 2560,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 165
+    },
+    {
+      "filename": "chisa_ult_4",
+      "frame": {
+        "x": 2048,
+        "y": 2560,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 120
+    },
+    {
+      "filename": "chisa_ult_5",
+      "frame": {
+        "x": 2560,
+        "y": 2560,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 135
+    },
+    {
+      "filename": "chisa_hurt_0",
+      "frame": {
+        "x": 0,
+        "y": 2816,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 65
+    },
+    {
+      "filename": "chisa_hurt_1",
+      "frame": {
+        "x": 512,
+        "y": 2816,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 85
+    },
+    {
+      "filename": "chisa_hurt_2",
+      "frame": {
+        "x": 1024,
+        "y": 2816,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 65
+    },
+    {
+      "filename": "chisa_hurt_3",
+      "frame": {
+        "x": 1536,
+        "y": 2816,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 55
+    },
+    {
+      "filename": "chisa_saw_blitz_0",
+      "frame": {
+        "x": 0,
+        "y": 3072,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 58
+    },
+    {
+      "filename": "chisa_saw_blitz_1",
+      "frame": {
+        "x": 512,
+        "y": 3072,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 68
+    },
+    {
+      "filename": "chisa_saw_blitz_2",
+      "frame": {
+        "x": 1024,
+        "y": 3072,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 68
+    },
+    {
+      "filename": "chisa_saw_blitz_3",
+      "frame": {
+        "x": 1536,
+        "y": 3072,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 80
+    },
+    {
+      "filename": "chisa_saw_blitz_4",
+      "frame": {
+        "x": 2048,
+        "y": 3072,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 80
+    },
+    {
+      "filename": "chisa_saw_blitz_5",
+      "frame": {
+        "x": 2560,
+        "y": 3072,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 125
+    },
+    {
+      "filename": "chisa_saw_finisher_0",
+      "frame": {
+        "x": 0,
+        "y": 3328,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 85
+    },
+    {
+      "filename": "chisa_saw_finisher_1",
+      "frame": {
+        "x": 512,
+        "y": 3328,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 140
+    },
+    {
+      "filename": "chisa_saw_finisher_2",
+      "frame": {
+        "x": 1024,
+        "y": 3328,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 125
+    },
+    {
+      "filename": "chisa_saw_finisher_3",
+      "frame": {
+        "x": 1536,
+        "y": 3328,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 95
+    },
+    {
+      "filename": "chisa_saw_finisher_4",
+      "frame": {
+        "x": 2048,
+        "y": 3328,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 95
+    },
+    {
+      "filename": "chisa_saw_finisher_5",
+      "frame": {
+        "x": 2560,
+        "y": 3328,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 135
+    },
+    {
+      "filename": "chisa_saw_idle_0",
+      "frame": {
+        "x": 0,
+        "y": 3584,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 220
+    },
+    {
+      "filename": "chisa_saw_idle_1",
+      "frame": {
+        "x": 512,
+        "y": 3584,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 180
+    },
+    {
+      "filename": "chisa_saw_idle_2",
+      "frame": {
+        "x": 1024,
+        "y": 3584,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 180
+    },
+    {
+      "filename": "chisa_saw_idle_3",
+      "frame": {
+        "x": 1536,
+        "y": 3584,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 220
+    },
+    {
+      "filename": "chisa_saw_run_0",
+      "frame": {
+        "x": 0,
+        "y": 3840,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 76
+    },
+    {
+      "filename": "chisa_saw_run_1",
+      "frame": {
+        "x": 512,
+        "y": 3840,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
         "h": 256
       },
       "duration": 70
     },
     {
-      "filename": "hurt_2",
+      "filename": "chisa_saw_run_2",
       "frame": {
-        "x": 768,
-        "y": 2816,
-        "w": 384,
+        "x": 1024,
+        "y": 3840,
+        "w": 512,
         "h": 256
       },
       "rotated": false,
@@ -1069,21 +1597,65 @@
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 384,
+        "w": 512,
         "h": 256
       },
       "sourceSize": {
-        "w": 384,
+        "w": 512,
+        "h": 256
+      },
+      "duration": 68
+    },
+    {
+      "filename": "chisa_saw_run_3",
+      "frame": {
+        "x": 1536,
+        "y": 3840,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 256
+      },
+      "duration": 76
+    },
+    {
+      "filename": "chisa_saw_run_4",
+      "frame": {
+        "x": 2048,
+        "y": 3840,
+        "w": 512,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 512,
         "h": 256
       },
       "duration": 70
     },
     {
-      "filename": "hurt_3",
+      "filename": "chisa_saw_run_5",
       "frame": {
-        "x": 1152,
-        "y": 2816,
-        "w": 384,
+        "x": 2560,
+        "y": 3840,
+        "w": 512,
         "h": 256
       },
       "rotated": false,
@@ -1091,202 +1663,30 @@
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 384,
+        "w": 512,
         "h": 256
       },
       "sourceSize": {
-        "w": 384,
+        "w": 512,
         "h": 256
       },
-      "duration": 70
-    },
-    {
-      "filename": "saw_blitz_0",
-      "frame": {
-        "x": 0,
-        "y": 3072,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 85
-    },
-    {
-      "filename": "saw_blitz_1",
-      "frame": {
-        "x": 384,
-        "y": 3072,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 85
-    },
-    {
-      "filename": "saw_blitz_2",
-      "frame": {
-        "x": 768,
-        "y": 3072,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 85
-    },
-    {
-      "filename": "saw_blitz_3",
-      "frame": {
-        "x": 1152,
-        "y": 3072,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 85
-    },
-    {
-      "filename": "saw_finisher_0",
-      "frame": {
-        "x": 0,
-        "y": 3328,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 105
-    },
-    {
-      "filename": "saw_finisher_1",
-      "frame": {
-        "x": 384,
-        "y": 3328,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 105
-    },
-    {
-      "filename": "saw_finisher_2",
-      "frame": {
-        "x": 768,
-        "y": 3328,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 105
-    },
-    {
-      "filename": "saw_finisher_3",
-      "frame": {
-        "x": 1152,
-        "y": 3328,
-        "w": 384,
-        "h": 256
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 384,
-        "h": 256
-      },
-      "sourceSize": {
-        "w": 384,
-        "h": 256
-      },
-      "duration": 105
+      "duration": 68
     }
   ],
   "meta": {
-    "app": "aseprite",
-    "version": "1.3",
+    "app": "https://www.aseprite.org/",
+    "version": "1.3-chisa-v5-centered-512",
     "image": "sprite-sheet-alpha.png",
     "format": "RGBA8888",
     "size": {
-      "w": 2304,
-      "h": 3584
+      "w": 3072,
+      "h": 4096
     },
     "scale": "1",
+    "anchor": {
+      "x": 256,
+      "y": 232
+    },
     "frameTags": [
       {
         "name": "idle",
@@ -1339,39 +1739,149 @@
       {
         "name": "skill1",
         "from": 34,
-        "to": 37,
+        "to": 39,
         "direction": "forward"
       },
       {
         "name": "skill2",
-        "from": 38,
-        "to": 41,
+        "from": 40,
+        "to": 43,
         "direction": "forward"
       },
       {
         "name": "ult",
-        "from": 42,
-        "to": 45,
-        "direction": "forward"
-      },
-      {
-        "name": "hurt",
-        "from": 46,
+        "from": 44,
         "to": 49,
         "direction": "forward"
       },
       {
-        "name": "saw_blitz",
+        "name": "hurt",
         "from": 50,
         "to": 53,
         "direction": "forward"
       },
       {
-        "name": "saw_finisher",
+        "name": "saw_blitz",
         "from": 54,
-        "to": 57,
+        "to": 59,
+        "direction": "forward"
+      },
+      {
+        "name": "saw_finisher",
+        "from": 60,
+        "to": 62,
+        "direction": "forward"
+      },
+      {
+        "name": "air_glide",
+        "from": 63,
+        "to": 64,
+        "direction": "forward"
+      },
+      {
+        "name": "air_dive",
+        "from": 65,
+        "to": 65,
+        "direction": "forward"
+      },
+      {
+        "name": "saw_idle",
+        "from": 66,
+        "to": 69,
+        "direction": "forward"
+      },
+      {
+        "name": "saw_run",
+        "from": 70,
+        "to": 75,
         "direction": "forward"
       }
-    ]
+    ],
+    "chainsawHubOffsets": {
+      "chisa_skill2_1": [
+        74.5,
+        -59.7
+      ],
+      "chisa_skill2_2": [
+        123.2,
+        -125.3
+      ],
+      "chisa_skill2_3": [
+        123.3,
+        -125.0
+      ],
+      "chisa_saw_blitz_0": [
+        130.8,
+        -124.5
+      ],
+      "chisa_saw_blitz_1": [
+        121.3,
+        -54.6
+      ],
+      "chisa_saw_blitz_2": [
+        133.0,
+        -136.0
+      ],
+      "chisa_saw_blitz_3": [
+        83.4,
+        -60.7
+      ],
+      "chisa_saw_blitz_4": [
+        104.4,
+        -94.1
+      ],
+      "chisa_saw_blitz_5": [
+        91.5,
+        -70.4
+      ],
+      "chisa_saw_finisher_0": [
+        169.6,
+        -159.5
+      ],
+      "chisa_saw_finisher_1": [
+        120.8,
+        -54.3
+      ],
+      "chisa_saw_idle_0": [
+        132.0,
+        -120.2
+      ],
+      "chisa_saw_idle_1": [
+        129.2,
+        -127.0
+      ],
+      "chisa_saw_idle_2": [
+        132.4,
+        -134.6
+      ],
+      "chisa_saw_idle_3": [
+        127.5,
+        -110.7
+      ],
+      "chisa_saw_run_0": [
+        131.8,
+        -118.7
+      ],
+      "chisa_saw_run_1": [
+        128.9,
+        -126.6
+      ],
+      "chisa_saw_run_2": [
+        132.2,
+        -137.4
+      ],
+      "chisa_saw_run_3": [
+        127.5,
+        -109.1
+      ],
+      "chisa_saw_run_4": [
+        133.7,
+        -138.2
+      ],
+      "chisa_saw_run_5": [
+        129.0,
+        -109.2
+      ]
+    }
   }
 }

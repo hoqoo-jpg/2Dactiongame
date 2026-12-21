@@ -1136,7 +1136,7 @@ export class BattleScene extends Phaser.Scene {
     // P2: Grounded 60/120fps run-gait micro-bob so 4/6-frame run cycles feel weightful instead of sliding
     let runBobY = 0;
     const curAnimKey = this.playerSprite.anims.currentAnim?.key ?? '';
-    if (onFloor && !this.isAttacking && !this.isDashing && curAnimKey.endsWith('_run')) {
+    if (onFloor && !this.isAttacking && !this.isDashing && (curAnimKey.endsWith('_run') || curAnimKey.endsWith('_saw_run'))) {
       this.runBobPhase += delta * 0.022;
       runBobY = -Math.abs(Math.sin(this.runBobPhase)) * 2.0;
     } else {
@@ -1208,20 +1208,24 @@ export class BattleScene extends Phaser.Scene {
 
     const speedMult = this.activeController.getMoveSpeedMultiplier?.(this.time.now) ?? 1;
     const speed = this.charCfg.baseStats.moveSpeed * speedMult;
-    const runKey = this.resolveHeroAnimKey('run');
-    const idleKey = this.resolveHeroAnimKey('idle');
+    const loco = this.activeController.getLocomotionAnimKeys?.(this.time.now) ?? {
+      idle: 'idle' as HeroAnimKey,
+      run: 'run' as HeroAnimKey,
+    };
+    const runKey = this.resolveHeroAnimKey(loco.run);
+    const idleKey = this.resolveHeroAnimKey(loco.idle);
 
     if (moveX !== 0) {
       this.playerBody.setVelocityX(moveX * speed);
       this.facing = moveX > 0 ? 1 : -1;
       this.playerSprite.setFlipX(this.facing < 0);
       if (onFloor && this.playerSprite.anims.currentAnim?.key !== runKey) {
-        this.playHeroAnim('run', -1);
+        this.playHeroAnim(loco.run, -1);
       }
     } else {
       this.playerBody.setVelocityX(0);
       if (onFloor && this.playerSprite.anims.currentAnim?.key !== idleKey) {
-        this.playHeroAnim('idle', -1);
+        this.playHeroAnim(loco.idle, -1);
       }
     }
   }
@@ -2371,12 +2375,18 @@ export class BattleScene extends Phaser.Scene {
         });
       }
       if (frames.length === 0) continue;
+      const isLoop =
+        tag.name === 'idle' ||
+        tag.name === 'run' ||
+        tag.name === 'saw_idle' ||
+        tag.name === 'saw_run' ||
+        tag.name === 'air_glide';
       this.anims.create({
         key: animKey,
         frames,
         frameRate: 10,
-        repeat: tag.name === 'idle' || tag.name === 'run' ? -1 : 0,
-        yoyo: tag.name === 'idle',
+        repeat: isLoop ? -1 : 0,
+        yoyo: tag.name === 'idle' || tag.name === 'saw_idle' || tag.name === 'air_glide',
       });
     }
   }
@@ -2495,7 +2505,7 @@ export class BattleScene extends Phaser.Scene {
             sparkCols.secondary,
             isHeavySwing ? 'heavy' : 'light'
           );
-        } else if (key === 'run' && (idx === 0 || idx === 3)) {
+        } else if ((key === 'run' || key === 'saw_run') && (idx === 0 || idx === 3)) {
           if (this.playerBody.blocked.down || this.playerBody.touching.down) {
             this.spawnGroundDust(this.playerBody.center.x - this.facing * 12, this.playerBody.bottom, 2, 18);
           }

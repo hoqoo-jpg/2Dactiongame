@@ -20,7 +20,11 @@ export type HeroAnimKey =
   | 'ult'
   | 'hurt'
   | 'saw_blitz'
-  | 'saw_finisher';
+  | 'saw_finisher'
+  | 'saw_idle'
+  | 'saw_run'
+  | 'air_glide'
+  | 'air_dive';
 
 export type VfxAssetSpec =
   | {

@@ -26,6 +26,8 @@ export interface CharacterController {
   getSwingTrailMode?(animKey: HeroAnimKey, now: number): { mode: SwingTrailMode; textureKey?: string };
   /** Optional stance movement speed multiplier (e.g. 0.90 in heavy Chainsaw Stance). */
   getMoveSpeedMultiplier?(now: number): number;
+  /** Optional stance-specific idle & run animation keys (e.g. Chisa Chainsaw saw_idle / saw_run). */
+  getLocomotionAnimKeys?(now: number): { idle: HeroAnimKey; run: HeroAnimKey };
   /** When true, suppresses BattleScene's global 300ms single heavy-attack trigger so controller can run continuous hold loops. */
   suppressHeavyAttack?(now: number): boolean;
   /** Optional callback when Skill 2 button/key is released (e.g. releasing Chisa's Gear-Vortex to engage Chainsaw Mode). */
