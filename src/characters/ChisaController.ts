@@ -117,7 +117,7 @@ export class ChisaController implements CharacterController {
   }
 
   public onEnterActive(ctx: CharacterContext, _now: number): void {
-    ctx.soundMgr.setProfile('scissor_chainsaw');
+    ctx.soundMgr.setProfile(ctx.config.soundProfile);
     this.ensureHubOffsetsLoaded(ctx);
     if (this.stance === 'CHAINSAW') {
       this.ensureSawRig(ctx);
@@ -182,9 +182,7 @@ export class ChisaController implements CharacterController {
       if (this.activeClamp.ringGfx.scene) this.activeClamp.ringGfx.destroy();
       this.activeClamp = null;
     }
-    if (this.actionState !== 'ULTIMATE') {
-      this.actionState = 'IDLE_MOVE';
-    }
+    this.actionState = 'IDLE_MOVE';
   }
 
   public getLocomotionAnimKeys(_now: number): { idle: HeroAnimKey; run: HeroAnimKey } {
@@ -759,7 +757,7 @@ export class ChisaController implements CharacterController {
    * O Key (`Ultimate`): Native 6-Frame 《即刻・歸無》
    * F0 (violet-eye hinge caress) -> F1 -> F2 (two-stage colossal open shears) -> F3 (620ms horizontal guillotine snap!) -> F4 -> F5 (hand-on-chest poise)
    */
-  public onUltimate(ctx: CharacterContext, _now: number): void {
+  public onUltimate(ctx: CharacterContext, now: number): void {
     if (!ctx.consumeEnergy(ctx.maxEnergy)) return;
     this.cleanupVortex();
     this.stopGlide();
@@ -767,10 +765,11 @@ export class ChisaController implements CharacterController {
     ctx.autoFaceNearestEnemy(900);
     ctx.setAttacking(true);
     ctx.setInvulnerable(true);
+    ctx.lockTagSwitchUntil(now + 1080);
     ctx.playerBody.setVelocity(0, 0);
 
     ctx.setHeroStaticFrame('ult', 0);
-    ctx.soundMgr.playUltimate();
+    ctx.soundMgr.playUltimate(ctx.config.voice?.ultLine ?? ctx.config.hud.ultSubtitle, ctx.config.id);
     ctx.emitCutIn({
       title: ctx.config.hud.ultTitle,
       subtitle: ctx.config.hud.ultSubtitle,
@@ -782,12 +781,12 @@ export class ChisaController implements CharacterController {
     ctx.setCinematicLetterbox(true, 180, 0xe11d48);
 
     // Stage native pre-snap progression F0 -> F1 -> F2 while threads tighten across the viewport
-    ctx.scene.time.delayedCall(210, () => {
+    ctx.scheduleActiveBeat(210, () => {
       if (ctx.scene.scene.isActive() && this.actionState === 'ULTIMATE') {
         ctx.setHeroStaticFrame('ult', 1);
       }
     });
-    ctx.scene.time.delayedCall(415, () => {
+    ctx.scheduleActiveBeat(415, () => {
       if (ctx.scene.scene.isActive() && this.actionState === 'ULTIMATE') {
         ctx.setHeroStaticFrame('ult', 2);
       }
@@ -807,7 +806,7 @@ export class ChisaController implements CharacterController {
       threadGfx.lineBetween(vp.left - 20, yL, vp.right + 20, yR);
     }
 
-    ctx.scene.time.delayedCall(620, () => {
+    ctx.scheduleActiveBeat(620, () => {
       if (!ctx.scene.scene.isActive()) {
         veil.destroy();
         threadGfx.destroy();
@@ -848,12 +847,12 @@ export class ChisaController implements CharacterController {
       this.myriadEndUntil = ctx.scene.time.now + 15000;
       ctx.emitBanner('✂ 即刻・歸無！全隊回血 20% & 15s【萬縷・匯終】電鋸增幅！');
 
-      ctx.scene.time.delayedCall(190, () => {
+      ctx.scheduleActiveBeat(190, () => {
         if (ctx.scene.scene.isActive() && this.actionState === 'ULTIMATE') {
           ctx.setHeroStaticFrame('ult', 4);
         }
       });
-      ctx.scene.time.delayedCall(330, () => {
+      ctx.scheduleActiveBeat(330, () => {
         if (ctx.scene.scene.isActive() && this.actionState === 'ULTIMATE') {
           ctx.setHeroStaticFrame('ult', 5);
         }
@@ -871,7 +870,7 @@ export class ChisaController implements CharacterController {
       });
     });
 
-    ctx.scene.time.delayedCall(1080, () => {
+    ctx.scheduleActiveBeat(1080, () => {
       if (!ctx.scene.scene.isActive()) return;
       ctx.setCinematicLetterbox(false, 220);
       ctx.setAttacking(false);

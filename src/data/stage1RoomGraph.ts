@@ -41,6 +41,8 @@ export interface ExclusiveRelicSpec {
   name: string;
   effectSummary: string;
   accentColor: number;
+  ownerDamageMult?: number;
+  parryEnergyGain?: number;
 }
 
 export interface RoomNodeSpec {
@@ -76,6 +78,7 @@ export const EXCLUSIVE_RELICS: Record<string, ExclusiveRelicSpec> = {
     name: '專屬遺物・斷命紅弦軸',
     effectSummary: '千咲《斷命之鋏》空間爆裂範圍 +25%，且開啟鋸環電鋸時立即額外獲得 15% 湮滅護盾與 +18% 暴傷！',
     accentColor: 0xe11d48,
+    ownerDamageMult: 1.18,
   },
   huohua_aha_lens: {
     id: 'huohua_aha_lens',
@@ -83,6 +86,7 @@ export const EXCLUSIVE_RELICS: Record<string, ExclusiveRelicSpec> = {
     name: '專屬遺物・愚戲黃金廣角鏡',
     effectSummary: '火花發射「聚光燈火焰光束」傷害 +22%，且開局自帶 2 發強化聚光彈與 6 點笑點！',
     accentColor: 0xfb7185,
+    ownerDamageMult: 1.22,
   },
   qingxiao_cloud_tassel: {
     id: 'qingxiao_cloud_tassel',
@@ -90,6 +94,8 @@ export const EXCLUSIVE_RELICS: Record<string, ExclusiveRelicSpec> = {
     name: '專屬遺物・雲琅青玉劍穗',
     effectSummary: '清宵彈刀成功額外回復 +12 共鳴能量，且【曇體仙身】期間劍氣傷害 +18%！',
     accentColor: 0x38f2d1,
+    ownerDamageMult: 1.18,
+    parryEnergyGain: 26,
   },
 };
 

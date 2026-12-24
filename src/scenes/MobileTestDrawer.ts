@@ -33,8 +33,7 @@ export class MobileTestDrawer {
     this.root = scene.add.container(0, 0).setDepth(80).setVisible(false);
 
     this.backdrop = scene.add
-      .rectangle(0, 0, 1280, 720, 0x020617, 0.65)
-      .setOrigin(0, 0)
+      .rectangle(640, 360, 1280, 720, 0x020617, 0.65)
       .setInteractive();
 
     this.card = scene.add.container(640, 360);
@@ -435,7 +434,7 @@ export class MobileTestDrawer {
   }
 
   public layout(width: number, height: number): void {
-    this.backdrop.setDisplaySize(width, height);
+    this.backdrop.setPosition(width / 2, height / 2).setDisplaySize(width + 80, height + 80);
     this.card.setPosition(width / 2, height / 2);
     this.card.setScale(this.computeCardScale(width, height));
   }

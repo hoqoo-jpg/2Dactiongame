@@ -745,6 +745,7 @@ export class QingxiaoController implements CharacterController {
     ctx.autoFaceNearestEnemy();
     ctx.setAttacking(true);
     ctx.grantInvul(160);
+    ctx.lockTagSwitchUntil(now + 320);
     ctx.playerBody.setVelocityX(0);
 
     // 撥弦防身音波
@@ -781,11 +782,11 @@ export class QingxiaoController implements CharacterController {
       ctx.emitBanner('調律・易弦！環形音波防身 · 琴心 +10');
     }
 
-    ctx.scene.time.delayedCall(220, () => {
+    ctx.scheduleActiveBeat(220, () => {
       if (!ctx.scene.scene.isActive()) return;
       ctx.setAttackCancelable(true);
     });
-    ctx.scene.time.delayedCall(320, () => {
+    ctx.scheduleActiveBeat(320, () => {
       if (!ctx.scene.scene.isActive()) return;
       ctx.setAttacking(false);
     });
@@ -876,7 +877,7 @@ export class QingxiaoController implements CharacterController {
           label: 'cutin_ink_timestop',
           run: () => {
             ctx.setHeroStaticFrame('ult', 0);
-            ctx.soundMgr.playUltimate();
+            ctx.soundMgr.playUltimate(ctx.config.voice?.ultLine ?? ctx.config.hud.ultSubtitle, ctx.config.id);
             const useImmortalCutin =
               startedInImmortal && ctx.scene.textures.exists('cutin_qingxiao_alt');
             const immortalPhase2Key =
@@ -1655,6 +1656,7 @@ export class QingxiaoController implements CharacterController {
     ctx.setAttacking(true);
     ctx.setInvulnerable(true);
     ctx.grantInvul(540);
+    ctx.lockTagSwitchUntil(now + 490);
     ctx.startAfterimageTrail(240, 42, 0x5eead4, 0.5);
 
     ctx.emitBanner('重擊・突進居合弦劍 → 曇體仙身！');
@@ -1677,7 +1679,7 @@ export class QingxiaoController implements CharacterController {
     ctx.soundMgr.playDash();
     ctx.spawnRingVfx(ctx.playerX, ctx.playerCenterY, 0x34d399, 1.2);
 
-    ctx.scene.time.delayedCall(75, () => {
+    ctx.scheduleActiveBeat(75, () => {
       if (!ctx.scene.scene.isActive() || this.playingTianJunFinisher || !this.pendingImmortalTransform) return;
       ctx.setHeroStaticFrame('skill1', 2);
       ctx.soundMgr.playSlash(4);
@@ -1688,7 +1690,7 @@ export class QingxiaoController implements CharacterController {
     });
 
     // Beat 1 (180ms): 煞停破境切換銀白髮【曇體仙身】
-    ctx.scene.time.delayedCall(180, () => {
+    ctx.scheduleActiveBeat(180, () => {
       if (!ctx.scene.scene.isActive() || this.playingTianJunFinisher || !this.pendingImmortalTransform) return;
       this.pendingImmortalTransform = false;
       ctx.playerBody.setVelocityX(0);
@@ -1706,12 +1708,12 @@ export class QingxiaoController implements CharacterController {
       this.ensureSpiritOrb(ctx);
     });
 
-    ctx.scene.time.delayedCall(340, () => {
+    ctx.scheduleActiveBeat(340, () => {
       if (!ctx.scene.scene.isActive() || this.playingTianJunFinisher) return;
       ctx.setHeroStaticFrame('skill2', 3);
     });
 
-    ctx.scene.time.delayedCall(490, () => {
+    ctx.scheduleActiveBeat(490, () => {
       if (!ctx.scene.scene.isActive() || this.playingTianJunFinisher) return;
       releaseSkill2();
       if (ctx.hasHeroAnim('idle')) {
@@ -1819,7 +1821,7 @@ export class QingxiaoController implements CharacterController {
       ctx.autoFaceNearestEnemy(1400);
       const eruptX = Phaser.Math.Clamp(getTargetX(), 90, 2310);
       ctx.setHeroStaticFrame('skill2', 2);
-      ctx.soundMgr.playUltimate();
+      ctx.soundMgr.playUltimate(ctx.config.voice?.ultLine ?? ctx.config.hud.ultSubtitle, ctx.config.id);
       this.spawnUpwardKunYuSword(ctx, eruptX);
 
       ctx.scene.time.delayedCall(45, () => {

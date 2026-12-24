@@ -30,6 +30,7 @@ export type VfxAssetSpec =
   | {
       path: string;
       type: 'image';
+      blendMode?: 'add' | 'normal';
     }
   | {
       path: string;
@@ -37,6 +38,7 @@ export type VfxAssetSpec =
       frameWidth: number;
       frameHeight: number;
       frameRate?: number;
+      blendMode?: 'add' | 'normal';
     };
 
 export type CutinMotionPreset = 'none' | 'sword_manifest' | 'carnival_stage' | 'crimson_unravel';
@@ -61,6 +63,7 @@ export interface CutinTheme {
   subtitleColor: string;
   strokeColor: string;
   textSide: 'left' | 'right';
+  emblemKey?: string;
   motion?: CutinMotionSpec;
 }
 
@@ -96,6 +99,15 @@ export interface CharacterConfig {
   element: string;
   weapon: string;
   soundProfile: SoundProfile;
+  voice?: {
+    switchInLine: string;
+    ultLine: string;
+    rate: number;
+    pitch: number;
+  };
+  assistCameoTag?: string;
+  animLoopTags?: string[];
+  animYoyoTags?: string[];
   cutinTheme: CutinTheme;
   baseStats: {
     maxHp: number;
@@ -215,6 +227,9 @@ export interface HudLivestreamUiState {
   stacks: number;
   maxStacks: number;
   popularity: number;
+  label?: string;
+  borderColor?: number;
+  pillBgColor?: string;
 }
 
 export interface HudButtonsState {

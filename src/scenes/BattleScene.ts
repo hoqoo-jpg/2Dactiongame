@@ -123,6 +123,8 @@ export class BattleScene extends Phaser.Scene {
   private partyShieldHp = 0;
   private partyShieldUntil = 0;
   private switchReadyAt = 0;
+  private tagSwitchLockedUntil = 0;
+  private activeBeatTimers: Phaser.Time.TimerEvent[] = [];
   private readonly switchCooldownMs = 1500;
   private outroDmgMult = 1;
   private outroBuffUntil = 0;
@@ -266,6 +268,8 @@ export class BattleScene extends Phaser.Scene {
     this.bulletTimeUntil = 0;
     this.ghostTimer = 0;
     this.switchReadyAt = 0;
+    this.tagSwitchLockedUntil = 0;
+    this.activeBeatTimers = [];
     this.outroDmgMult = 1;
     this.outroBuffUntil = 0;
     this.outroBuffLabel = '';
@@ -434,7 +438,7 @@ export class BattleScene extends Phaser.Scene {
           this.anims.create({
             key: animKey,
             frames: this.anims.generateFrameNumbers(texKey),
-            frameRate: vfxSpec.frameRate ?? 22,
+            frameRate: vfxSpec.frameRate ?? 14,
             repeat: 0,
           });
         }
@@ -705,6 +709,7 @@ export class BattleScene extends Phaser.Scene {
         this.game.events.off('hud:finishBattle', onHudFinishBattle);
         this.game.events.off('hud:returnHub', onHudReturnHub);
         this.controllers?.[this.activeCharId]?.onExitActive(this.charContext, this.time?.now ?? 0);
+        this.cancelActiveBeats();
         this.cancelOpeningCeremony();
         this.clearRouteGate();
         this.cancelActiveDash(false);
@@ -1233,6 +1238,7 @@ export class BattleScene extends Phaser.Scene {
   private handleActions(now: number, onFloor: boolean): void {
     if (
       now >= this.switchReadyAt &&
+      now >= this.tagSwitchLockedUntil &&
       now >= this.ultHoverUntil &&
       this.inputManager.consumeAction('switch', now)
     ) {
@@ -1430,8 +1436,26 @@ export class BattleScene extends Phaser.Scene {
     this.dashEndTimer = this.time.delayedCall(sceneDurationMs, endDash);
   }
 
+  private scheduleActiveBeat(delayMs: number, cb: () => void): Phaser.Time.TimerEvent {
+    const timer = this.time.delayedCall(delayMs, () => {
+      const i = this.activeBeatTimers.indexOf(timer);
+      if (i >= 0) this.activeBeatTimers.splice(i, 1);
+      if (!this.scene.isActive()) return;
+      cb();
+    });
+    this.activeBeatTimers.push(timer);
+    return timer;
+  }
+
+  private cancelActiveBeats(): void {
+    for (const t of this.activeBeatTimers) t.remove(false);
+    this.activeBeatTimers.length = 0;
+  }
+
   private performTagSwitch(now: number): void {
     this.cancelActiveDash(true);
+    this.cancelActiveBeats();
+    this.tagSwitchLockedUntil = 0;
     this.tagSwitchCount += 1;
     this.switchReadyAt = now + this.switchCooldownMs;
     const outgoingId = this.activeCharId;
@@ -1558,11 +1582,7 @@ export class BattleScene extends Phaser.Scene {
     this.controllers[incomingId].onEnterActive(this.charContext, now);
     this.soundMgr.playTagSwitch();
     this.soundMgr.speakBattleLine(
-      incomingId === 'huohua'
-        ? '火花登場，鏡頭看這邊！'
-        : incomingId === 'chisa'
-          ? '命理崩毀之弦，交給我裁斷！'
-          : '琴劍同鳴，交給我吧！',
+      this.charCfg.voice?.switchInLine ?? '交給我吧！',
       incomingId
     );
     const themeNum = hexToNumber(this.charCfg.hud.themeColor);
@@ -1723,10 +1743,10 @@ export class BattleScene extends Phaser.Scene {
     const teamMult = this.time.now < this.outroBuffUntil ? this.outroDmgMult : 1;
     const brewDmgMult = gameState.activeRelayBuff?.damageMult ?? 1;
     const brewBreakMult = gameState.activeRelayBuff?.breakMult ?? 1;
-    let relicMult = 1;
-    if (this.activeCharId === 'chisa' && gameState.hasRelic('chisa_crimson_spool')) relicMult = 1.18;
-    else if (this.activeCharId === 'huohua' && gameState.hasRelic('huohua_aha_lens')) relicMult = 1.22;
-    else if (this.activeCharId === 'qingxiao' && gameState.hasRelic('qingxiao_cloud_tassel')) relicMult = 1.18;
+    const ownedRelics = Object.values(EXCLUSIVE_RELICS).filter(
+      (r) => r.ownerId === this.activeCharId && gameState.hasRelic(r.id)
+    );
+    const relicMult = ownedRelics.reduce((m, r) => m * (r.ownerDamageMult ?? 1), 1);
     const boosted = Math.round(damage * teamMult * brewDmgMult * relicMult);
     const boostedTough = Math.round(toughnessDamage * brewBreakMult);
     const isParry = allowParry && target.isParryable();
@@ -1748,7 +1768,7 @@ export class BattleScene extends Phaser.Scene {
     const hitNow = this.time.now;
     let energyGain = 0;
     if (isParry) {
-      energyGain = this.activeCharId === 'qingxiao' && gameState.hasRelic('qingxiao_cloud_tassel') ? 26 : 14;
+      energyGain = ownedRelics.reduce((g, r) => Math.max(g, r.parryEnergyGain ?? 0), 14);
     } else if (allowParry) {
       if (hitNow - this.lastHitEnergyAt >= 180) {
         energyGain = 3.5;
@@ -2341,12 +2361,13 @@ export class BattleScene extends Phaser.Scene {
     };
     if (!ase || !ase.meta?.frameTags) return;
 
-    const timingsMap = charactersData[charId].animTimings;
-    this.registerAtlasAnims(`hero_${charId}`, charId, ase, timingsMap);
+    const cfg = charactersData[charId];
+    const timingsMap = cfg.animTimings;
+    this.registerAtlasAnims(`hero_${charId}`, charId, ase, timingsMap, cfg);
 
     const altTexKey = `hero_${charId}_alt`;
     if (this.textures.exists(altTexKey)) {
-      this.registerAtlasAnims(altTexKey, `${charId}_alt`, ase, timingsMap);
+      this.registerAtlasAnims(altTexKey, `${charId}_alt`, ase, timingsMap, cfg);
     }
   }
 
@@ -2357,8 +2378,11 @@ export class BattleScene extends Phaser.Scene {
       frames: Array<{ filename: string; duration: number }>;
       meta: { frameTags: Array<{ name: string; from: number; to: number }> };
     },
-    timingsMap: Record<string, number[]> | undefined
+    timingsMap: Record<string, number[]> | undefined,
+    cfg: CharacterConfig
   ): void {
+    const loopTags = new Set(cfg.animLoopTags ?? ['idle', 'run']);
+    const yoyoTags = new Set(cfg.animYoyoTags ?? ['idle']);
     for (const tag of ase.meta.frameTags) {
       const animKey = `${animPrefix}_${tag.name}`;
       if (this.anims.exists(animKey)) continue;
@@ -2375,18 +2399,12 @@ export class BattleScene extends Phaser.Scene {
         });
       }
       if (frames.length === 0) continue;
-      const isLoop =
-        tag.name === 'idle' ||
-        tag.name === 'run' ||
-        tag.name === 'saw_idle' ||
-        tag.name === 'saw_run' ||
-        tag.name === 'air_glide';
       this.anims.create({
         key: animKey,
         frames,
         frameRate: 10,
-        repeat: isLoop ? -1 : 0,
-        yoyo: tag.name === 'idle' || tag.name === 'saw_idle' || tag.name === 'air_glide',
+        repeat: loopTags.has(tag.name) ? -1 : 0,
+        yoyo: yoyoTags.has(tag.name),
       });
     }
   }
@@ -2686,6 +2704,12 @@ export class BattleScene extends Phaser.Scene {
         self.hoverTargetHeight = 195;
         self.hoverBobAmp = 0;
         self.ultHoverUntil = time;
+      },
+      scheduleActiveBeat(delayMs: number, cb: () => void) {
+        return self.scheduleActiveBeat(delayMs, cb);
+      },
+      lockTagSwitchUntil(time: number) {
+        self.tagSwitchLockedUntil = Math.max(self.tagSwitchLockedUntil, time);
       },
       setHover(durationMs: number, heightFromGround = 195, bobAmp = 0) {
         self.hoverTargetHeight = heightFromGround;
@@ -3112,7 +3136,7 @@ export class BattleScene extends Phaser.Scene {
         .setScale(this.BASE_SCALE * 1.04)
         .setFlipX(this.facing < 0)
         .setDepth(14.8);
-      const anim = `${reqHero}_${reqHero === 'chisa' ? 'atk4' : 'skill1'}`;
+      const anim = `${reqHero}_${charactersData[reqHero].assistCameoTag ?? 'skill1'}`;
       if (this.anims.exists(anim)) cameo.play(anim);
       this.tweens.add({
         targets: cameo,
@@ -3228,7 +3252,7 @@ export class BattleScene extends Phaser.Scene {
       standbyThemeColor: hexToNumber(standbyCfg.hud.themeColor),
       standbyHp: standby.hp,
       standbyMaxHp: standby.maxHp,
-      switchRemainMs: Math.max(0, this.switchReadyAt - now),
+      switchRemainMs: Math.max(0, Math.max(this.switchReadyAt, this.tagSwitchLockedUntil) - now),
       hp: this.hp,
       maxHp: this.maxHp,
       energy: this.energy,

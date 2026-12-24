@@ -46,8 +46,7 @@ export class CombatManualModal {
 
     this.root = scene.add.container(0, 0).setDepth(95).setVisible(false);
     this.backdrop = scene.add
-      .rectangle(0, 0, scene.scale.width, scene.scale.height, 0x030712, 0.74)
-      .setOrigin(0, 0)
+      .rectangle(scene.scale.width / 2, scene.scale.height / 2, 1280, 720, 0x030712, 0.74)
       .setInteractive();
 
     this.backdrop.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
@@ -347,7 +346,7 @@ export class CombatManualModal {
   }
 
   public layout(width: number, height: number): void {
-    this.backdrop.setSize(width, height);
+    this.backdrop.setPosition(width / 2, height / 2).setDisplaySize(width + 80, height + 80);
     const maxScale = this.opts.mode === 'hub' ? RENDER_SCALE : 1;
     const padX = 28 * maxScale;
     const padY = 20 * maxScale;

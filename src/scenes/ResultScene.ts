@@ -407,7 +407,7 @@ export class ResultScene extends Phaser.Scene {
 
   private buildBrewModal(): void {
     const modal = this.add.container(0, 0).setDepth(30).setVisible(false);
-    const dim = this.add.rectangle(0, 0, 2200, 1400, 0x030712, 0.8).setInteractive();
+    const dim = this.add.rectangle(0, 0, 4200, 2600, 0x030712, 0.8).setInteractive();
 
     const bgGfx = createObsidianNineSlicePanel(this, 0, 0, 796, 408, {
       alpha: 0.99,
@@ -514,7 +514,7 @@ export class ResultScene extends Phaser.Scene {
       this.backdropImg.setPosition(w / 2, h / 2).setScale(coverScale);
       this.backdropGfx.clear();
       if (this.scrimImg) {
-        this.scrimImg.setVisible(true).setPosition(w / 2, h / 2).setDisplaySize(w, h);
+        this.scrimImg.setVisible(true).setPosition(w / 2, h / 2).setDisplaySize(w + 80, h + 80);
       }
     } else {
       this.scrimImg?.setVisible(false);

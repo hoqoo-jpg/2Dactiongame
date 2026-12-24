@@ -47,6 +47,10 @@ export interface CharacterContext {
   setLowGravityUntil(time: number): void;
   readonly ultHoverUntil: number;
   setUltHoverUntil(time: number): void;
+  /** Beat owned by the active character; auto-cancelled on tag switch & scene shutdown. Use for beats that pose the hero or toggle shared flags. */
+  scheduleActiveBeat(delayMs: number, cb: () => void): Phaser.Time.TimerEvent;
+  /** Blocks manual tag switching until `time` (scene clock ms). */
+  lockTagSwitchUntil(time: number): void;
   setHover(durationMs: number, heightFromGround?: number, bobAmp?: number): void;
   grantInvul(durationMs: number): void;
   performDashImpulse(dirX: 1 | -1, durationMs?: number, speedPxPerSec?: number, jumpVy?: number): void;

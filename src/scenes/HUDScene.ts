@@ -111,6 +111,9 @@ export class HUDScene extends Phaser.Scene {
   private bannerText!: Phaser.GameObjects.Text;
   private liveBorder!: Phaser.GameObjects.Rectangle;
   private livePill!: Phaser.GameObjects.Text;
+  private lastLiveLabel = '● LIVE';
+  private lastLiveBg = '#111827';
+  private lastLiveBorderColor = 0xffffff;
   private pkBg!: Phaser.GameObjects.Rectangle;
   private pkLeftFill!: Phaser.GameObjects.Rectangle;
   private pkRightFill!: Phaser.GameObjects.Rectangle;
@@ -369,16 +372,16 @@ export class HUDScene extends Phaser.Scene {
     // Full-screen neon livestream overlay
     this.liveBorder = this.add
       .rectangle(640, 360, 1272, 712, 0x000000, 0)
-      .setStrokeStyle(5, 0xfb7185, 0.86)
+      .setStrokeStyle(5, 0xffffff, 0.86)
       .setDepth(1)
       .setVisible(false);
     this.livePill = this.add
-      .text(640, 18, '● LIVE  火星花連線中', {
+      .text(640, 18, '● LIVE', {
         fontFamily: FONT_UI,
         fontSize: '15px',
         fontStyle: 'bold',
         color: '#ffffff',
-        backgroundColor: '#e11d48',
+        backgroundColor: '#111827',
         padding: { x: 14, y: 4 },
       })
       .setOrigin(0.5, 0)
@@ -1356,6 +1359,21 @@ export class HUDScene extends Phaser.Scene {
     this.pkRightText.setVisible(inStream);
 
     if (inStream) {
+      const nextBorder = snap.livestreamUi.borderColor ?? snap.themeColor;
+      if (nextBorder !== this.lastLiveBorderColor) {
+        this.lastLiveBorderColor = nextBorder;
+        this.liveBorder.setStrokeStyle(5, nextBorder, 0.86);
+      }
+      const nextLabel = snap.livestreamUi.label ?? '● LIVE';
+      if (nextLabel !== this.lastLiveLabel) {
+        this.lastLiveLabel = nextLabel;
+        this.livePill.setText(nextLabel);
+      }
+      const nextBg = snap.livestreamUi.pillBgColor ?? '#111827';
+      if (nextBg !== this.lastLiveBg) {
+        this.lastLiveBg = nextBg;
+        this.livePill.setBackgroundColor(nextBg);
+      }
       const ratio = Phaser.Math.Clamp(
         0.56 + (snap.livestreamUi.stacks / snap.livestreamUi.maxStacks) * 0.36,
         0.56,
@@ -1560,7 +1578,7 @@ export class HUDScene extends Phaser.Scene {
         this.chargeArcGfx.strokePath();
       } else if (b.action === 'skill1' && (snap.skill1ChargeRatio ?? 0) > 0) {
         const ratio = snap.skill1ChargeRatio ?? 0;
-        this.chargeArcGfx.lineStyle(5, 0xfb7185, 0.95);
+        this.chargeArcGfx.lineStyle(5, snap.themeColor, 0.95);
         this.chargeArcGfx.beginPath();
         this.chargeArcGfx.arc(
           b.circle.x,
@@ -1997,7 +2015,7 @@ export class HUDScene extends Phaser.Scene {
     // Fullscreen dark dramatic backdrop + initial high-contrast impact flash
     const fullDim = this.add.rectangle(w / 2, h / 2, w + 120, h + 120, 0x020617, 0.62);
     const impactFlash = this.add
-      .rectangle(w / 2, h / 2, w + 120, h + 120, 0xffffff, 0.78)
+      .rectangle(w / 2, h / 2, w + 120, h + 120, topNum, 0.34)
       .setBlendMode(Phaser.BlendModes.ADD);
     this.tweens.add({
       targets: impactFlash,
@@ -2029,13 +2047,15 @@ export class HUDScene extends Phaser.Scene {
     const coverScale = (w + Math.abs(panX) * 2 + 16) / 1280;
 
     // Layer 0 (Deep Counter-Parallax Faction Emblem Ring behind portrait)
-    const emblemKey = isLeftText ? 'vfx_huohua_stream_ring' : 'vfx_qingxiao_rune_ring';
+    const emblemKey = theme.emblemKey;
     let bgEmblem: Phaser.GameObjects.Image | null = null;
-    if (this.textures.exists(emblemKey)) {
+    if (emblemKey && this.textures.exists(emblemKey)) {
+      const emSrc = this.textures.get(emblemKey).getSourceImage() as { width?: number };
+      const emSrcW = emSrc?.width || 512;
       const emX = isLeftText ? w * 0.26 : w * 0.74;
       bgEmblem = this.add
         .image(emX - panX * 0.6, cy, emblemKey)
-        .setScale((bandH / 512) * 1.38)
+        .setScale((bandH / emSrcW) * 1.38)
         .setAlpha(0.32)
         .setMask(bandMask);
       bandItems.push(bgEmblem);
@@ -2416,7 +2436,7 @@ export class HUDScene extends Phaser.Scene {
             });
 
             const flashRect = this.add
-              .rectangle(w / 2, cy, w + 80, bandH, 0xe0f2fe, 0.62)
+              .rectangle(w / 2, cy, w + 80, bandH, 0xe0f2fe, 0.28)
               .setBlendMode(Phaser.BlendModes.ADD)
               .setMask(bandMask);
             const artIdx = bandContainer.getIndex(cutinArt);

@@ -308,6 +308,7 @@ export class HuohuaController implements CharacterController {
     ctx.setAttacking(true);
     ctx.setInvulnerable(true);
     ctx.grantInvul(300);
+    ctx.lockTagSwitchUntil(now + 290);
 
     const originX = ctx.playerX;
     const dir = ctx.facing;
@@ -328,7 +329,7 @@ export class HuohuaController implements CharacterController {
     this.spawnConfettiBurst(ctx, originX, ctx.playerCenterY - 24, 12);
 
     // Beat 1 (155ms): 在前方留下全息鏡頭幻影，並對路徑敵人造成初段擦傷＋瞬移回原位
-    ctx.scene.time.delayedCall(155, () => {
+    ctx.scheduleActiveBeat(155, () => {
       if (!ctx.scene.scene.isActive()) return;
       const dropX = Phaser.Math.Clamp(ctx.playerX, 90, 2310);
       this.spawnCameraTrap(ctx, dropX, ctx.groundY, dir);
@@ -355,7 +356,7 @@ export class HuohuaController implements CharacterController {
       void trapX;
     });
 
-    ctx.scene.time.delayedCall(290, () => {
+    ctx.scheduleActiveBeat(290, () => {
       if (!ctx.scene.scene.isActive()) return;
       ctx.setAttacking(false);
       ctx.setInvulnerable(false);
@@ -519,6 +520,7 @@ export class HuohuaController implements CharacterController {
     ctx.setAttacking(true);
     ctx.setInvulnerable(true);
     ctx.setUltHoverUntil(0);
+    ctx.lockTagSwitchUntil(now + 2640);
 
     // 消耗全部「笑點」轉化為必殺爆發倍率，並額外補充爆點
     const consumedPunchline = this.punchline;
@@ -533,7 +535,7 @@ export class HuohuaController implements CharacterController {
 
     // Beat 1 (0ms): Cut-in + 時停頓幀 + 全螢幕直播錄影紅框
     ctx.setHeroStaticFrame('ult', 0);
-    ctx.soundMgr.playUltimate();
+    ctx.soundMgr.playUltimate(ctx.config.voice?.ultLine ?? ctx.config.hud.ultSubtitle, ctx.config.id);
     ctx.emitCutIn({
       title: ctx.config.hud.ultTitle,
       subtitle: ctx.config.hud.ultSubtitle,
@@ -592,7 +594,7 @@ export class HuohuaController implements CharacterController {
     };
 
     // Beat 2 (540ms): 直播彈幕 ＋ 4 名不同表情／色偏的火花分身從畫面兩側衝進來狂丟煙火！
-    ctx.scene.time.delayedCall(540, () => {
+    ctx.scheduleActiveBeat(540, () => {
       if (!ctx.scene.scene.isActive()) return;
       ctx.setHeroStaticFrame('ult', 1);
       this.spawnLivestreamDanmaku(ctx);
@@ -652,7 +654,7 @@ export class HuohuaController implements CharacterController {
     });
 
     // Beat 3 (1640ms): 拍手砸地架勢 F2 ＋ 正上方砸下巨型兔頭驚喜舞台燈盒
-    ctx.scene.time.delayedCall(1640, () => {
+    ctx.scheduleActiveBeat(1640, () => {
       if (!ctx.scene.scene.isActive()) return;
       ctx.setHeroStaticFrame('ult', 2);
       ctx.soundMgr.playClap(4);
@@ -706,13 +708,13 @@ export class HuohuaController implements CharacterController {
     });
 
     // Beat 4 (2340ms): V-sign curtain call on ground stage
-    ctx.scene.time.delayedCall(2340, () => {
+    ctx.scheduleActiveBeat(2340, () => {
       if (!ctx.scene.scene.isActive()) return;
       ctx.setHeroStaticFrame('ult', 3);
       this.spawnConfettiBurst(ctx, ctx.playerX, ctx.playerCenterY - 40, 18);
     });
 
-    ctx.scene.time.delayedCall(2640, () => {
+    ctx.scheduleActiveBeat(2640, () => {
       ctx.setAttacking(false);
       ctx.setInvulnerable(false);
     });
@@ -813,6 +815,9 @@ export class HuohuaController implements CharacterController {
         stacks: this.punchline,
         maxStacks: 20,
         popularity: 1200 + this.punchline * 520,
+        label: '● LIVE  火星花連線中',
+        borderColor: 0xfb7185,
+        pillBgColor: '#e11d48',
       },
       buttons: {
         attackLabel: hasSpotlight ? '聚光' : ctx.config.hud.attackLabel,

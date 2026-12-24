@@ -30,6 +30,7 @@
   * 動畫採**香草社分層節奏**：`idle` 採 `yoyo: true` 慢呼吸（1.3–1.7s，且精靈格本體頭身比例須按頭腳高＋水平重心校準，勿只依頭頂飄帶外框縮放）；普攻／戰技採「快起手 → 命中定格（Hitstop）→ 慢第 3 幀收招搭配 `ctx.setAttackCancelable(true)` 開取消窗」；VFX 精靈動畫維持 `14–15 fps`；變身角光暈／微塵禁止使用 `postFX.addGlow` 模糊濾鏡或高透明度白光覆蓋臉部，殘影光暈應置於本體後方（`depth < 10`）並以主題色滾邊。
   * 全屏過場暗幕或漸層遮罩必須置中 `(scale.width / 2, scale.height / 2)` 並加大寬高（`+ 80`）或改採平滑水平 `CanvasTexture` 漸層，禁止以多塊相鄰矩形拼湊（會出現垂直斷層線）。
   * 新增音效優先擴充 `SoundManager.ts` 的對應 `soundProfile`（`xianxia_guqin`、`carnival_pop` 等），勿混用他陣營音色。
+  * 角色控制器中任何會擺角色姿勢或切換 `isAttacking`/`isInvulnerable` 的延遲節拍，一律使用 `ctx.scheduleActiveBeat`（切人／場景關閉自動取消）；不可被切斷的演出段（大招、變身）以 `ctx.lockTagSwitchUntil(now + ms)` 鎖切人。音效台詞、Cut-in 徽紋、遺物倍率、循環／往復動畫標籤一律由 `characters.json`（`voice`／`cutinTheme.emblemKey`／`animLoopTags`／`animYoyoTags`）與 `EXCLUSIVE_RELICS` 資料驅動。
 
 ## 4. 資產與環境指令
 * **原畫 `base-source.png` 嚴禁純白底 `#FFFFFF`**：所有未來新生成之角色原畫／立繪與精靈橫條一律禁止使用白底！藍／青／綠／金／白／黑系角色（如清宵、飲月、穗穗、心）一律使用 **`#FF00FF` 純洋紅幕**；紅／粉／紫／黑／白系角色（如火花、千咲、銀狼 LV.999、椿、阿哈）一律使用 **`#00FF00` 純綠幕**（`scripts/build_ui_portraits.py` 已支援自動辨識洋紅／綠幕／舊白底）。

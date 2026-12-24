@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { CharacterId } from '../characters/types';
 import { DialogueLine } from '../data/storyDialogues';
+import { ROSTER_CATALOG } from '../data/rosterCatalog';
 import { FUSION_COLORS, createObsidianNineSlicePanel, drawChamferedRect } from './FusionUI';
 import { FONT_MONO, FONT_TITLE, FONT_UI } from './fonts';
 
@@ -40,7 +41,7 @@ export class StoryDialogueSystem {
     }
     const cardKey = `card_${speakerId}`;
     const bustKey = `portrait_${speakerId}`;
-    const isHsr = speakerId === 'huohua';
+    const isHsr = ROSTER_CATALOG.find((e) => e.id === speakerId)?.faction === 'HSR';
     const frameKey = isHsr ? 'ui_frame_card_hsr' : 'ui_frame_card_wuwa';
 
     if (this.scene.textures.exists(cardKey)) {

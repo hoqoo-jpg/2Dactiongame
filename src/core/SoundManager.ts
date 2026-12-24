@@ -1,4 +1,7 @@
-import { CharacterId, SoundProfile } from '../characters/types';
+import { CharacterConfig, CharacterId, SoundProfile } from '../characters/types';
+import rawCharactersData from '../data/characters.json';
+
+const charactersData = rawCharactersData as unknown as Record<string, CharacterConfig>;
 
 type SampleBankKey =
   | 'blade_whoosh'
@@ -254,8 +257,9 @@ export class SoundManager {
       const utter = new SpeechSynthesisUtterance(line);
       utter.lang = 'zh-TW';
       utter.volume = 0.82;
-      utter.rate = characterId === 'huohua' ? 1.18 : characterId === 'chisa' ? 1.02 : 1.06;
-      utter.pitch = characterId === 'huohua' ? 1.28 : characterId === 'chisa' ? 0.88 : 0.96;
+      const v = charactersData[characterId]?.voice;
+      utter.rate = v?.rate ?? 1.06;
+      utter.pitch = v?.pitch ?? 0.96;
       synth.speak(utter);
     } catch {
       // Ignore TTS restrictions on silent mobile WebViews
@@ -374,18 +378,18 @@ export class SoundManager {
     if (this.playSample('guqin_strum', 0.72, 1.02)) return;
   }
 
-  public playUltimate(): void {
+  public playUltimate(line?: string, speakerId?: CharacterId): void {
     this.vibrate([35, 25, 65]);
     this.playSample('ult_activate', 0.92, 1.0);
     if (this.profile === 'carnival_pop') {
       this.playSample('carnival_boom', 0.75, 0.96, 0, 0.12);
-      this.speakBattleLine('萬我狂歡，鏡頭不要停！', 'huohua', true);
     } else if (this.profile === 'scissor_chainsaw') {
       this.playSample('parry_clang', 0.86, 0.84, 0, 0.08);
-      this.speakBattleLine('命理之弦，即刻歸無！', 'chisa', true);
     } else {
       this.playSample('guqin_strum', 0.78, 1.06, 0, 0.1);
-      this.speakBattleLine('寒光，渡盡寰塵！', 'qingxiao', true);
+    }
+    if (line && speakerId) {
+      this.speakBattleLine(line, speakerId, true);
     }
   }
 

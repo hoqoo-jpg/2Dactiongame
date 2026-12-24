@@ -14,6 +14,7 @@
       "subtitleColor": "#ccfbf1",
       "strokeColor": "#042f2e",
       "textSide": "right",
+      "emblemKey": "vfx_qingxiao_rune_ring",
       "motion": {
         "preset": "sword_manifest",
         "durationMs": 1120,
@@ -23,6 +24,13 @@
         "panX": -14
       }
     },
+    "voice": {
+      "switchInLine": "琴劍同鳴，交給我吧！",
+      "ultLine": "寒光，渡盡寰塵！",
+      "rate": 1.06,
+      "pitch": 0.96
+    },
+    "assistCameoTag": "skill1",
     "baseStats": {
       "maxHp": 1000,
       "atk": 135,
@@ -47,7 +55,8 @@
         },
         "sword": {
           "path": "assets/vfx/qingxiao_sword.png",
-          "type": "image"
+          "type": "image",
+          "blendMode": "normal"
         },
         "giant_sword": {
           "path": "assets/vfx/qingxiao_giant_sword.png",
@@ -69,7 +78,7 @@
           "type": "spritesheet",
           "frameWidth": 256,
           "frameHeight": 256,
-          "frameRate": 16
+          "frameRate": 15
         },
         "guqin_burst": {
           "path": "assets/vfx/qingxiao_guqin_burst.png",
@@ -198,6 +207,7 @@
       "subtitleColor": "#ffe4e6",
       "strokeColor": "#500724",
       "textSide": "left",
+      "emblemKey": "vfx_huohua_stream_ring",
       "motion": {
         "preset": "carnival_stage",
         "durationMs": 1120,
@@ -207,6 +217,13 @@
         "panX": 12
       }
     },
+    "voice": {
+      "switchInLine": "火花登場，鏡頭看這邊！",
+      "ultLine": "萬我狂歡，鏡頭不要停！",
+      "rate": 1.18,
+      "pitch": 1.28
+    },
+    "assistCameoTag": "skill1",
     "baseStats": {
       "maxHp": 960,
       "atk": 140,
@@ -228,11 +245,13 @@
         },
         "poker_card": {
           "path": "assets/vfx/huohua_poker_card.png",
-          "type": "image"
+          "type": "image",
+          "blendMode": "normal"
         },
         "projectile": {
           "path": "assets/vfx/huohua_projectile.png",
-          "type": "image"
+          "type": "image",
+          "blendMode": "normal"
         },
         "firework_blast": {
           "path": "assets/vfx/huohua_firework_blast.png",
@@ -243,7 +262,8 @@
         },
         "gift_box": {
           "path": "assets/vfx/huohua_gift_box.png",
-          "type": "image"
+          "type": "image",
+          "blendMode": "normal"
         },
         "stream_ring": {
           "path": "assets/vfx/huohua_stream_ring.png",
@@ -273,10 +293,10 @@
     },
     "animTimings": {
       "idle": [
-        250,
-        195,
-        195,
-        250
+        270,
+        215,
+        215,
+        270
       ],
       "run": [
         76,
@@ -370,6 +390,7 @@
       "subtitleColor": "#f4f4f5",
       "strokeColor": "#4c0519",
       "textSide": "left",
+      "emblemKey": "vfx_chisa_saw_disc",
       "motion": {
         "preset": "crimson_unravel",
         "durationMs": 1360,
@@ -379,6 +400,25 @@
         "panX": 18
       }
     },
+    "voice": {
+      "switchInLine": "命理崩毀之弦，交給我裁斷！",
+      "ultLine": "命理之弦，即刻歸無！",
+      "rate": 1.02,
+      "pitch": 0.88
+    },
+    "assistCameoTag": "atk4",
+    "animLoopTags": [
+      "idle",
+      "run",
+      "saw_idle",
+      "saw_run",
+      "air_glide"
+    ],
+    "animYoyoTags": [
+      "idle",
+      "saw_idle",
+      "air_glide"
+    ],
     "baseStats": {
       "maxHp": 1080,
       "atk": 134,
@@ -397,14 +437,14 @@
           "type": "spritesheet",
           "frameWidth": 256,
           "frameHeight": 256,
-          "frameRate": 22
+          "frameRate": 15
         },
         "chainsaw_sparks": {
           "path": "assets/vfx/chisa_chainsaw_sparks.png",
           "type": "spritesheet",
           "frameWidth": 256,
           "frameHeight": 256,
-          "frameRate": 24
+          "frameRate": 15
         },
         "red_threads": {
           "path": "assets/vfx/chisa_red_threads.png",
@@ -415,7 +455,7 @@
           "type": "spritesheet",
           "frameWidth": 256,
           "frameHeight": 256,
-          "frameRate": 18
+          "frameRate": 14
         },
         "saw_disc": {
           "path": "assets/vfx/chisa_saw_disc.png",
@@ -448,10 +488,10 @@
     },
     "animTimings": {
       "idle": [
-        220,
-        180,
-        180,
-        220
+        260,
+        210,
+        210,
+        260
       ],
       "run": [
         76,
@@ -546,10 +586,10 @@
         135
       ],
       "saw_idle": [
-        220,
-        180,
-        180,
-        220
+        250,
+        200,
+        200,
+        250
       ],
       "saw_run": [
         76,

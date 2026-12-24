@@ -1,6 +1,17 @@
 import Phaser from 'phaser';
 import { EnemyUnit } from '../entities/EnemyUnit';
-import { ProjectileSpec, ProjectileTrailSpec } from '../characters/types';
+import { CharacterConfig, ProjectileSpec, ProjectileTrailSpec } from '../characters/types';
+import rawCharactersData from '../data/characters.json';
+
+const charactersData = rawCharactersData as unknown as Record<string, CharacterConfig>;
+const NORMAL_BLEND_KEYS = new Set<string>();
+for (const [charId, cfg] of Object.entries(charactersData)) {
+  for (const [vfxKey, spec] of Object.entries(cfg.assets.vfx)) {
+    if (spec.blendMode === 'normal') {
+      NORMAL_BLEND_KEYS.add(`vfx_${charId}_${vfxKey}`);
+    }
+  }
+}
 
 interface ActiveProjectile {
   spec: ProjectileSpec;
@@ -38,11 +49,7 @@ export class ProjectileSystem {
     } else {
       gfx = this.scene.add.image(spec.x, spec.y, spec.textureKey);
     }
-    const isSolidProp =
-      spec.textureKey === 'vfx_huohua_gift_box' ||
-      spec.textureKey === 'vfx_huohua_poker_card' ||
-      spec.textureKey === 'vfx_huohua_projectile' ||
-      spec.textureKey === 'vfx_qingxiao_sword';
+    const isSolidProp = NORMAL_BLEND_KEYS.has(spec.textureKey);
 
     gfx
       .setBlendMode(
